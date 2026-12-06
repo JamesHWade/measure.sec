@@ -110,8 +110,7 @@ stopifnot(
   !anyDuplicated(cdf$location)
 )
 cdf[gap, ]
-#> <measure_tbl [14 x 2]>
-#> # A tibble: 14 × 2
+#> # A measure_tbl: 14 x 2
 #>    location value
 #>       <dbl> <dbl>
 #>  1     5.41   0.5

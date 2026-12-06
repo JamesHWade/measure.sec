@@ -12,9 +12,9 @@
 <link rel="manifest" href="../site.webmanifest">
 <script src="../lightswitch.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Open_Sans-0.4.10/font.css" rel="stylesheet">
-<link href="../deps/Fira_Code-0.4.10/font.css" rel="stylesheet">
-<link href="../deps/Montserrat-0.4.10/font.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/Open_Sans-0.5.0/font.css" rel="stylesheet">
+<link href="../deps/Fira_Code-0.5.0/font.css" rel="stylesheet">
+<link href="../deps/Montserrat-0.5.0/font.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Tutorial: Conventional Calibration from Raw Data">
@@ -594,7 +594,7 @@ standards.</p>
 <span>    temperature <span class="op">=</span> <span class="st">"&lt;temperature&gt;"</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Saved <span style="color: #00BB00;">cubic</span> calibration to <span style="color: #0000BB;">/tmp/RtmpYnxfcu/file2b253acfcb89.rds</span></span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Saved <span style="color: #00BB00;">cubic</span> calibration to <span style="color: #0000BB;">/tmp/RtmpYUyoyX/file2eda4264e496.rds</span></span></span></code></pre></div>
 <blockquote>
 <p>Include the date and method details in the filename or metadata.
 Follow your method criteria to decide when to repeat calibration.</p>
@@ -619,7 +619,7 @@ Follow your method criteria to decide when to repeat calibration.</p>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/identical.html" class="external-link">identical</a></span><span class="op">(</span><span class="va">cal_saved</span><span class="op">$</span><span class="va">user_metadata</span><span class="op">$</span><span class="va">column</span>, <span class="st">"&lt;column-id&gt;"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"Calibration from:"</span>, <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">as.character</a></span><span class="op">(</span><span class="va">cal_saved</span><span class="op">$</span><span class="va">user_metadata</span><span class="op">$</span><span class="va">date</span><span class="op">)</span>, <span class="st">"\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Calibration from: 2026-11-19</span></span>
+<span><span class="co">#&gt; Calibration from: 2026-12-06</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"Column:"</span>, <span class="va">cal_saved</span><span class="op">$</span><span class="va">user_metadata</span><span class="op">$</span><span class="va">column</span>, <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Column: &lt;column-id&gt;</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"Fit type:"</span>, <span class="va">cal_saved</span><span class="op">$</span><span class="va">fit_type</span>, <span class="st">"\n"</span><span class="op">)</span></span>
@@ -1058,23 +1058,23 @@ Management</a></td>
 <span><span class="co">#&gt; [1] stats     graphics  grDevices utils     datasets  methods   base     </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; other attached packages:</span></span>
-<span><span class="co">#&gt; [1] ggplot2_4.0.4          tidyr_1.3.2            measure.sec_0.0.0.9000</span></span>
+<span><span class="co">#&gt; [1] ggplot2_4.0.5          tidyr_1.3.2            measure.sec_0.0.0.9000</span></span>
 <span><span class="co">#&gt; [4] measure_0.0.1.9004     recipes_1.4.0          dplyr_1.2.1           </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; loaded via a namespace (and not attached):</span></span>
-<span><span class="co">#&gt;  [1] gtable_0.3.6        xfun_0.62           bslib_0.12.0       </span></span>
+<span><span class="co">#&gt;  [1] gtable_0.3.6        xfun_0.63           bslib_0.12.0       </span></span>
 <span><span class="co">#&gt;  [4] lattice_0.23-1      vctrs_0.7.3         tools_4.6.2        </span></span>
 <span><span class="co">#&gt;  [7] generics_0.1.4      parallel_4.6.2      tibble_3.3.1       </span></span>
 <span><span class="co">#&gt; [10] pkgconfig_2.0.3     Matrix_1.7-6        data.table_1.18.6.1</span></span>
-<span><span class="co">#&gt; [13] RColorBrewer_1.1-3  S7_0.2.2            desc_1.4.3         </span></span>
+<span><span class="co">#&gt; [13] RColorBrewer_1.1-3  S7_1.0.1            desc_1.4.3         </span></span>
 <span><span class="co">#&gt; [16] lifecycle_1.0.5     compiler_4.6.2      farver_2.1.2       </span></span>
-<span><span class="co">#&gt; [19] textshaping_1.0.5   codetools_0.2-20    htmltools_0.5.9    </span></span>
-<span><span class="co">#&gt; [22] class_7.3-24        sass_0.4.10         yaml_2.3.12        </span></span>
+<span><span class="co">#&gt; [19] textshaping_1.1.0   codetools_0.2-20    htmltools_0.5.9    </span></span>
+<span><span class="co">#&gt; [22] class_7.3-24        sass_0.5.0          yaml_2.3.12        </span></span>
 <span><span class="co">#&gt; [25] prodlim_2026.03.11  pillar_1.11.1       pkgdown_2.2.1      </span></span>
 <span><span class="co">#&gt; [28] jquerylib_0.1.4     MASS_7.3-66         cachem_1.1.0       </span></span>
 <span><span class="co">#&gt; [31] gower_1.0.2         rpart_4.1.27        parallelly_1.50.0  </span></span>
 <span><span class="co">#&gt; [34] lava_1.11           tidyselect_1.2.1    digest_0.6.39      </span></span>
-<span><span class="co">#&gt; [37] future_1.82.0       purrr_1.2.2         listenv_1.1.0      </span></span>
+<span><span class="co">#&gt; [37] future_1.83.0       purrr_1.2.2         listenv_1.1.0      </span></span>
 <span><span class="co">#&gt; [40] labeling_0.4.3      splines_4.6.2       fastmap_1.2.0      </span></span>
 <span><span class="co">#&gt; [43] grid_4.6.2          cli_3.6.6           magrittr_2.0.5     </span></span>
 <span><span class="co">#&gt; [46] utf8_1.2.6          survival_3.8-12     future.apply_1.21.0</span></span>
@@ -1082,9 +1082,9 @@ Management</a></td>
 <span><span class="co">#&gt; [52] timechange_0.4.0    rmarkdown_2.32      globals_0.20.0     </span></span>
 <span><span class="co">#&gt; [55] otel_0.3.0          nnet_7.3-21         timeDate_4052.112  </span></span>
 <span><span class="co">#&gt; [58] ragg_1.5.2          evaluate_1.0.5      knitr_1.52         </span></span>
-<span><span class="co">#&gt; [61] hardhat_1.4.3       rlang_1.3.0         Rcpp_1.1.2         </span></span>
+<span><span class="co">#&gt; [61] hardhat_1.4.4       rlang_1.3.0         Rcpp_1.1.2         </span></span>
 <span><span class="co">#&gt; [64] glue_1.8.1          ipred_0.9-16        jsonlite_2.0.0     </span></span>
-<span><span class="co">#&gt; [67] R6_2.6.1            systemfonts_1.3.3   fs_2.1.0</span></span></code></pre></div>
+<span><span class="co">#&gt; [67] R6_2.6.1            systemfonts_1.3.5   fs_2.1.0</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
