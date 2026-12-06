@@ -216,27 +216,61 @@
           c(
             "step_sec_detector_delay",
             "step_sec_uv_ri_ratio",
-            "step_sec_composition"
+            "step_sec_composition",
+            "step_sec_mals",
+            "step_sec_lals",
+            "step_sec_rals",
+            "step_sec_intrinsic_visc"
           )
       ) {
         2L
       } else {
         1L
       }
-      required_roles <- if (
-        step_name %in%
-          c("step_sec_conventional_cal", "step_sec_universal_cal")
-      ) {
-        "calibration"
-      } else {
-        character()
-      }
+      required_roles <- character()
       required_columns <- if (
         step_name %in% c("step_sec_peaks_refine", "step_sec_peaks_deconvolve")
       ) {
-        "peaks"
+        ".peaks"
       } else {
         character()
+      }
+      min_points <- if (
+        step_name %in%
+          c(
+            "step_sec_baseline",
+            "step_sec_band_broadening",
+            "step_sec_broad_standard",
+            "step_sec_peaks_detect"
+          )
+      ) {
+        10L
+      } else if (
+        step_name %in%
+          c("step_sec_dls", "step_sec_oligomer", "step_sec_peaks_refine")
+      ) {
+        5L
+      } else if (
+        step_name %in%
+          c("step_sec_flow_marker", "step_sec_peaks_deconvolve")
+      ) {
+        3L
+      } else if (
+        step_name %in%
+          c(
+            "step_sec_concentration",
+            "step_sec_detector_delay",
+            "step_sec_mw_averages",
+            "step_sec_mw_distribution",
+            "step_sec_mw_fractions",
+            "step_sec_integration_window",
+            "step_sec_aggregates",
+            "step_sec_protein"
+          )
+      ) {
+        2L
+      } else {
+        1L
       }
       effect <- switch(
         category,
@@ -247,14 +281,20 @@
         } else {
           "quantify_peaks"
         },
-        calculation = "calculate_mw",
+        calculation = if (identical(step_name, "step_sec_concentration")) {
+          "calculate_concentration"
+        } else if (identical(step_name, "step_sec_intrinsic_visc")) {
+          "calculate_intrinsic_viscosity"
+        } else {
+          "calculate_mw"
+        },
         composition = "combine_channels",
         "transform_signal"
       )
       step_app_fn(
         data_format = "measure_list",
         ndim = "1d",
-        min_points = 3L,
+        min_points = min_points,
         min_channels = min_channels,
         required_roles = required_roles,
         required_columns = required_columns,
