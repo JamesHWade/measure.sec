@@ -7,11 +7,37 @@
 .onLoad <- function(libname, pkgname) {
   if (requireNamespace("measure", quietly = TRUE)) {
     # Register as a technique pack (use pkgname for portability)
-    measure::register_measure_pack(
-      pack_name = pkgname,
-      technique = "SEC/GPC",
-      description = "Size Exclusion / Gel Permeation Chromatography"
-    )
+    supports_pack_app <- "applicability" %in%
+      names(formals(measure::register_measure_pack)) &&
+      exists(
+        "measure_pack_applicability",
+        envir = asNamespace("measure"),
+        inherits = FALSE
+      )
+
+    if (supports_pack_app) {
+      pack_app_fn <- get(
+        "measure_pack_applicability",
+        envir = asNamespace("measure"),
+        inherits = FALSE
+      )
+      measure::register_measure_pack(
+        pack_name = pkgname,
+        technique = "SEC/GPC",
+        description = "Size Exclusion / Gel Permeation Chromatography",
+        applicability = pack_app_fn(
+          data_formats = c("measure_list", "tabular_long"),
+          ndim = "1d",
+          maturity = "stable"
+        )
+      )
+    } else {
+      measure::register_measure_pack(
+        pack_name = pkgname,
+        technique = "SEC/GPC",
+        description = "Size Exclusion / Gel Permeation Chromatography"
+      )
+    }
 
     # Register all SEC steps
     .register_sec_steps(pkgname)
@@ -170,8 +196,131 @@
     )
   )
 
-  for (s in steps) {
-    measure::register_measure_step(s[[1]], pkgname, s[[2]], s[[3]])
+  supports_step_app <- "applicability" %in%
+    names(formals(measure::register_measure_step)) &&
+    exists(
+      "measure_step_applicability",
+      envir = asNamespace("measure"),
+      inherits = FALSE
+    )
+
+  if (supports_step_app) {
+    step_app_fn <- get(
+      "measure_step_applicability",
+      envir = asNamespace("measure"),
+      inherits = FALSE
+    )
+    app_for <- function(step_name, category) {
+      min_channels <- if (
+        step_name %in%
+          c(
+            "step_sec_detector_delay",
+            "step_sec_uv_ri_ratio",
+            "step_sec_composition",
+            "step_sec_mals",
+            "step_sec_lals",
+            "step_sec_rals",
+            "step_sec_intrinsic_visc"
+          )
+      ) {
+        2L
+      } else {
+        1L
+      }
+      required_roles <- character()
+      required_columns <- if (
+        step_name %in% c("step_sec_peaks_refine", "step_sec_peaks_deconvolve")
+      ) {
+        ".peaks"
+      } else {
+        character()
+      }
+      min_points <- if (
+        step_name %in%
+          c(
+            "step_sec_baseline",
+            "step_sec_band_broadening",
+            "step_sec_broad_standard",
+            "step_sec_peaks_detect"
+          )
+      ) {
+        10L
+      } else if (
+        step_name %in%
+          c("step_sec_dls", "step_sec_oligomer", "step_sec_peaks_refine")
+      ) {
+        5L
+      } else if (
+        step_name %in%
+          c("step_sec_flow_marker", "step_sec_peaks_deconvolve")
+      ) {
+        3L
+      } else if (
+        step_name %in%
+          c(
+            "step_sec_concentration",
+            "step_sec_detector_delay",
+            "step_sec_mw_averages",
+            "step_sec_mw_distribution",
+            "step_sec_mw_fractions",
+            "step_sec_integration_window",
+            "step_sec_aggregates",
+            "step_sec_protein"
+          )
+      ) {
+        2L
+      } else {
+        1L
+      }
+      effect <- switch(
+        category,
+        baseline = "baseline_correct",
+        calibration = "calibrate_axis",
+        peaks = if (identical(step_name, "step_sec_peaks_detect")) {
+          "detect_peaks"
+        } else {
+          "quantify_peaks"
+        },
+        calculation = if (identical(step_name, "step_sec_concentration")) {
+          "calculate_concentration"
+        } else if (identical(step_name, "step_sec_intrinsic_visc")) {
+          "calculate_intrinsic_viscosity"
+        } else {
+          "calculate_mw"
+        },
+        composition = "combine_channels",
+        "transform_signal"
+      )
+      step_app_fn(
+        data_format = "measure_list",
+        ndim = "1d",
+        min_points = min_points,
+        min_channels = min_channels,
+        required_roles = required_roles,
+        required_columns = required_columns,
+        effect = effect,
+        requires_before = if (length(required_columns) > 0L) {
+          c("io", "peaks")
+        } else {
+          "io"
+        },
+        maturity = "stable"
+      )
+    }
+
+    for (s in steps) {
+      measure::register_measure_step(
+        s[[1]],
+        pkgname,
+        s[[2]],
+        s[[3]],
+        applicability = app_for(s[[1]], s[[2]])
+      )
+    }
+  } else {
+    for (s in steps) {
+      measure::register_measure_step(s[[1]], pkgname, s[[2]], s[[3]])
+    }
   }
 }
 
