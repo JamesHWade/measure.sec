@@ -7,3 +7,6 @@
 docs/
 /doc/
 /Meta/
+
+# Leftover local databases from the retired tracker
+.beads/
