@@ -263,9 +263,9 @@ backlog](https://github.com/JamesHWade/measure/issues). Filter it with
 the `area: sec` label.
 
 Commits from before December 2026 cite IDs from the old tracker, such as
-`measure.sec-r9z`. Its [last published
-snapshot](https://github.com/JamesHWade/measure.sec/tree/06ff329d478f7446da1aa021bee01490162774f2/.beads)
-holds 12 of those records, all closed.
+`measure.sec-r9z`. Its
+[archive](https://github.com/JamesHWade/measure.sec/tree/573ad1ceb8d0fa014defa045372ed9455ae9d059/.beads)
+holds all 54 records, all closed.
 
 ## Feature Branch + PR Workflow
 
