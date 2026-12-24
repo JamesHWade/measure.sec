@@ -310,8 +310,8 @@ sessionInfo()
 #> [4] measure_0.0.1.9004     recipes_1.4.0          dplyr_1.2.1           
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] gtable_0.3.6        xfun_0.63           bslib_0.12.0       
-#>  [4] lattice_0.23-1      vctrs_0.7.3         tools_4.6.2        
+#>  [1] gtable_0.3.6        xfun_0.64           bslib_0.12.0       
+#>  [4] lattice_0.23-1      vctrs_0.7.4         tools_4.6.2        
 #>  [7] generics_0.1.4      parallel_4.6.2      tibble_3.3.1       
 #> [10] pkgconfig_2.0.3     Matrix_1.7-6        data.table_1.18.6.1
 #> [13] RColorBrewer_1.1-3  S7_1.0.1            desc_1.4.3         
@@ -321,17 +321,17 @@ sessionInfo()
 #> [25] prodlim_2026.03.11  pillar_1.11.1       pkgdown_2.2.1      
 #> [28] jquerylib_0.1.4     MASS_7.3-66         cachem_1.1.0       
 #> [31] gower_1.0.2         rpart_4.1.27        parallelly_1.50.0  
-#> [34] lava_1.11           tidyselect_1.2.1    digest_0.6.39      
-#> [37] future_1.83.0       purrr_1.2.2         listenv_1.1.0      
+#> [34] lava_1.12           tidyselect_1.2.1    digest_0.6.39      
+#> [37] future_1.83.0       purrr_1.3.0         listenv_1.2.0      
 #> [40] labeling_0.4.3      splines_4.6.2       fastmap_1.2.0      
 #> [43] grid_4.6.2          cli_3.6.6           magrittr_2.0.5     
 #> [46] utf8_1.2.6          survival_3.8-12     future.apply_1.21.0
 #> [49] withr_3.0.3         scales_1.4.0        lubridate_1.9.5    
-#> [52] timechange_0.4.0    rmarkdown_2.32      globals_0.20.0     
+#> [52] timechange_0.4.0    rmarkdown_2.33      globals_0.21.0     
 #> [55] otel_0.3.0          nnet_7.3-21         timeDate_4052.112  
-#> [58] ragg_1.5.2          evaluate_1.0.5      knitr_1.52         
+#> [58] ragg_1.6.0          evaluate_1.0.5      knitr_1.53         
 #> [61] hardhat_1.4.4       viridisLite_0.4.3   rlang_1.3.0        
 #> [64] Rcpp_1.1.2          glue_1.8.1          ipred_0.9-16       
-#> [67] jsonlite_2.0.0      R6_2.6.1            systemfonts_1.3.5  
+#> [67] jsonlite_2.1.0      R6_2.6.1            systemfonts_1.3.6  
 #> [70] fs_2.1.0
 ```

@@ -118,7 +118,7 @@ save_sec_calibration(
     notes = "<method notes>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/RtmpnlsCqs/file2bec6c7520c.rds
+#> ✔ Saved cubic calibration to /tmp/Rtmp6toE3M/file28361a1cffb0.rds
 ```
 
 ### File formats
@@ -168,7 +168,7 @@ print(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2026-12-06 12:58:43
+#> Created: 2026-12-24 02:05:49
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata
@@ -236,7 +236,7 @@ summary(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2026-12-06 12:58:43
+#> Created: 2026-12-24 02:05:49
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata
@@ -486,8 +486,8 @@ sessionInfo()
 #> [4] recipes_1.4.0          dplyr_1.2.1           
 #> 
 #> loaded via a namespace (and not attached):
-#>  [1] gtable_0.3.6        xfun_0.63           bslib_0.12.0       
-#>  [4] lattice_0.23-1      vctrs_0.7.3         tools_4.6.2        
+#>  [1] gtable_0.3.6        xfun_0.64           bslib_0.12.0       
+#>  [4] lattice_0.23-1      vctrs_0.7.4         tools_4.6.2        
 #>  [7] generics_0.1.4      parallel_4.6.2      tibble_3.3.1       
 #> [10] pkgconfig_2.0.3     Matrix_1.7-6        data.table_1.18.6.1
 #> [13] RColorBrewer_1.1-3  S7_1.0.1            desc_1.4.3         
@@ -497,17 +497,17 @@ sessionInfo()
 #> [25] prodlim_2026.03.11  tidyr_1.3.2         pillar_1.11.1      
 #> [28] pkgdown_2.2.1       jquerylib_0.1.4     MASS_7.3-66        
 #> [31] cachem_1.1.0        gower_1.0.2         rpart_4.1.27       
-#> [34] parallelly_1.50.0   lava_1.11           tidyselect_1.2.1   
-#> [37] digest_0.6.39       future_1.83.0       purrr_1.2.2        
-#> [40] listenv_1.1.0       labeling_0.4.3      splines_4.6.2      
+#> [34] parallelly_1.50.0   lava_1.12           tidyselect_1.2.1   
+#> [37] digest_0.6.39       future_1.83.0       purrr_1.3.0        
+#> [40] listenv_1.2.0       labeling_0.4.3      splines_4.6.2      
 #> [43] fastmap_1.2.0       grid_4.6.2          cli_3.6.6          
 #> [46] magrittr_2.0.5      patchwork_1.3.2     utf8_1.2.6         
 #> [49] survival_3.8-12     future.apply_1.21.0 withr_3.0.3        
 #> [52] scales_1.4.0        lubridate_1.9.5     timechange_0.4.0   
-#> [55] rmarkdown_2.32      globals_0.20.0      otel_0.3.0         
-#> [58] nnet_7.3-21         timeDate_4052.112   ragg_1.5.2         
-#> [61] evaluate_1.0.5      knitr_1.52          hardhat_1.4.4      
+#> [55] rmarkdown_2.33      globals_0.21.0      otel_0.3.0         
+#> [58] nnet_7.3-21         timeDate_4052.112   ragg_1.6.0         
+#> [61] evaluate_1.0.5      knitr_1.53          hardhat_1.4.4      
 #> [64] rlang_1.3.0         Rcpp_1.1.2          glue_1.8.1         
-#> [67] ipred_0.9-16        jsonlite_2.0.0      R6_2.6.1           
-#> [70] systemfonts_1.3.5   fs_2.1.0
+#> [67] ipred_0.9-16        jsonlite_2.1.0      R6_2.6.1           
+#> [70] systemfonts_1.3.6   fs_2.1.0
 ```
