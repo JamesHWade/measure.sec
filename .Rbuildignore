@@ -12,6 +12,5 @@
 ^\.claude$
 ^CLAUDE\.md$
 ^README\.Rmd$
-^\.beads$
 ^[.]git$
 ^tools$
