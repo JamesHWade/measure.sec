@@ -397,7 +397,10 @@
       iv_area = if (is.null(iv)) {
         NA_real_
       } else {
-        sum(reduced[used] * width[used], na.rm = TRUE) / mass
+        # Weak viscometer readings may be blanked; compare like with like.
+        read <- used & is.finite(reduced)
+        sum(reduced[read] * width[read]) /
+          sum(concentration[read] * width[read])
       },
       form_factor_min = if (any(mw_trusted)) {
         min(vapply(solved$form, function(p) min(p[mw_trusted]), 0))

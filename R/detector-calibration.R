@@ -130,7 +130,10 @@ measure_sec_detector_calibration <- function(
   order <- order(reference$location)
   volume <- reference$location[order] *
     .sec_elution_volume_factor(elution_units, flow_rate)
-  signals <- lapply(curves, function(x) x$value[order])
+  signals <- lapply(columns, function(col) {
+    .sec_blank_to_zero(curves[[col]]$value[order], col)
+  })
+  names(signals) <- columns
 
   if (is.null(window)) {
     span <- .sec_signal_span(reference$location, reference$value)
@@ -278,6 +281,24 @@ print.sec_detector_calibration <- function(x, ...) {
 #' @export
 tidy.sec_detector_calibration <- function(x, ...) {
   x$fit
+}
+
+#' Read blanked weak readings as zero
+#'
+#' `step_sec_viscometer()` blanks readings below `min_signal`. Beside the peak
+#' that means no signal. A gap inside the peak is lost data.
+#' @noRd
+.sec_blank_to_zero <- function(value, column) {
+  missing <- !is.finite(value)
+  if (!any(missing)) {
+    return(value)
+  }
+  strong <- which(!missing & abs(value) > 0.2 * max(abs(value[!missing]), 0))
+  if (length(strong) == 0 || any(missing[seq(min(strong), max(strong))])) {
+    cli::cli_abort("The {.val {column}} peak has missing readings.")
+  }
+  value[missing] <- 0
+  value
 }
 
 .sec_validate_angles <- function(scattering_cols, angles) {
