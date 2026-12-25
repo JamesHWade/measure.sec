@@ -20,9 +20,9 @@ A tibble with 26 rows and 19 columns:
 \item{log_mn}{Numeric. log10(Mn)}
 \item{retention_time}{Numeric. Peak retention time in minutes}
 \item{retention_volume}{Numeric. Peak retention volume in mL}
-\item{k_value}{Numeric. Mark-Houwink K constant in mL/g}
+\item{k_value}{Numeric. Mark-Houwink K constant in dL/g}
 \item{a_value}{Numeric. Mark-Houwink exponent (alpha)}
-\item{intrinsic_viscosity}{Numeric. Intrinsic viscosity in mL/g}
+\item{intrinsic_viscosity}{Numeric. Intrinsic viscosity in dL/g}
 \item{log_hydrodynamic_vol}{Numeric. log10(M * [eta]) for universal calibration}
 \item{dn_dc}{Numeric. Refractive index increment in mL/g}
 \item{notes}{Character. Special notes (e.g., near exclusion limit)}
@@ -65,8 +65,8 @@ values do not qualify a calibration or instrument.
 
 \strong{Mark-Houwink Parameters (THF, 35°C):}
 \itemize{
-\item Polystyrene: K = 0.000141 mL/g, a = 0.700
-\item PMMA: K = 0.000128 mL/g, a = 0.690
+\item Polystyrene: K = 0.000141 dL/g, a = 0.700
+\item PMMA: K = 0.000128 dL/g, a = 0.690
 }
 }
 \examples{
@@ -95,7 +95,7 @@ ps_cal <- sec_calibration_standards |>
 \code{\link{step_sec_conventional_cal}} for conventional calibration
 \code{\link{step_sec_universal_cal}} for universal calibration
 
-Other sec-data:
+Other sec-data: 
 \code{\link{sec_branched}},
 \code{\link{sec_copolymer}},
 \code{\link{sec_pmma_standards}},
@@ -107,14 +107,15 @@ Other sec-data:
 \code{\link{sec_system_suitability}},
 \code{\link{sec_triple_detect}}
 
-Other sec-calibration:
-\code{\link[=load_sec_calibration]{load_sec_calibration()}},
-\code{\link[=save_sec_calibration]{save_sec_calibration()}},
+Other sec-calibration: 
+\code{\link{load_sec_calibration}()},
+\code{\link{measure_sec_detector_calibration}()},
+\code{\link{save_sec_calibration}()},
 \code{\link{sec_pmma_standards}},
 \code{\link{sec_ps_standards}},
-\code{\link[=step_sec_broad_standard]{step_sec_broad_standard()}},
-\code{\link[=step_sec_conventional_cal]{step_sec_conventional_cal()}},
-\code{\link[=step_sec_universal_cal]{step_sec_universal_cal()}}
+\code{\link{step_sec_broad_standard}()},
+\code{\link{step_sec_conventional_cal}()},
+\code{\link{step_sec_universal_cal}()}
 }
 \concept{sec-calibration}
 \concept{sec-data}

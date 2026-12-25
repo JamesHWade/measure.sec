@@ -20,7 +20,8 @@ step_sec_lals(
   trained = FALSE,
   skip = FALSE,
   id = recipes::rand_id("sec_lals"),
-  concentration_unit = NULL
+  concentration_unit = NULL,
+  tails = c("fit", "none")
 )
 }
 \arguments{
@@ -66,6 +67,12 @@ MW is set to NA.}
 "g/mL". When omitted, the training curve must record its unit. If prep
 infers the unit from that tag, baked curves must retain it. An explicit
 unit permits untagged baked curves, but any recorded tag must agree.}
+
+\item{tails}{What to do with slices too noisy to give a molecular weight.
+\code{"fit"} continues the straight-line trend of log(M) against elution from the
+trusted slices, so that \code{\link[=step_sec_mw_averages]{step_sec_mw_averages()}} can use the whole peak.
+\code{"none"} leaves them missing. The step warns when more than 10\% of the mass
+depends on the trend.}
 }
 \value{
 An updated recipe with the new step added.
@@ -108,15 +115,16 @@ rec <- recipe(~., data = sec_triple_detect) |>
 }
 }
 \seealso{
-Other sec-detectors:
-\code{\link[=step_sec_concentration]{step_sec_concentration()}},
-\code{\link[=step_sec_dad]{step_sec_dad()}},
-\code{\link[=step_sec_dls]{step_sec_dls()}},
-\code{\link[=step_sec_intrinsic_visc]{step_sec_intrinsic_visc()}},
-\code{\link[=step_sec_mals]{step_sec_mals()}},
-\code{\link[=step_sec_rals]{step_sec_rals()}},
-\code{\link[=step_sec_ri]{step_sec_ri()}},
-\code{\link[=step_sec_uv]{step_sec_uv()}},
-\code{\link[=step_sec_viscometer]{step_sec_viscometer()}}
+Other sec-detectors: 
+\code{\link{step_sec_concentration}()},
+\code{\link{step_sec_dad}()},
+\code{\link{step_sec_dls}()},
+\code{\link{step_sec_intrinsic_visc}()},
+\code{\link{step_sec_mals}()},
+\code{\link{step_sec_rals}()},
+\code{\link{step_sec_ri}()},
+\code{\link{step_sec_triple_detection}()},
+\code{\link{step_sec_uv}()},
+\code{\link{step_sec_viscometer}()}
 }
 \concept{sec-detectors}

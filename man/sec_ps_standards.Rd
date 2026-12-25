@@ -16,7 +16,7 @@ A tibble with 16 rows and 12 columns:
 \item{mw}{Numeric. Weight-average molecular weight in Da}
 \item{dispersity}{Numeric. Polydispersity index (Mw/Mn)}
 \item{mp_uncertainty}{Numeric. Relative uncertainty in Mp}
-\item{k_value}{Numeric. Mark-Houwink K constant (0.000141 mL/g)}
+\item{k_value}{Numeric. Mark-Houwink K constant (0.000141 dL/g)}
 \item{a_value}{Numeric. Mark-Houwink exponent (0.700)}
 \item{dn_dc}{Numeric. Refractive index increment (0.185 mL/g)}
 }
@@ -96,6 +96,7 @@ Other sec-data:
 
 Other sec-calibration: 
 \code{\link{load_sec_calibration}()},
+\code{\link{measure_sec_detector_calibration}()},
 \code{\link{save_sec_calibration}()},
 \code{\link{sec_calibration_standards}},
 \code{\link{sec_pmma_standards}},

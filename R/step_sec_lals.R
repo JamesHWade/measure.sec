@@ -32,6 +32,11 @@
 #' @param output_mw Name for the molecular weight output column.
 #' @param min_signal Minimum signal threshold (as fraction of max) below which
 #'   MW is set to NA.
+#' @param tails What to do with slices too noisy to give a molecular weight.
+#'   `"fit"` continues the straight-line trend of log(M) against elution from the
+#'   trusted slices, so that [step_sec_mw_averages()] can use the whole peak.
+#'   `"none"` leaves them missing. The step warns when more than 10% of the mass
+#'   depends on the trend.
 #' @param role Role for generated columns.
 #' @param trained Logical indicating if the step has been trained.
 #' @param skip Logical. Should the step be skipped when baking?
@@ -90,8 +95,10 @@ step_sec_lals <- function(
   trained = FALSE,
   skip = FALSE,
   id = recipes::rand_id("sec_lals"),
-  concentration_unit = NULL
+  concentration_unit = NULL,
+  tails = c("fit", "none")
 ) {
+  tails <- rlang::arg_match(tails)
   if (!is.null(optical_constant) && !is.null(dn_dc)) {
     cli::cli_warn(
       "{.arg optical_constant} takes precedence over {.arg dn_dc}."
@@ -156,6 +163,7 @@ step_sec_lals <- function(
       calibration_constant = calibration_constant,
       output_mw = output_mw,
       min_signal = min_signal,
+      tails = tails,
       role = role,
       trained = trained,
       skip = skip,
@@ -177,6 +185,7 @@ step_sec_lals_new <- function(
   calibration_constant,
   output_mw,
   min_signal,
+  tails,
   role,
   trained,
   skip,
@@ -196,6 +205,7 @@ step_sec_lals_new <- function(
     calibration_constant = calibration_constant,
     output_mw = output_mw,
     min_signal = min_signal,
+    tails = tails,
     role = role,
     trained = trained,
     skip = skip,
@@ -277,6 +287,7 @@ prep.step_sec_lals <- function(x, training, info = NULL, ...) {
     calibration_constant = x$calibration_constant,
     output_mw = x$output_mw,
     min_signal = x$min_signal,
+    tails = x$tails,
     role = x$role,
     trained = TRUE,
     skip = x$skip,
@@ -319,22 +330,18 @@ bake.step_sec_lals <- function(object, new_data, ...) {
     K <- object$optical_constant
   }
 
-  mw_list <- purrr::pmap(
-    list(new_data[[lals_col]], new_data[[concentration_col]]),
-    function(lals_m, conc_m) {
-      .sec_single_angle_mw(
-        lals_m,
-        conc_m,
-        concentration_unit,
-        K,
-        calibration_constant,
-        min_signal,
-        "LALS"
-      )
-    }
+  output <- .sec_single_angle_curves(
+    new_data,
+    scattering_col = lals_col,
+    concentration_col = concentration_col,
+    concentration_unit = concentration_unit,
+    optical_constants = rep(K, nrow(new_data)),
+    calibration_constant = calibration_constant,
+    angle = object$angle,
+    min_signal = min_signal,
+    tails = object$tails %||% "fit",
+    detector = "LALS"
   )
-
-  output <- new_measure_list(mw_list)
   attr(output, "sec_scattering_basis") <- if (
     is.null(object$calibration_constant)
   ) {

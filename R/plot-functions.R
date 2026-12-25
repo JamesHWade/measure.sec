@@ -994,7 +994,9 @@ plot_sec_conformation <- function(
     ),
     "eta_mw" = list(
       x = expression(log[10](M)),
-      y = expression(log[10](group("[", eta, "]") ~ "(mL/g)"))
+      y = .sec_viscosity_label(
+        if (is.data.frame(data)) data[[y_col]]
+      )
     ),
     "rh_mw" = list(
       x = expression(log[10](M)),
@@ -1853,4 +1855,14 @@ add_mw_average_lines <- function(p, data, sample_id, log_mw) {
   }
 
   p
+}
+
+#' Axis label that names a viscosity unit only when the data record one
+#' @noRd
+.sec_viscosity_label <- function(column) {
+  unit <- attr(column, "sec_intrinsic_viscosity_unit", exact = TRUE)
+  if (is.null(unit)) {
+    return(expression(log[10](group("[", eta, "]"))))
+  }
+  bquote(log[10](group("[", eta, "]") ~ .(paste0("(", unit, ")"))))
 }

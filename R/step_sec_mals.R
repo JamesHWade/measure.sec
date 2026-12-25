@@ -38,6 +38,11 @@
 #' @param output_rg Must be `NULL`; radius of gyration is not yet implemented.
 #' @param min_signal Minimum signal threshold (as fraction of max) below which
 #'   MW is set to NA. Default is 0.01.
+#' @param tails What to do with slices too noisy to give a molecular weight.
+#'   `"fit"` continues the straight-line trend of log(M) against elution from the
+#'   trusted slices, so that [step_sec_mw_averages()] can use the whole peak.
+#'   `"none"` leaves them missing. The step warns when more than 10% of the mass
+#'   depends on the trend.
 #' @param role Role for generated columns.
 #' @param trained Logical indicating if the step has been trained.
 #' @param skip Logical. Should the step be skipped when baking?
@@ -51,7 +56,7 @@
 #' standards. This approximation also requires an instrument calibration
 #' constant and a concentration signal with known units. The relationship is:
 #'
-#' \deqn{\frac{K \cdot c}{R(\theta)} = \frac{1}{M_w} \cdot P(\theta) + 2A_2 c}
+#' \deqn{\frac{K \cdot c}{R(\theta)} = \frac{1}{M_w P(\theta)} + 2A_2 c}
 #'
 #' where:
 #' \itemize{
@@ -120,8 +125,10 @@ step_sec_mals <- function(
   trained = FALSE,
   skip = FALSE,
   id = recipes::rand_id("sec_mals"),
-  concentration_unit = NULL
+  concentration_unit = NULL,
+  tails = c("fit", "none")
 ) {
+  tails <- rlang::arg_match(tails)
   formalism <- match.arg(formalism)
 
   # Validate inputs
@@ -231,6 +238,7 @@ step_sec_mals <- function(
       output_mw = output_mw,
       output_rg = output_rg,
       min_signal = min_signal,
+      tails = tails,
       role = role,
       trained = trained,
       skip = skip,
@@ -254,6 +262,7 @@ step_sec_mals_new <- function(
   output_mw,
   output_rg,
   min_signal,
+  tails,
   role,
   trained,
   skip,
@@ -275,6 +284,7 @@ step_sec_mals_new <- function(
     output_mw = output_mw,
     output_rg = output_rg,
     min_signal = min_signal,
+    tails = tails,
     role = role,
     trained = trained,
     skip = skip,
@@ -295,7 +305,7 @@ step_sec_mals_new <- function(
   # K has units mol*cm^2/g^2 when lambda is in cm.
 
   lambda_cm <- wavelength_nm * 1e-7 # nm to cm
-  NA_val <- 6.022e23 # Avogadro's number
+  NA_val <- .sec_avogadro
 
   K <- 4 * pi^2 * solvent_ri^2 * dn_dc^2 / (NA_val * lambda_cm^4)
   K
@@ -390,6 +400,7 @@ prep.step_sec_mals <- function(x, training, info = NULL, ...) {
     output_mw = x$output_mw,
     output_rg = x$output_rg,
     min_signal = x$min_signal,
+    tails = x$tails,
     role = x$role,
     trained = TRUE,
     skip = x$skip,
@@ -437,54 +448,24 @@ bake.step_sec_mals <- function(object, new_data, ...) {
     calibration_constant <- 1.0
   }
 
-  # Calculate MW for each sample
-  mw_list <- purrr::pmap(
-    list(
-      new_data[[mals_col]],
-      new_data[[concentration_col]],
-      dn_dc_values
+  output <- .sec_single_angle_curves(
+    new_data,
+    scattering_col = mals_col,
+    concentration_col = concentration_col,
+    concentration_unit = concentration_unit,
+    optical_constants = vapply(
+      dn_dc_values,
+      .optical_constant,
+      0,
+      solvent_ri = solvent_ri,
+      wavelength_nm = wavelength
     ),
-    function(mals_m, conc_m, dndc) {
-      mals_val <- mals_m$value
-      conc_val <- conc_m$value
-      .sec_assert_aligned_curves(mals_m, conc_m, "Scattering")
-      location <- mals_m$location
-      if (length(dndc) != 1 || !is.finite(dndc) || dndc == 0) {
-        cli::cli_abort("Each dn/dc value must be nonzero and finite.")
-      }
-
-      # Calculate optical constant
-      K <- .optical_constant(dndc, solvent_ri, wavelength)
-
-      # Determine signal threshold
-      max_conc <- max(conc_val[is.finite(conc_val)], 0)
-      threshold <- min_signal * max_conc
-
-      # Calculate MW at each point
-      mw <- rep(NA_real_, length(mals_val))
-      valid <- conc_val > threshold &
-        is.finite(mals_val) &
-        is.finite(conc_val) &
-        mals_val > 0
-
-      if (any(valid)) {
-        # For single angle at 90 degrees, P(theta) ~ 1 for small particles
-        # Mw = R(theta) / (K * c)
-        # With calibration: R = signal * calibration_constant
-        R_theta <- mals_val[valid] * calibration_constant
-        conc_g_per_ml <- .sec_concentration_g_per_ml(
-          conc_val[valid],
-          concentration_unit
-        )
-        mw[valid] <- R_theta / (K * conc_g_per_ml)
-      }
-
-      # Return as measure object
-      new_measure_tbl(location = location, value = mw)
-    }
+    calibration_constant = calibration_constant,
+    angle = angles,
+    min_signal = min_signal,
+    tails = object$tails %||% "fit",
+    detector = "Scattering"
   )
-
-  output <- new_measure_list(mw_list)
   attr(output, "sec_scattering_basis") <- if (
     is.null(object$calibration_constant)
   ) {

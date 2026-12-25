@@ -116,9 +116,9 @@
 #'   \item{log_mn}{Numeric. log10(Mn)}
 #'   \item{retention_time}{Numeric. Peak retention time in minutes}
 #'   \item{retention_volume}{Numeric. Peak retention volume in mL}
-#'   \item{k_value}{Numeric. Mark-Houwink K constant in mL/g}
+#'   \item{k_value}{Numeric. Mark-Houwink K constant in dL/g}
 #'   \item{a_value}{Numeric. Mark-Houwink exponent (alpha)}
-#'   \item{intrinsic_viscosity}{Numeric. Intrinsic viscosity in mL/g}
+#'   \item{intrinsic_viscosity}{Numeric. Intrinsic viscosity in dL/g}
 #'   \item{log_hydrodynamic_vol}{Numeric. log10(M * \[eta\]) for universal calibration}
 #'   \item{dn_dc}{Numeric. Refractive index increment in mL/g}
 #'   \item{notes}{Character. Special notes (e.g., near exclusion limit)}
@@ -149,8 +149,8 @@
 #'
 #' **Mark-Houwink Parameters (THF, 35°C):**
 #' \itemize{
-#'   \item Polystyrene: K = 0.000141 mL/g, a = 0.700
-#'   \item PMMA: K = 0.000128 mL/g, a = 0.690
+#'   \item Polystyrene: K = 0.000141 dL/g, a = 0.700
+#'   \item PMMA: K = 0.000128 dL/g, a = 0.690
 #' }
 #'
 #' @seealso
@@ -203,7 +203,7 @@
 #'   \item{mw}{Numeric. Weight-average molecular weight in Da}
 #'   \item{dispersity}{Numeric. Polydispersity index (Mw/Mn)}
 #'   \item{mp_uncertainty}{Numeric. Relative uncertainty in Mp}
-#'   \item{k_value}{Numeric. Mark-Houwink K constant (0.000141 mL/g)}
+#'   \item{k_value}{Numeric. Mark-Houwink K constant (0.000141 dL/g)}
 #'   \item{a_value}{Numeric. Mark-Houwink exponent (0.700)}
 #'   \item{dn_dc}{Numeric. Refractive index increment (0.185 mL/g)}
 #' }
@@ -280,7 +280,7 @@
 #'   \item{mw}{Numeric. Weight-average molecular weight in Da}
 #'   \item{dispersity}{Numeric. Polydispersity index (Mw/Mn)}
 #'   \item{mp_uncertainty}{Numeric. Relative uncertainty in Mp}
-#'   \item{k_value}{Numeric. Mark-Houwink K constant (0.000128 mL/g)}
+#'   \item{k_value}{Numeric. Mark-Houwink K constant (0.000128 dL/g)}
 #'   \item{a_value}{Numeric. Mark-Houwink exponent (0.690)}
 #'   \item{dn_dc}{Numeric. Refractive index increment (0.084 mL/g)}
 #' }

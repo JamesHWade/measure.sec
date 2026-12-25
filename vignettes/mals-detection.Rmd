@@ -84,7 +84,7 @@ wavelength <- 658  # nm
 solvent_ri <- 1.333  # water
 
 lambda_cm <- wavelength * 1e-7
-NA_val <- 6.022e23
+NA_val <- 6.02214076e23
 K_values <- 4 * pi^2 * solvent_ri^2 * dn_dc_values^2 / (NA_val * lambda_cm^4)
 k_data <- tibble(dn_dc = dn_dc_values, K = K_values * 1e7)
 

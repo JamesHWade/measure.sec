@@ -29,6 +29,11 @@ This guide shows the recipe structure and the roles of common SEC detectors.
 The current `step_sec_mals()` step returns a single-angle estimate; absolute
 values require a calibrated detector and concentration with declared units.
 
+For a refractive index detector, light scattering and a viscometer on one
+instrument, start with [Calibrated triple detection](calibrated-triple-detection.html).
+It derives detector constants and delays from a standard and corrects
+90-degree scattering for molecular size.
+
 For a runnable delay correction using the package's raw example data, see the
 [Tutorial: triple detection from raw data](tutorial-triple-detection.html).
 
