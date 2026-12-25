@@ -1,5 +1,10 @@
 # measure.sec 0.0.0.9000
 
+* `measure_branching_index()` counts branch points with the Zimm-Stockmayer
+  relation. It used a linear shortcut that gave less than half the branch points
+  at g = 0.7, and disagreed with `measure_branching_frequency()`. That function
+  no longer stops counting at 100 branch points.
+
 * New `step_sec_triple_detection()` combines a concentration curve, light
   scattering at one or two angles and a viscometer. It returns molecular weight,
   intrinsic viscosity, radius of gyration and hydrodynamic radius at each slice.
