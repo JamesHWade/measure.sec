@@ -615,7 +615,8 @@ bake.step_sec_conventional_cal <- function(object, new_data, ...) {
   new_data[[output_col]] <- .sec_tag_mw_curve(
     new_measure_list(mw_list),
     source = col,
-    scale = if (log_output) "log10" else "absolute"
+    scale = if (log_output) "log10" else "absolute",
+    calibration = list(range = calibration_range)
   )
 
   tibble::as_tibble(new_data)

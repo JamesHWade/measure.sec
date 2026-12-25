@@ -1,9 +1,21 @@
 # Helpers for pairing a concentration signal with a per-slice MW curve.
 # The tag describes how a curve was generated; the locations are still checked
 # for every sample at bake time.
-.sec_tag_mw_curve <- function(curves, source, scale) {
-  attr(curves, "sec_mw_curve") <- list(source = source, scale = scale)
+#
+# `calibration` optionally carries what later steps need to judge the curve,
+# such as the elution range covered by standards.
+.sec_tag_mw_curve <- function(curves, source, scale, calibration = NULL) {
+  tag <- list(source = source, scale = scale)
+  if (!is.null(calibration)) {
+    tag$calibration <- calibration
+  }
+  attr(curves, "sec_mw_curve") <- tag
   curves
+}
+
+.sec_mw_curve_calibration <- function(curve) {
+  tag <- attr(curve, "sec_mw_curve", exact = TRUE)
+  if (is.list(tag)) tag$calibration else NULL
 }
 
 .sec_resolve_mw_input <- function(
