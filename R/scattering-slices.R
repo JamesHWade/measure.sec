@@ -264,7 +264,8 @@
     reach <- seq(max(1L, min(inside) - 1L), min(n, max(inside) + 1L))
     within[ordered[reach]] <- TRUE
   }
-  support <- within & kept
+  # A weak reading can follow the trend. A slice without a reading stays missing.
+  support <- within & kept & finite
 
   half <- max(1L, floor(n * 0.004))
   smooth <- function(x) .sec_smooth_readings(ifelse(kept, x, NA), half)
@@ -336,6 +337,10 @@
     is.finite(solved$mw) &
     solved$mw > 0 &
     error_mw < max_error
+  if (!is.null(iv)) {
+    # Without a size the wide angle cannot be corrected.
+    mw_trusted <- mw_trusted & is.finite(iv)
+  }
   mw_trusted <- .sec_main_runs(mw_trusted, concentration)
   mw_curve <- if (identical(tails, "fit")) {
     .sec_fill_curve(location, solved$mw, error_mw, mw_trusted, support)
@@ -356,6 +361,7 @@
     rh[known] <- (3 * iv[known] * mw[known] / (10 * pi * .sec_avogadro))^(1 / 3)
     # In weak slices the size comes from the trend and not from noise.
     signal <- solved$signal_for(rg)
+    signal[!known] <- NA_real_
   }
 
   # Ratios of areas need no slice to be trusted and no tail to be filled.
@@ -366,7 +372,11 @@
     location >= window[1] &
     location <= window[2]
   mass <- sum(concentration[used] * width[used])
-  area_mw <- sum(signal[used] * width[used]) / optical_constant / mass
+  area_mw <- if (any(mw_trusted)) {
+    sum(signal[used] * width[used], na.rm = TRUE) / optical_constant / mass
+  } else {
+    NA_real_
+  }
   positive <- pmax(concentration, 0) * width
   share <- function(mask) {
     sum(positive[used & mask]) / sum(positive[used])
@@ -375,7 +385,7 @@
   trusted_at <- location[mw_trusted]
   list(
     mw = mw,
-    iv = iv %||% empty,
+    iv = if (is.null(iv)) empty else ifelse(is.finite(sp), iv, NA_real_),
     rg = rg * 1e7,
     rh = rh * 1e7,
     summary = tibble::tibble(

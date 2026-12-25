@@ -321,3 +321,52 @@ test_that("viscosity plots name a unit only when it is known", {
     "dL/g"
   )
 })
+
+test_that("a failed viscometer gives no uncorrected molecular weight", {
+  set.seed(63)
+  good <- td_run(5e5, 2, noise = 0.001)
+  flat <- noisy <- good
+  flat$sp <- rep(0, length(flat$sp))
+  noisy$sp <- stats::rnorm(length(noisy$sp), sd = 0.01)
+  recipe <- recipes::recipe(~., data = td_data(list(good, flat, noisy))) |>
+    step_sec_ri(measures = "ri", dn_dc = 0.185) |>
+    step_sec_integration_window(measures = "ri") |>
+    step_sec_triple_detection(
+      visc_col = "sp",
+      dn_dc = 0.185,
+      calibration_constants = c(rals = 1)
+    )
+  expect_warning(
+    prepped <- recipes::prep(recipe),
+    class = "measure_sec_no_viscosity"
+  )
+  baked <- suppressWarnings(recipes::bake(prepped, new_data = NULL))
+  expect_true(any(is.finite(baked$mw_triple[[1]]$value)))
+  expect_true(all(is.na(baked$mw_triple[[2]]$value)))
+  expect_true(all(is.na(baked$mw_triple[[3]]$value)))
+  expect_true(is.na(baked$.triple_detection[[2]]$mw_area))
+})
+
+test_that("slices without a reading stay missing", {
+  run <- td_run(1e5, 1.5)
+  data <- td_data(list(run))
+  gone <- td_volume > 14.2
+  data$lals[[1]]$value[gone] <- NA
+  baked <- suppressWarnings(
+    recipes::recipe(~., data = data) |>
+      step_sec_ri(measures = "ri", dn_dc = 0.185) |>
+      step_sec_integration_window(measures = "ri") |>
+      step_sec_lals(
+        measures = "lals",
+        concentration_col = "ri",
+        dn_dc = 0.185,
+        solvent_ri = 1.405,
+        calibration_constant = 1
+      ) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+  )
+  mw <- baked$mw_lals[[1]]$value
+  expect_true(all(is.na(mw[gone])))
+  expect_true(any(is.finite(mw[!gone])))
+})
