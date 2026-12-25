@@ -170,3 +170,64 @@ test_that("a fixed limit applies before the polymer is detected", {
   expect_equal(window$start, 10)
   expect_true(window$end > 15.3 && window$end < 17)
 })
+
+# Noise as a filtering detector gives it: each reading keeps most of the last.
+filtered_noise <- function(n, sd, memory = 0.96) {
+  noise <- stats::filter(stats::rnorm(n + 500), memory, method = "recursive")
+  noise <- noise[-seq_len(500)]
+  sd * noise / stats::sd(noise)
+}
+
+test_that("filtered detector noise is measured at the scale of the window", {
+  set.seed(41)
+  n <- 4000
+  noise <- filtered_noise(n, 0.01)
+  # What matters is how much a mean over about 4% of the trace varies.
+  means <- replicate(400, mean(filtered_noise(n, 0.01)[1:161]))
+  needed <- stats::sd(means) * sqrt(161)
+  expect_lt(.sec_noise_sd(noise), needed / 10)
+  expect_true(.sec_effective_noise(noise) > needed / 2)
+  expect_true(.sec_effective_noise(noise) < needed * 2)
+
+  # Independent readings and noise-free traces are not affected much.
+  white <- stats::rnorm(n, sd = 0.01)
+  expect_true(.sec_effective_noise(white) < 0.02)
+  expect_lt(.sec_effective_noise(sec_truth_signal(1e5, 2)), 1e-5)
+})
+
+test_that("filtered noise does not reach the averages through the window", {
+  set.seed(42)
+  signals <- replicate(
+    40,
+    sec_truth_signal(1e5, 1.1) + filtered_noise(length(sec_truth_time), 0.01),
+    simplify = FALSE
+  )
+  baked <- suppressWarnings(
+    sec_truth_recipe(sec_truth_data(signals)) |>
+      step_sec_integration_window(measures = "ri") |>
+      step_sec_mw_averages(
+        measures = "ri",
+        include_uncertainty = TRUE,
+        calibration_error = 1e-9
+      ) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+  )
+  truth <- sec_truth_averages(1e5, 1.1)
+  expect_lt(stats::quantile(abs(baked$mw_mz / truth[["mz"]] - 1), 0.9), 0.05)
+  # The reported uncertainty describes the real spread.
+  ratio <- stats::mad(baked$mw_mw) / stats::median(baked$mw_mw_uncertainty)
+  expect_true(ratio > 0.5 && ratio < 2)
+})
+
+test_that("a baseline that falls below zero is reported", {
+  time <- sec_truth_time
+  drift <- -0.05 * sin(pi * (time - 8) / 10)
+  data <- sec_truth_data(list(sec_truth_signal(1e5, 1.1) + drift))
+  recipe <- recipes::recipe(~., data = data) |>
+    step_sec_integration_window(measures = "ri")
+  expect_warning(
+    recipes::prep(recipe) |> recipes::bake(new_data = NULL),
+    class = "measure_sec_negative_baseline"
+  )
+})

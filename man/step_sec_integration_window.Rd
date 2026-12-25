@@ -85,7 +85,9 @@ calculations. For SEC/GPC, this typically corresponds to elution volume.
 
 \strong{Auto-detection algorithm:}
 \enumerate{
-\item Estimate detector noise from second differences of the trace
+\item Estimate detector noise from the point-to-point scatter and from how far
+the smoothed trace falls below zero. The second allows for detectors that
+filter their output, whose neighbouring readings move together
 \item Find runs where the local mean exceeds \code{signal_threshold} and the noise
 \item Keep each run with at least 2\% of the largest run's area, so that a
 separated second population is included and baseline spikes are not
@@ -105,6 +107,10 @@ integration.
 Detection limits cut the ends of a broad distribution. In simulated traces
 with 1\% noise, Mz was about 5\% low at a dispersity of 4, while Mn and Mw
 stayed within 1\%.
+
+Real detectors filter their signal, which costs more. With noise modelled on
+measured fluorescence, RI, UV and FID baselines at 1\% of peak height, Mz was 4\%
+to 8\% low at a dispersity of 2, and Mn and Mw were typically within 1\% to 2\%.
 
 \strong{Output format:}
 The \code{.integration_window} column contains a list of tibbles, one per row,
