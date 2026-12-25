@@ -1,0 +1,154 @@
+# Uncertainty of molecular-weight averages.
+#
+# A calibration curve is fitted once, so its error moves neighbouring slices
+# together. Treating the residual error as if it applied to every average
+# separately overstates the result, most of all for dispersity, where a shared
+# shift cancels. These helpers keep that correlation.
+
+#' Keep the parts of a calibration fit needed to propagate its error
+#'
+#' The fit itself is not stored because its environment can hold a copy of the
+#' training data. Returns `NULL` in place of the model when the standards leave
+#' no residual degrees of freedom.
+#' @noRd
+.sec_calibration_model <- function(fit, range, extrapolation) {
+  model <- list(range = range, extrapolation = extrapolation)
+  df <- fit$df.residual
+  if (is.null(df) || !is.finite(df) || df <= 0) {
+    return(model)
+  }
+
+  if (inherits(fit, "gam")) {
+    sigma <- sqrt(summary(fit)$scale)
+    covariance <- stats::vcov(fit)
+    model$smooth <- fit$smooth[[1]]
+  } else {
+    fit_summary <- suppressWarnings(summary(fit))
+    sigma <- fit_summary$sigma
+    covariance <- fit_summary$cov.unscaled * sigma^2
+    basis <- fit$model[[2]]
+    if (inherits(basis, "poly")) {
+      model$degree <- max(attr(basis, "degree"))
+      model$coefs <- attr(basis, "coefs")
+    }
+  }
+  if (!is.finite(sigma) || !all(is.finite(covariance))) {
+    return(model)
+  }
+  model$sigma <- sigma
+  model$df <- df
+  model$covariance <- unname(covariance)
+  model
+}
+
+#' Design matrix of the calibration at given elution positions
+#'
+#' With linear extrapolation the predicted curve follows the tangent at the
+#' nearest boundary, so the design matrix does as well.
+#' @noRd
+.sec_calibration_design <- function(model, location) {
+  basis <- function(x) {
+    if (!is.null(model$smooth)) {
+      cbind(1, mgcv::PredictMat(model$smooth, data.frame(location = x)))
+    } else if (is.null(model$coefs)) {
+      cbind(1, x)
+    } else {
+      cbind(1, stats::poly(x, degree = model$degree, coefs = model$coefs))
+    }
+  }
+
+  if (!identical(model$extrapolation, "linear")) {
+    return(unname(basis(location)))
+  }
+  inside <- pmin(pmax(location, model$range[1]), model$range[2])
+  design <- basis(inside)
+  delta <- max(diff(model$range), 1) * 1e-6
+  for (boundary in model$range) {
+    outside <- inside == boundary & location != boundary
+    if (any(outside)) {
+      probe <- basis(boundary + c(-delta, delta))
+      slope <- (probe[2, ] - probe[1, ]) / (2 * delta)
+      design[outside, ] <- design[outside, , drop = FALSE] +
+        outer(location[outside] - boundary, slope)
+    }
+  }
+  unname(design)
+}
+
+#' Standard uncertainties of Mn, Mw, Mz and dispersity
+#'
+#' First-order propagation of two independent sources: the calibration fit and
+#' white detector noise.
+#'
+#' @param slices Output of `.sec_mw_slices()`.
+#' @param noise Standard deviation of the detector signal.
+#' @param model Output of `.sec_calibration_model()`, or `NULL`.
+#' @param calibration_error Optional standard deviation of one standard in
+#'   log10(MW), which replaces the residual error of the fit.
+#' @noRd
+.sec_mw_uncertainty <- function(
+  slices,
+  noise,
+  model = NULL,
+  calibration_error = NULL
+) {
+  valid <- is.finite(slices$mw) & slices$mw > 0
+  mw <- slices$mw[valid]
+  weight <- slices$weight[valid]
+  width <- unlist(
+    lapply(split(slices$location, slices$segment), .sec_segment_widths),
+    use.names = FALSE
+  )[valid]
+
+  total <- sum(weight)
+  first <- weight / mw
+  second <- weight * mw
+  third <- weight * mw^2
+  mn <- total / sum(first)
+  mw_average <- sum(second) / total
+  mz <- sum(third) / sum(second)
+
+  # Relative change in each average for a relative change in M at each slice.
+  by_mass <- cbind(
+    mn = first / sum(first),
+    mw = second / sum(second),
+    mz = 2 * third / sum(third) - second / sum(second)
+  )
+  # Relative change in each average for a change in weight at each slice.
+  by_weight <- cbind(
+    mn = 1 / total - (1 / mw) / sum(first),
+    mw = mw / sum(second) - 1 / total,
+    mz = mw^2 / sum(third) - mw / sum(second)
+  )
+  with_dispersity <- function(x) cbind(x, dispersity = x[, "mw"] - x[, "mn"])
+
+  noise_variance <- colSums(
+    (with_dispersity(by_weight) * width * noise)^2
+  )
+
+  if (is.null(model$covariance)) {
+    # Without a fit only a shift common to every slice can be described. It
+    # cancels in Mw/Mn, so it carries no information about dispersity.
+    shared <- log(10) * calibration_error
+    calibration_variance <- c(
+      mn = shared^2,
+      mw = shared^2,
+      mz = shared^2,
+      dispersity = NA_real_
+    )
+  } else {
+    covariance <- model$covariance
+    if (!is.null(calibration_error)) {
+      covariance <- covariance * (calibration_error / model$sigma)^2
+    }
+    design <- .sec_calibration_design(model, slices$location[valid])
+    gradient <- log(10) * crossprod(design, with_dispersity(by_mass))
+    calibration_variance <- colSums(gradient * (covariance %*% gradient))
+  }
+
+  relative <- sqrt(pmax(calibration_variance, 0) + noise_variance)
+  stats::setNames(
+    relative * c(mn, mw_average, mz, mw_average / mn),
+    paste0(c("mn", "mw", "mz", "dispersity"), "_uncertainty")
+  )
+}

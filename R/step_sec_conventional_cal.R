@@ -616,7 +616,11 @@ bake.step_sec_conventional_cal <- function(object, new_data, ...) {
     new_measure_list(mw_list),
     source = col,
     scale = if (log_output) "log10" else "absolute",
-    calibration = list(range = calibration_range)
+    calibration = .sec_calibration_model(
+      cal_fit,
+      range = calibration_range,
+      extrapolation = extrapolation
+    )
   )
 
   tibble::as_tibble(new_data)

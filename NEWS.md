@@ -1,5 +1,12 @@
 # measure.sec 0.0.0.9000
 
+* `step_sec_mw_averages(include_uncertainty = TRUE)` now propagates the
+  covariance of the calibration fit and the detector noise. The earlier formula
+  ignored that calibration error is shared between slices, which overstated the
+  uncertainty of dispersity about 10-fold at a dispersity of 2.
+  `calibration_error` is now optional after `step_sec_conventional_cal()`.
+  Without a calibration fit the uncertainty of dispersity is `NA`.
+
 * `step_sec_mw_averages()` warns when the averages depend on molecular weights
   outside the calibration standards. The warning gives the share of the area
   and of the Mz numerator that is extrapolated, for every `extrapolation`

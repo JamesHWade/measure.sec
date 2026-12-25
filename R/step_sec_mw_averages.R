@@ -30,12 +30,13 @@
 #'   `.integration_window` when present, otherwise the full measured range.
 #' @param output_cols Character vector of metrics to calculate. Default
 #'   includes all: `c("mn", "mw", "mz", "mp", "dispersity")`.
-#' @param include_uncertainty Logical. If `TRUE`, calculates and outputs
-#'   uncertainty estimates for MW averages. Requires `calibration_error` to
-#'   be specified. Default is `FALSE`.
-#' @param calibration_error Calibration error (RMSE) in log10(MW) units for
-#'   uncertainty propagation. Required when `include_uncertainty = TRUE`.
-#'   Can be obtained from `tidy()` output of `step_sec_conventional_cal()`.
+#' @param include_uncertainty Logical. If `TRUE`, adds the standard uncertainty
+#'   of Mn, Mw, Mz and dispersity. Default is `FALSE`.
+#' @param calibration_error Standard deviation of one calibration standard in
+#'   log10(MW) units. Optional when the molecular-weight curve comes from
+#'   [step_sec_conventional_cal()], which supplies the residual standard error of
+#'   its fit. Set it to use a known value instead, such as the certified
+#'   uncertainty of the standards.
 #' @param prefix Prefix for output column names. Default is `"mw_"`.
 #' @param role Role for generated columns. Default is `"predictor"`.
 #' @param trained Logical indicating if the step has been trained.
@@ -74,20 +75,24 @@
 #' standards. It gives a similar warning when no integration range was set and
 #' baseline outside the detected peak contributes that much.
 #'
-#' **Uncertainty Propagation:**
+#' **Uncertainty:**
 #'
-#' When `include_uncertainty = TRUE`, the step calculates an approximate
-#' calibration-RMSE-based estimate. It is not a complete uncertainty budget and
-#' does not include baseline, integration, detector, sample preparation, or
-#' correlated calibration uncertainty. The estimates account for:
-#' - Calibration curve fit error (RMSE in log10 MW units)
-#' - MW distribution width effects on different averages
+#' With `include_uncertainty = TRUE` the step reports standard uncertainties
+#' (one standard deviation) from two sources:
 #'
-#' The propagation follows:
-#' - Mn uncertainty is enhanced for wide distributions (most sensitive to low MW)
-#' - Mw uncertainty equals the relative calibration error
-#' - Mz uncertainty is enhanced for high MW sensitivity
-#' - Dispersity uncertainty from error propagation of Mw/Mn
+#' - The calibration fit. Its covariance is carried through each average, so an
+#'   error shared by neighbouring slices cancels in dispersity as it should.
+#' - White detector noise, estimated from the trace. Smoothing before this step
+#'   makes the estimate too small.
+#'
+#' For a 95% interval from a fit with few standards, multiply by
+#' `qt(0.975, df)`, where `df` is the residual degrees of freedom of the fit.
+#'
+#' The estimate leaves out baseline placement, integration limits, band
+#' broadening, flow-rate changes, sample preparation, and any mismatch between
+#' the polymer and the standards. If no calibration fit is available,
+#' `calibration_error` is applied as a shift common to all slices. Such a shift
+#' says nothing about dispersity, so that uncertainty is `NA`.
 #'
 #' **Prerequisites:**
 #' - Data should be baseline corrected
@@ -109,7 +114,7 @@
 #'   step_sec_mw_averages() |>
 #'   prep()
 #'
-#' # With uncertainty propagation (calibration_error from tidy() of calibration step)
+#' # With standard uncertainties from the calibration fit and detector noise
 #' rec_with_unc <- recipe(~., data = sec_triple_detect) |>
 #'   step_measure_input_wide(starts_with("signal_")) |>
 #'   step_sec_baseline() |>
@@ -145,16 +150,6 @@ step_sec_mw_averages <- function(
 
   if (!is.null(integration_range)) {
     .sec_validate_integration_range(integration_range)
-  }
-
-  # Validate uncertainty parameters
-  if (include_uncertainty && is.null(calibration_error)) {
-    cli::cli_abort(
-      c(
-        "{.arg calibration_error} is required when {.arg include_uncertainty} is TRUE.",
-        "i" = "Get calibration error (RMSE) from {.fn tidy} output of {.fn step_sec_conventional_cal}."
-      )
-    )
   }
 
   if (!is.null(calibration_error)) {
@@ -235,6 +230,18 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
     x$calibration
   )
 
+  if (x$include_uncertainty && is.null(x$calibration_error)) {
+    model <- if (!is.null(resolved$mw_col)) {
+      .sec_mw_curve_calibration(training[[resolved$mw_col]])
+    }
+    if (is.null(model$covariance)) {
+      cli::cli_abort(c(
+        "{.arg calibration_error} is required because no calibration fit with residual degrees of freedom is available.",
+        "i" = "Add {.fn step_sec_conventional_cal} with more standards than coefficients, or give the standard error of one standard in log10(MW)."
+      ))
+    }
+  }
+
   step_sec_mw_averages_new(
     measures = resolved$measures,
     calibration = x$calibration,
@@ -252,62 +259,6 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
   )
 }
 
-#' Calculate MW uncertainties from calibration error
-#'
-#' Propagates calibration curve uncertainty to MW average uncertainties.
-#' Based on error propagation theory and SEC-specific considerations.
-#'
-#' @param mw MW values from chromatogram
-#' @param w Weight values (signal intensity)
-#' @param mn Pre-calculated Mn value
-#' @param mw_avg Pre-calculated Mw value
-#' @param mz Pre-calculated Mz value
-#' @param calibration_error RMSE in log10(MW) units
-#'
-#' @return Named list with uncertainties for mn, mw, mz, dispersity
-#' @noRd
-.calc_mw_uncertainties <- function(mw, w, mn, mw_avg, mz, calibration_error) {
-  # Convert calibration RMSE from log10 to relative uncertainty
-
-  # sigma(MW)/MW = ln(10) * sigma(log10 MW) ~= 2.303 * sigma(log10 MW)
-  relative_cal_error <- log(10) * calibration_error
-
-  # Calculate the MW distribution width (in log units)
-  log_mw_std <- stats::sd(log10(mw))
-
-  # If distribution width is NA or zero, use a default
-  if (is.na(log_mw_std) || log_mw_std == 0) {
-    log_mw_std <- 0.3 # Typical for moderate dispersity
-  }
-
-  # Mn uncertainty: Enhanced by distribution width
-  # Wider distributions have more uncertainty in Mn
-  mn_rel_uncertainty <- relative_cal_error * sqrt(1 + 2 * log_mw_std^2)
-  mn_uncertainty <- mn * mn_rel_uncertainty
-
-  # Mw uncertainty: Standard calibration uncertainty
-  mw_rel_uncertainty <- relative_cal_error
-  mw_uncertainty <- mw_avg * mw_rel_uncertainty
-
-  # Mz uncertainty: Enhanced for high MW sensitivity
-  mz_rel_uncertainty <- relative_cal_error * sqrt(1 + 4 * log_mw_std^2)
-  mz_uncertainty <- mz * mz_rel_uncertainty
-
-  # PDI/Dispersity uncertainty from error propagation
-  dispersity <- mw_avg / mn
-  dispersity_rel_uncertainty <- sqrt(
-    mw_rel_uncertainty^2 + mn_rel_uncertainty^2
-  )
-  dispersity_uncertainty <- dispersity * dispersity_rel_uncertainty
-
-  list(
-    mn_uncertainty = signif(mn_uncertainty, 2),
-    mw_uncertainty = signif(mw_uncertainty, 2),
-    mz_uncertainty = signif(mz_uncertainty, 2),
-    dispersity_uncertainty = signif(dispersity_uncertainty, 2)
-  )
-}
-
 #' Calculate MW averages from a single chromatogram
 #' @noRd
 .calc_mw_averages <- function(
@@ -320,7 +271,8 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
   calibration_error = NULL,
   mw_measure = NULL,
   mw_scale = NULL,
-  excluded_regions = NULL
+  excluded_regions = NULL,
+  calibration_model = NULL
 ) {
   # Build full list of output column names (including uncertainties if requested)
   all_output_cols <- output_cols
@@ -404,31 +356,14 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
     }
   }
 
-  # Add uncertainty calculations if requested
-  if (include_uncertainty && !is.null(calibration_error)) {
-    # Calculate MW values if not already done (for uncertainty calculation)
-    mn_val <- if ("mn" %in% names(result)) result["mn"] else sum_w / sum(w / mw)
-    mw_val <- if ("mw" %in% names(result)) result["mw"] else sum(w * mw) / sum_w
-    mz_val <- if ("mz" %in% names(result)) {
-      result["mz"]
-    } else {
-      sum(w * mw^2) / sum(w * mw)
-    }
-
-    uncertainties <- .calc_mw_uncertainties(
-      mw = mw,
-      w = w,
-      mn = mn_val,
-      mw_avg = mw_val,
-      mz = mz_val,
+  if (include_uncertainty) {
+    uncertainty <- .sec_mw_uncertainty(
+      slices,
+      noise = .sec_noise_sd(value),
+      model = calibration_model,
       calibration_error = calibration_error
     )
-
-    # Add uncertainties to result
-    result["mn_uncertainty"] <- uncertainties$mn_uncertainty
-    result["mw_uncertainty"] <- uncertainties$mw_uncertainty
-    result["mz_uncertainty"] <- uncertainties$mz_uncertainty
-    result["dispersity_uncertainty"] <- uncertainties$dispersity_uncertainty
+    result[names(uncertainty)] <- signif(uncertainty, 2)
   }
 
   result
@@ -449,6 +384,18 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
   } else {
     new_data[[object$mw_col]]
   }
+  calibration_model <- if (!is.null(object$mw_col)) {
+    .sec_mw_curve_calibration(new_data[[object$mw_col]])
+  }
+  if (
+    include_uncertainty &&
+      is.null(calibration_error) &&
+      is.null(calibration_model$covariance)
+  ) {
+    cli::cli_abort(
+      "The molecular-weight curve no longer carries its calibration fit; set {.arg calibration_error}."
+    )
+  }
   all_results <- purrr::map(seq_len(nrow(new_data)), function(i) {
     m <- new_data[[object$measures[1]]][[i]]
     metadata <- .sec_row_integration_metadata(
@@ -466,7 +413,8 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
       calibration_error = calibration_error,
       mw_measure = mw_curves[[i]],
       mw_scale = object$mw_scale,
-      excluded_regions = metadata$excluded_regions
+      excluded_regions = metadata$excluded_regions,
+      calibration_model = calibration_model
     )
   })
 
@@ -474,9 +422,7 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
     new_data,
     object,
     mw_curves = mw_curves,
-    calibration_range = if (!is.null(object$mw_col)) {
-      .sec_mw_curve_calibration(new_data[[object$mw_col]])$range
-    }
+    calibration_range = calibration_model$range
   )
 
   # Convert to data frame

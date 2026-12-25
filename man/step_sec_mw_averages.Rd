@@ -42,13 +42,14 @@ the x-axis range for integration. If \code{NULL}, uses a row-specific
 \item{output_cols}{Character vector of metrics to calculate. Default
 includes all: \code{c("mn", "mw", "mz", "mp", "dispersity")}.}
 
-\item{include_uncertainty}{Logical. If \code{TRUE}, calculates and outputs
-uncertainty estimates for MW averages. Requires \code{calibration_error} to
-be specified. Default is \code{FALSE}.}
+\item{include_uncertainty}{Logical. If \code{TRUE}, adds the standard uncertainty
+of Mn, Mw, Mz and dispersity. Default is \code{FALSE}.}
 
-\item{calibration_error}{Calibration error (RMSE) in log10(MW) units for
-uncertainty propagation. Required when \code{include_uncertainty = TRUE}.
-Can be obtained from \code{tidy()} output of \code{step_sec_conventional_cal()}.}
+\item{calibration_error}{Standard deviation of one calibration standard in
+log10(MW) units. Optional when the molecular-weight curve comes from
+\code{\link[=step_sec_conventional_cal]{step_sec_conventional_cal()}}, which supplies the residual standard error of
+its fit. Set it to use a known value instead, such as the certified
+uncertainty of the standards.}
 
 \item{prefix}{Prefix for output column names. Default is \code{"mw_"}.}
 
@@ -100,24 +101,32 @@ signal without a valid molecular weight is an error, rather than silently
 discarded. \code{calibration = "auto"} generates an illustrative synthetic axis,
 not an experimental calibration.
 
-\strong{Uncertainty Propagation:}
+\strong{Checks on the integrated signal:}
 
-When \code{include_uncertainty = TRUE}, the step calculates an approximate
-calibration-RMSE-based estimate. It is not a complete uncertainty budget and
-does not include baseline, integration, detector, sample preparation, or
-correlated calibration uncertainty. The estimates account for:
+The step warns when more than 1\% of the area, or 5\% of the Mz numerator
+\code{sum(w * M^2)}, comes from outside the elution range of the calibration
+standards. It gives a similar warning when no integration range was set and
+baseline outside the detected peak contributes that much.
+
+\strong{Uncertainty:}
+
+With \code{include_uncertainty = TRUE} the step reports standard uncertainties
+(one standard deviation) from two sources:
 \itemize{
-\item Calibration curve fit error (RMSE in log10 MW units)
-\item MW distribution width effects on different averages
+\item The calibration fit. Its covariance is carried through each average, so an
+error shared by neighbouring slices cancels in dispersity as it should.
+\item White detector noise, estimated from the trace. Smoothing before this step
+makes the estimate too small.
 }
 
-The propagation follows:
-\itemize{
-\item Mn uncertainty is enhanced for wide distributions (most sensitive to low MW)
-\item Mw uncertainty equals the relative calibration error
-\item Mz uncertainty is enhanced for high MW sensitivity
-\item Dispersity uncertainty from error propagation of Mw/Mn
-}
+For a 95\% interval from a fit with few standards, multiply by
+\code{qt(0.975, df)}, where \code{df} is the residual degrees of freedom of the fit.
+
+The estimate leaves out baseline placement, integration limits, band
+broadening, flow-rate changes, sample preparation, and any mismatch between
+the polymer and the standards. If no calibration fit is available,
+\code{calibration_error} is applied as a shift common to all slices. Such a shift
+says nothing about dispersity, so that uncertainty is \code{NA}.
 
 \strong{Prerequisites:}
 \itemize{
@@ -138,7 +147,7 @@ rec <- recipe(~., data = sec_triple_detect) |>
   step_sec_mw_averages() |>
   prep()
 
-# With uncertainty propagation (calibration_error from tidy() of calibration step)
+# With standard uncertainties from the calibration fit and detector noise
 rec_with_unc <- recipe(~., data = sec_triple_detect) |>
   step_measure_input_wide(starts_with("signal_")) |>
   step_sec_baseline() |>

@@ -174,7 +174,7 @@ test_that("step_sec_mw_averages validates output_cols", {
 
 # -- Uncertainty propagation tests ----------------------------------------------
 
-test_that("step_sec_mw_averages requires calibration_error when include_uncertainty is TRUE", {
+test_that("step_sec_mw_averages requires calibration_error when no calibration fit is available", {
   skip_if_not_installed("measure")
 
   log_mw <- seq(3, 6, by = 0.05)
@@ -187,7 +187,8 @@ test_that("step_sec_mw_averages requires calibration_error when include_uncertai
 
   expect_error(
     recipes::recipe(~., data = test_data) |>
-      step_sec_mw_averages(measures = "ri", include_uncertainty = TRUE),
+      step_sec_mw_averages(measures = "ri", include_uncertainty = TRUE) |>
+      recipes::prep(),
     "calibration_error.*required"
   )
 })
@@ -257,7 +258,8 @@ test_that("step_sec_mw_averages calculates uncertainties with include_uncertaint
   expect_gt(result$mw_mn_uncertainty[1], 0)
   expect_gt(result$mw_mw_uncertainty[1], 0)
   expect_gt(result$mw_mz_uncertainty[1], 0)
-  expect_gt(result$mw_dispersity_uncertainty[1], 0)
+  # A shift common to every slice says nothing about dispersity.
+  expect_true(is.na(result$mw_dispersity_uncertainty[1]))
 
   # Uncertainties should be smaller than the values themselves (reasonable)
   expect_lt(result$mw_mn_uncertainty[1], result$mw_mn[1])
