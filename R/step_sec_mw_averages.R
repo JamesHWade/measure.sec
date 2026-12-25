@@ -67,6 +67,13 @@
 #' discarded. `calibration = "auto"` generates an illustrative synthetic axis,
 #' not an experimental calibration.
 #'
+#' **Checks on the integrated signal:**
+#'
+#' The step warns when more than 1% of the area, or 5% of the Mz numerator
+#' `sum(w * M^2)`, comes from outside the elution range of the calibration
+#' standards. It gives a similar warning when no integration range was set and
+#' baseline outside the detected peak contributes that much.
+#'
 #' **Uncertainty Propagation:**
 #'
 #' When `include_uncertainty = TRUE`, the step calculates an approximate
@@ -463,6 +470,15 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
     )
   })
 
+  .sec_warn_unsupported_mass(
+    new_data,
+    object,
+    mw_curves = mw_curves,
+    calibration_range = if (!is.null(object$mw_col)) {
+      .sec_mw_curve_calibration(new_data[[object$mw_col]])$range
+    }
+  )
+
   # Convert to data frame
   result_df <- do.call(rbind, all_results)
   result_df <- tibble::as_tibble(result_df)
@@ -474,6 +490,111 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
   new_data <- dplyr::bind_cols(new_data, result_df)
 
   tibble::as_tibble(new_data)
+}
+
+#' Warn when averages rest on extrapolated or signal-free slices
+#'
+#' Mw and Mz weight each slice by its molecular weight, so a small area beyond
+#' the largest standard can dominate them. The share is reported for the area
+#' and for the Mz numerator, sum(w * M^2).
+#' @noRd
+.sec_warn_unsupported_mass <- function(
+  new_data,
+  object,
+  mw_curves,
+  calibration_range
+) {
+  shares <- lapply(seq_len(nrow(new_data)), function(i) {
+    signal <- new_data[[object$measures[1]]][[i]]
+    metadata <- .sec_row_integration_metadata(
+      new_data,
+      i,
+      integration_range = object$integration_range
+    )
+    slices <- suppressWarnings(.sec_mw_slices(
+      signal = signal,
+      mw_curve = mw_curves[[i]],
+      mw_scale = object$mw_scale,
+      calibration = object$calibration,
+      integration_range = metadata$integration_range,
+      excluded_regions = metadata$excluded_regions
+    ))
+    use <- slices$weight > 0
+    weight <- slices$weight[use]
+    third <- weight * slices$mw[use]^2
+    share_outside <- function(limits) {
+      outside <- slices$location[use] < limits[1] |
+        slices$location[use] > limits[2]
+      c(
+        area = sum(weight[outside]) / sum(weight),
+        mz = sum(third[outside]) / sum(third)
+      )
+    }
+    none <- c(area = 0, mz = 0)
+    if (length(weight) < 2) {
+      return(list(extrapolated = none, baseline = none))
+    }
+
+    baseline <- none
+    if (is.null(metadata$integration_range)) {
+      span <- .sec_signal_span(
+        signal$location,
+        signal$value,
+        excluded = metadata$excluded_regions
+      )
+      # Without a detectable peak the whole integral is baseline.
+      baseline <- if (is.null(span)) {
+        c(area = 1, mz = 1)
+      } else {
+        share_outside(c(span$start, span$end))
+      }
+    }
+    list(
+      extrapolated = if (is.null(calibration_range)) {
+        none
+      } else {
+        share_outside(calibration_range)
+      },
+      baseline = baseline
+    )
+  })
+
+  worst <- function(kind) {
+    values <- vapply(shares, function(x) x[[kind]], numeric(2))
+    values <- matrix(values, nrow = 2)
+    list(
+      count = sum(values[1, ] > 0.01 | values[2, ] > 0.05),
+      area = signif(100 * max(values[1, ]), 2),
+      mz = signif(100 * max(values[2, ]), 2)
+    )
+  }
+  if (length(shares) == 0) {
+    return(invisible(NULL))
+  }
+
+  extrapolated <- worst("extrapolated")
+  if (extrapolated$count > 0) {
+    cli::cli_warn(
+      c(
+        "Averages for {extrapolated$count} chromatogram{?s} depend on molecular weights outside the calibration standards.",
+        "x" = "Up to {extrapolated$area}% of the area and {extrapolated$mz}% of the Mz numerator is extrapolated.",
+        "i" = "Add standards that bracket the sample, or narrow the integration range."
+      ),
+      class = "measure_sec_extrapolated_mass"
+    )
+  }
+  baseline <- worst("baseline")
+  if (baseline$count > 0) {
+    cli::cli_warn(
+      c(
+        "Averages for {baseline$count} chromatogram{?s} include baseline outside the detected peak.",
+        "x" = "It supplies up to {baseline$area}% of the area and {baseline$mz}% of the Mz numerator.",
+        "i" = "Add {.fn step_sec_integration_window} before this step, or set {.arg integration_range}."
+      ),
+      class = "measure_sec_baseline_mass"
+    )
+  }
+  invisible(NULL)
 }
 
 #' @export

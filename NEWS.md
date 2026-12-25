@@ -1,5 +1,11 @@
 # measure.sec 0.0.0.9000
 
+* `step_sec_mw_averages()` warns when the averages depend on molecular weights
+  outside the calibration standards. The warning gives the share of the area
+  and of the Mz numerator that is extrapolated, for every `extrapolation`
+  setting; `extrapolation = "linear"` used to say nothing. It also warns when no
+  integration range is set and baseline noise contributes to the averages.
+
 * `step_sec_integration_window()` no longer mistakes baseline noise for polymer.
   It compares the local mean signal with the detector noise instead of testing
   single points against 1% of the maximum. In simulated traces with 0.5% noise
