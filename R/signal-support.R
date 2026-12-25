@@ -21,10 +21,14 @@
 #' A point belongs to a population when the local mean rises above both
 #' `signal_threshold` (a fraction of the tallest local mean) and three standard
 #' errors of that mean. A run of points is kept when its area is at least
-#' `min_area` of the largest run and five standard errors above zero. Every kept
-#' population falls inside the span, so a separated second peak is retained
+#' `min_area` of the largest run and five standard errors above zero. Areas are
+#' weighted by point spacing, so a sparsely sampled peak counts in full. Every
+#' kept population falls inside the span, so a separated second peak is retained
 #' while isolated baseline excursions are not.
 #'
+#' @param excluded Regions to leave out, in the form returned by
+#'   `.sec_validate_excluded_regions()`. Without this a large excluded solvent
+#'   peak would set the scale and hide the polymer.
 #' @return `NULL` when nothing rises above noise. Otherwise a list with `start`
 #'   and `end` in axis units, and `truncated`, which is `TRUE` when significant
 #'   signal reaches an end of the trace.
@@ -34,7 +38,8 @@
   value,
   signal_threshold = 0.002,
   min_area = 0.02,
-  padding = 0.03
+  padding = 0.03,
+  excluded = NULL
 ) {
   valid <- is.finite(location) & is.finite(value)
   location <- location[valid]
@@ -46,13 +51,26 @@
   location <- location[order]
   value <- value[order]
 
+  # Noise and point widths belong to the recorded grid, before any gap is cut.
+  noise <- .sec_noise_sd(value)
+  width <- .sec_segment_widths(location)
+  ends <- range(location)
+  for (i in seq_len(NROW(excluded))) {
+    keep <- location < excluded$start[i] | location > excluded$end[i]
+    location <- location[keep]
+    value <- value[keep]
+    width <- width[keep]
+  }
+  n <- length(value)
+  if (n < 2) {
+    return(NULL)
+  }
+
   # A detector can report an inverted response.
   if (abs(min(value)) > abs(max(value))) {
     value <- -value
   }
 
-  n <- length(value)
-  noise <- .sec_noise_sd(value)
   half <- max(1L, floor(n * 0.02))
   index <- seq_len(n)
   first <- pmax(1L, index - half)
@@ -75,8 +93,10 @@
     return(NULL)
   }
 
-  area <- (running[run_end + 1] - running[run_start])
-  area_error <- noise * sqrt(run_end - run_start + 1)
+  weighted <- c(0, cumsum(value * width))
+  squared <- c(0, cumsum(width^2))
+  area <- weighted[run_end + 1] - weighted[run_start]
+  area_error <- noise * sqrt(squared[run_end + 1] - squared[run_start])
   keep <- area > 0 & area >= min_area * max(area) & area > 5 * area_error
   if (!any(keep)) {
     return(NULL)
@@ -90,6 +110,6 @@
   list(
     start = max(location[1], start - pad),
     end = min(location[n], end + pad),
-    truncated = lower == 1L || upper == n
+    truncated = start == ends[1] || end == ends[2]
   )
 }
