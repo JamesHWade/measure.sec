@@ -342,14 +342,13 @@
     mw_trusted <- mw_trusted & is.finite(iv)
   }
   mw_trusted <- .sec_main_runs(mw_trusted, concentration)
-  mw_curve <- if (identical(tails, "fit")) {
-    .sec_fill_curve(location, solved$mw, error_mw, mw_trusted, support)
-  } else {
-    list(
-      value = ifelse(mw_trusted, solved$mw, NA_real_),
-      filled = rep(FALSE, n)
-    )
-  }
+  mw_curve <- .sec_fill_curve(
+    location,
+    solved$mw,
+    error_mw,
+    mw_trusted,
+    support
+  )
   mw <- mw_curve$value
 
   rg <- rh <- empty
@@ -383,11 +382,14 @@
   }
 
   trusted_at <- location[mw_trusted]
+  # Areas and sizes above use the trend either way. This only hides it.
+  shown <- if (identical(tails, "fit")) rep(TRUE, n) else mw_trusted
+  hide <- function(x) ifelse(shown, x, NA_real_)
   list(
-    mw = mw,
+    mw = hide(mw),
     iv = if (is.null(iv)) empty else ifelse(is.finite(sp), iv, NA_real_),
-    rg = rg * 1e7,
-    rh = rh * 1e7,
+    rg = hide(rg) * 1e7,
+    rh = hide(rh) * 1e7,
     summary = tibble::tibble(
       mw_area = area_mw,
       mz_area = sum((signal * mw * width)[used & is.finite(mw)]) /
