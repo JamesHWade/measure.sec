@@ -370,3 +370,30 @@ test_that("slices without a reading stay missing", {
   expect_true(all(is.na(mw[gone])))
   expect_true(any(is.finite(mw[!gone])))
 })
+
+test_that("area results do not depend on how tails are shown", {
+  set.seed(64)
+  data <- td_data(list(td_run(1e5, 2, noise = 0.01)))
+  bake <- function(tails) {
+    suppressWarnings(
+      recipes::recipe(~., data = data) |>
+        step_sec_ri(measures = "ri", dn_dc = 0.185) |>
+        step_sec_integration_window(measures = "ri") |>
+        step_sec_triple_detection(
+          visc_col = "sp",
+          dn_dc = 0.185,
+          calibration_constants = c(rals = 1),
+          tails = tails
+        ) |>
+        recipes::prep() |>
+        recipes::bake(new_data = NULL)
+    )
+  }
+  fit <- bake("fit")
+  none <- bake("none")
+  expect_equal(none$.triple_detection, fit$.triple_detection)
+  expect_gt(
+    sum(is.na(none$mw_triple[[1]]$value)),
+    sum(is.na(fit$mw_triple[[1]]$value))
+  )
+})
