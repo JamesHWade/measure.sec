@@ -114,7 +114,7 @@ start <- function(data) {
   recipe(~., data = data) |>
     update_role(sample_id, new_role = "id") |>
     step_sec_baseline(measures = c("ri", "rals", "lals", "dp")) |>
-    step_sec_viscometer(dp_col = "dp", ip_col = "ip", min_signal = 0)
+    step_sec_viscometer(dp_col = "dp", ip_col = "ip")
 }
 
 standard <- start(filter(wide, sample_id == "standard")) |>
@@ -246,7 +246,7 @@ c(
   compact, rigid or very large molecules rely on the low angle.
 - With only the 90-degree angle, molecular weight above about 1 million depends on
   the assumed Flory constant. In simulations with an independent size law, Mw was
-  about 8% low at 2 million.
+  about 10% low at 2 million.
 - Mn and Mz depend on the ends of the peak, where one detector is always weak. The
   step fills those ends from the trend and warns when more than 10% of the mass
   depends on it.

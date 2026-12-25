@@ -397,3 +397,70 @@ test_that("area results do not depend on how tails are shown", {
     sum(is.na(fit$mw_triple[[1]]$value))
   )
 })
+
+test_that("the default viscometer step can feed calibration and detection", {
+  run <- td_run(9e4, 1.03, noise = 0.001, delay = c(ls = -0.1, visc = 0.2))
+  truth <- attr(run, "truth")
+  run$ip <- rep(5000, length(td_volume))
+  run$dp <- run$sp * run$ip / (4 + 2 * run$sp)
+  start <- recipes::recipe(~., data = td_data(list(run))) |>
+    step_sec_viscometer(dp_col = "dp", ip_col = "ip")
+  baked <- recipes::prep(start) |> recipes::bake(new_data = NULL)
+  expect_true(anyNA(baked$specific_visc[[1]]$value))
+  found <- measure_sec_detector_calibration(
+    baked,
+    visc_col = "specific_visc",
+    injection_mass = 0.2,
+    mw = 9e4,
+    intrinsic_visc = truth[["iv"]],
+    dn_dc = 0.185,
+    dispersity = 1.03,
+    log_mw_slope = 0.55
+  )
+  expect_equal(found$constants[["viscometer"]], 1, tolerance = 0.02)
+  expect_equal(found$delay_volumes[["specific_visc"]], 0.2, tolerance = 0.03)
+
+  result <- suppressWarnings(
+    start |>
+      step_sec_detector_delay(
+        reference = "ri",
+        targets = names(found$delay_volumes),
+        delay_volumes = found$delay_volumes,
+        elution_units = "mL",
+        method = "interpolate"
+      ) |>
+      step_sec_ri(
+        measures = "ri",
+        dn_dc = 0.185,
+        instrument_constant = found$constants[["ri"]]
+      ) |>
+      step_sec_integration_window(measures = "ri") |>
+      step_sec_triple_detection(
+        dn_dc = 0.185,
+        calibration_constants = found$constants
+      ) |>
+      step_sec_mw_averages(measures = "ri", mw_col = "mw_triple") |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+  )
+  expect_lt(abs(td_error(result, truth)[["mw"]]), 0.02)
+  expect_equal(
+    result$.triple_detection[[1]]$iv_area,
+    truth[["iv"]],
+    tolerance = 0.02
+  )
+
+  middle <- which.max(baked$specific_visc[[1]]$value)
+  baked$specific_visc[[1]]$value[middle] <- NA
+  expect_error(
+    measure_sec_detector_calibration(
+      baked,
+      visc_col = "specific_visc",
+      injection_mass = 0.2,
+      mw = 9e4,
+      intrinsic_visc = 0.41,
+      dn_dc = 0.185
+    ),
+    "missing readings"
+  )
+})
