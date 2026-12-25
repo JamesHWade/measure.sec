@@ -113,7 +113,7 @@ radius of gyration and hydrodynamic radius along the elution axis.
 \details{
 \strong{Large molecules.} Light scattered at 90 degrees from a coil larger than
 about 10 nm partly cancels, so a plain 90-degree result reads low. In
-simulated samples it was 17\% low at 500,000 g/mol and 45\% low at 2 million.
+simulated samples it was 18\% low at 500,000 g/mol and 45\% low at 2 million.
 This step estimates the size of the coil from its viscosity and corrects for
 it, repeating until the molecular weight settles (Haney, below):
 
@@ -133,7 +133,8 @@ Solomon-Ciuta relation, which removes most of the effect of concentration.
 concentration is weak where they are large. Slices whose error exceeds
 \code{max_error} are replaced by a straight line of log(M) against elution fitted
 to the trusted slices. The line may not pass three times the outermost trusted
-values. The step warns when more than 10\% of the mass depends on it. Mn and Mz
+values. Slices without a reading stay missing. The step warns when more than
+10\% of the mass depends on the line. Mn and Mz
 are the averages most affected.
 
 \strong{Summary.} Each tibble holds \code{mw_area} and \code{iv_area}, which come from ratios

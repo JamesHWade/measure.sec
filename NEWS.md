@@ -4,7 +4,7 @@
   scattering at one or two angles and a viscometer. It returns molecular weight,
   intrinsic viscosity, radius of gyration and hydrodynamic radius at each slice.
   Viscosity corrects 90-degree scattering for molecular size; without that, Mw
-  was 17% low at 500,000 g/mol and 45% low at 2 million in simulated samples.
+  was 18% low at 500,000 g/mol and 45% low at 2 million in simulated samples.
 
 * New `measure_sec_detector_calibration()` derives detector constants, delay
   volumes and unequal peak broadening from one narrow standard. New

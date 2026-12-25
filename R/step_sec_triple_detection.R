@@ -53,7 +53,7 @@
 #' @details
 #' **Large molecules.** Light scattered at 90 degrees from a coil larger than
 #' about 10 nm partly cancels, so a plain 90-degree result reads low. In
-#' simulated samples it was 17% low at 500,000 g/mol and 45% low at 2 million.
+#' simulated samples it was 18% low at 500,000 g/mol and 45% low at 2 million.
 #' This step estimates the size of the coil from its viscosity and corrects for
 #' it, repeating until the molecular weight settles (Haney, below):
 #'
@@ -73,7 +73,8 @@
 #' concentration is weak where they are large. Slices whose error exceeds
 #' `max_error` are replaced by a straight line of log(M) against elution fitted
 #' to the trusted slices. The line may not pass three times the outermost trusted
-#' values. The step warns when more than 10% of the mass depends on it. Mn and Mz
+#' values. Slices without a reading stay missing. The step warns when more than
+#' 10% of the mass depends on the line. Mn and Mz
 #' are the averages most affected.
 #'
 #' **Summary.** Each tibble holds `mw_area` and `iv_area`, which come from ratios
@@ -341,7 +342,18 @@ bake.step_sec_triple_detection <- function(object, new_data, ...) {
     x$summary$iv_area <- x$summary$iv_area * viscosity_factor
     x$summary
   })
-  .sec_warn_tails(lapply(results, `[[`, "summary"))
+  no_viscosity <- vapply(results, function(x) all(is.na(x$iv)), FALSE)
+  if (any(no_viscosity)) {
+    count <- sum(no_viscosity)
+    cli::cli_warn(
+      c(
+        "The viscometer signal is unusable in {count} injection{?s}, so no molecular weight is given there.",
+        "i" = "Without a viscosity the 90-degree signal cannot be corrected for molecular size. Check {.val {object$visc_col}}, or use {.fn step_sec_lals} with a low angle."
+      ),
+      class = "measure_sec_no_viscosity"
+    )
+  }
+  .sec_warn_tails(lapply(results[!no_viscosity], `[[`, "summary"))
   tibble::as_tibble(new_data)
 }
 
