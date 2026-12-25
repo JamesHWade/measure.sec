@@ -238,3 +238,39 @@ test_that("calibration error follows the interpolated curve at a limit", {
     )
   }
 })
+
+test_that("clipped readings do not add detector noise", {
+  time <- 1:4
+  value <- c(-100, 2, 3, -100)
+  averages <- function(value) {
+    x <- suppressWarnings(.sec_mw_slices(
+      list(location = time, value = value),
+      mw_curve = list(location = time, value = c(3, 2, 1, 0)),
+      mw_scale = "log10"
+    ))
+    list(
+      slices = x,
+      mw = sum(x$weight * x$mw) / sum(x$weight)
+    )
+  }
+  step <- 1e-5
+  gradient <- vapply(
+    time,
+    function(i) {
+      shift <- step * (time == i)
+      (averages(value + shift)$mw - averages(value - shift)$mw) / (2 * step)
+    },
+    numeric(1)
+  )
+  reported <- .sec_mw_uncertainty(
+    averages(value)$slices,
+    readings = time,
+    noise = 0.01,
+    calibration_error = 1e-12
+  )
+  expect_equal(
+    reported[["mw_uncertainty"]],
+    0.01 * sqrt(sum(gradient^2)),
+    tolerance = 1e-5
+  )
+})

@@ -141,6 +141,8 @@
     mw = mw / sum(second) - 1 / total,
     mz = mw^2 / sum(third) - mw / sum(second)
   )
+  # Negative readings are clipped to zero, and a small change leaves them there.
+  by_weight[weight == 0, ] <- 0
   with_dispersity <- function(x) cbind(x, dispersity = x[, "mw"] - x[, "mn"])
 
   # A boundary slice is interpolated between two readings, so its noise is
