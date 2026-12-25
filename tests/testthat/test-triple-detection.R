@@ -464,3 +464,57 @@ test_that("the default viscometer step can feed calibration and detection", {
     "missing readings"
   )
 })
+
+test_that("angles that disagree are reported", {
+  set.seed(65)
+  runs <- list(td_run(5e5, 2, noise = 0.002), td_run(3e4, 1.1, noise = 0.005))
+  data <- td_data(runs)
+  bake <- function(constants) {
+    recipes::recipe(~., data = data) |>
+      step_sec_ri(measures = "ri", dn_dc = 0.185) |>
+      step_sec_integration_window(measures = "ri") |>
+      step_sec_triple_detection(
+        scattering_cols = c(rals = "rals", lals = "lals"),
+        visc_col = "sp",
+        dn_dc = 0.185,
+        calibration_constants = constants
+      ) |>
+      recipes::prep()
+  }
+  expect_no_warning(
+    right <- bake(c(rals = 1, lals = 1)),
+    class = "measure_sec_angle_disagreement"
+  )
+  right <- recipes::bake(right, new_data = NULL)
+  for (i in 1:2) {
+    by_angle <- right$.triple_detection[[i]]$mw_by_angle[[1]]
+    expect_named(by_angle, c("rals", "lals"))
+    expect_lt(max(by_angle) / min(by_angle) - 1, 0.05)
+  }
+  expect_warning(
+    bake(c(rals = 1.2, lals = 1)),
+    class = "measure_sec_angle_disagreement"
+  )
+})
+
+test_that("pressures in different units are reported", {
+  at <- seq(8, 12, by = 0.01)
+  dp <- 0.4 * exp(-(at - 10)^2 / 0.1)
+  data <- tibble::tibble(sample_id = "a")
+  data$dp <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = at, value = dp)
+  ))
+  data$dp_pa <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = at, value = dp * 1000)
+  ))
+  data$ip <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = at, value = rep(33, length(at)))
+  ))
+  prep <- function(dp_col) {
+    recipes::recipe(~., data = data) |>
+      step_sec_viscometer(dp_col = dp_col, ip_col = "ip") |>
+      recipes::prep()
+  }
+  expect_no_warning(prep("dp"), class = "measure_sec_pressure_units")
+  expect_warning(prep("dp_pa"), class = "measure_sec_pressure_units")
+})

@@ -141,9 +141,16 @@ are the averages most affected.
 of peak areas and need no tails. \code{mw_area} should agree with Mw from
 \code{\link[=step_sec_mw_averages]{step_sec_mw_averages()}}; a difference points to a delay, broadening or
 baseline problem. \code{mz_area} weights slices by scattering, \code{form_factor_min}
-is the strongest size correction applied (1 means none), \code{measured_start}
+is the strongest size correction applied (1 means none), \code{mw_by_angle} gives Mw
+from each angle alone over the trusted slices when there are two angles, \code{measured_start}
 and \code{measured_end} bound the trusted slices, and \code{extrapolated_mass} and
 \code{extrapolated_iv} give the share of mass outside them.
+
+\strong{Two angles.} Each angle should give the same molecular weight once the size
+correction is made. The step warns when they differ by more than 10\%. The usual
+causes are detector constants from another date or gain setting, a baseline that
+does not fit one detector, and dust in the low-angle signal. Averages then
+depend on which angle dominates, so find the cause before using them.
 
 Run \code{\link[=step_sec_integration_window]{step_sec_integration_window()}} before this step, so that both use the
 same limits. Correct delays with \code{\link[=step_sec_detector_delay]{step_sec_detector_delay()}}, and unequal peak
