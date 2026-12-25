@@ -8,36 +8,40 @@
 #' Keep the parts of a calibration fit needed to propagate its error
 #'
 #' The fit itself is not stored because its environment can hold a copy of the
-#' training data. Returns `NULL` in place of the model when the standards leave
-#' no residual degrees of freedom.
+#' training data. `unscaled` is the coefficient covariance for a unit error in
+#' each standard. `covariance` uses the residual error, so it is absent when the
+#' standards leave no residual degrees of freedom.
 #' @noRd
 .sec_calibration_model <- function(fit, range, extrapolation) {
   model <- list(range = range, extrapolation = extrapolation)
-  df <- fit$df.residual
-  if (is.null(df) || !is.finite(df) || df <= 0) {
-    return(model)
-  }
 
   if (inherits(fit, "gam")) {
     sigma <- sqrt(summary(fit)$scale)
-    covariance <- stats::vcov(fit)
+    unscaled <- if (is.finite(sigma) && sigma > 0) stats::vcov(fit) / sigma^2
     model$smooth <- fit$smooth[[1]]
   } else {
     fit_summary <- suppressWarnings(summary(fit))
     sigma <- fit_summary$sigma
-    covariance <- fit_summary$cov.unscaled * sigma^2
+    unscaled <- fit_summary$cov.unscaled
     basis <- fit$model[[2]]
     if (inherits(basis, "poly")) {
       model$degree <- max(attr(basis, "degree"))
       model$coefs <- attr(basis, "coefs")
     }
   }
-  if (!is.finite(sigma) || !all(is.finite(covariance))) {
+  if (
+    is.null(unscaled) ||
+      !all(is.finite(unscaled)) ||
+      nrow(unscaled) != length(stats::coef(fit))
+  ) {
     return(model)
   }
-  model$sigma <- sigma
-  model$df <- df
-  model$covariance <- unname(covariance)
+  model$unscaled <- unname(unscaled)
+
+  df <- fit$df.residual
+  if (!is.null(df) && is.finite(df) && df > 0 && is.finite(sigma)) {
+    model$covariance <- model$unscaled * sigma^2
+  }
   model
 }
 
@@ -75,12 +79,25 @@
   unname(design)
 }
 
+#' Detector readings behind each slice
+#'
+#' Each slice lies between two neighbouring readings. `left` is the index of the
+#' lower one and `fraction` is the weight of the upper one.
+#' @noRd
+.sec_reading_shares <- function(location, readings) {
+  readings <- sort(readings)
+  left <- findInterval(location, readings, all.inside = TRUE)
+  step <- readings[left + 1L] - readings[left]
+  list(left = left, fraction = (location - readings[left]) / step)
+}
+
 #' Standard uncertainties of Mn, Mw, Mz and dispersity
 #'
 #' First-order propagation of two independent sources: the calibration fit and
 #' white detector noise.
 #'
 #' @param slices Output of `.sec_mw_slices()`.
+#' @param readings Elution positions of the recorded detector signal.
 #' @param noise Standard deviation of the detector signal.
 #' @param model Output of `.sec_calibration_model()`, or `NULL`.
 #' @param calibration_error Optional standard deviation of one standard in
@@ -88,6 +105,7 @@
 #' @noRd
 .sec_mw_uncertainty <- function(
   slices,
+  readings,
   noise,
   model = NULL,
   calibration_error = NULL
@@ -122,11 +140,24 @@
   )
   with_dispersity <- function(x) cbind(x, dispersity = x[, "mw"] - x[, "mn"])
 
-  noise_variance <- colSums(
-    (with_dispersity(by_weight) * width * noise)^2
+  # A boundary slice is interpolated between two readings, so its noise is
+  # theirs. Collect every slice's effect on the reading it came from.
+  shares <- .sec_reading_shares(slices$location[valid], readings)
+  by_reading <- rowsum(
+    rbind(
+      with_dispersity(by_weight) * width * (1 - shares$fraction),
+      with_dispersity(by_weight) * width * shares$fraction
+    ),
+    c(shares$left, shares$left + 1L)
   )
+  noise_variance <- colSums(by_reading^2) * noise^2
 
-  if (is.null(model$covariance)) {
+  covariance <- if (is.null(calibration_error)) {
+    model$covariance
+  } else if (!is.null(model$unscaled)) {
+    model$unscaled * calibration_error^2
+  }
+  if (is.null(covariance)) {
     # Without a fit only a shift common to every slice can be described. It
     # cancels in Mw/Mn, so it carries no information about dispersity.
     shared <- log(10) * calibration_error
@@ -137,10 +168,6 @@
       dispersity = NA_real_
     )
   } else {
-    covariance <- model$covariance
-    if (!is.null(calibration_error)) {
-      covariance <- covariance * (calibration_error / model$sigma)^2
-    }
     design <- .sec_calibration_design(model, slices$location[valid])
     gradient <- log(10) * crossprod(design, with_dispersity(by_mass))
     calibration_variance <- colSums(gradient * (covariance %*% gradient))

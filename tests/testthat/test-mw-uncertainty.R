@@ -112,3 +112,65 @@ test_that("the stored design reproduces every calibration type", {
     )
   }
 })
+
+test_that("a given standard error works when the fit has no residual error", {
+  signal <- sec_truth_signal(1e5, 2)
+  # Two standards leave no degrees of freedom for a line.
+  exact <- sec_truth_standards()
+  for (standards in list(exact, exact[c(1, 10), ])) {
+    location <- seq(11, 15, by = 1)
+    fit <- stats::lm(log_mw ~ location, standards)
+    fit$residuals[] <- 0
+    model <- .sec_calibration_model(fit, range(standards$location), "linear")
+    expect_false(is.null(model$unscaled))
+    slices <- list(
+      location = location,
+      mw = 10^sec_truth_log_mw(location),
+      weight = c(1, 2, 3, 2, 1),
+      segment = rep(1L, 5)
+    )
+    result <- .sec_mw_uncertainty(
+      slices,
+      readings = location,
+      noise = 0,
+      model = model,
+      calibration_error = 0.02
+    )
+    expect_true(all(is.finite(result) & result > 0))
+  }
+})
+
+test_that("noise at interpolated limits matches repeated measurement", {
+  skip_on_cran()
+  set.seed(305)
+  time <- seq(8, 18, by = 0.5)
+  clean <- 1 + sec_truth_signal(1e5, 2, time = time)
+  curve <- measure::new_measure_tbl(time, sec_truth_log_mw(time))
+  slices <- function(value) {
+    .sec_mw_slices(
+      measure::new_measure_tbl(time, value),
+      mw_curve = curve,
+      mw_scale = "log10",
+      integration_range = c(10.9, 14.9)
+    )
+  }
+  averages <- replicate(4000, {
+    x <- slices(clean + rnorm(length(time), sd = 0.005))
+    c(
+      mn = sum(x$weight) / sum(x$weight / x$mw),
+      mw = sum(x$weight * x$mw) / sum(x$weight),
+      mz = sum(x$weight * x$mw^2) / sum(x$weight * x$mw)
+    )
+  })
+  reported <- .sec_mw_uncertainty(
+    slices(clean),
+    readings = time,
+    noise = 0.005,
+    calibration_error = 1e-12
+  )
+  expect_equal(
+    unname(reported[1:3]),
+    unname(apply(averages, 1, stats::sd)),
+    tolerance = 0.05
+  )
+})

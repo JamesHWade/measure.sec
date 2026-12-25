@@ -359,6 +359,7 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
   if (include_uncertainty) {
     uncertainty <- .sec_mw_uncertainty(
       slices,
+      readings = location,
       noise = .sec_noise_sd(value),
       model = calibration_model,
       calibration_error = calibration_error
