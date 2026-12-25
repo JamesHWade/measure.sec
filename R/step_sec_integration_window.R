@@ -285,7 +285,8 @@ prep.step_sec_integration_window <- function(x, training, info = NULL, ...) {
       lapply(training[measure_cols], as.list),
       recursive = FALSE
     )
-    excluded <- rep(.row_exclusions(training), length(measure_cols))
+    excluded <- .row_exclusions(training, x$start, x$end)
+    excluded <- rep(excluded, length(measure_cols))
     bounds <- .detect_integration_window(
       curves,
       excluded,
@@ -358,7 +359,7 @@ bake.step_sec_integration_window <- function(object, new_data, ...) {
     (is.null(object$start) || is.null(object$end))
 
   if (per_sample) {
-    excluded <- .row_exclusions(new_data)
+    excluded <- .row_exclusions(new_data, object$start, object$end)
     windows <- lapply(seq_len(nrow(new_data)), function(i) {
       curves <- lapply(object$measures, function(col) new_data[[col]][[i]])
       .detect_integration_window(
@@ -540,16 +541,24 @@ required_pkgs.step_sec_integration_window <- function(x, ...) {
   c(window, list(detected = TRUE, truncated = truncated))
 }
 
-#' Regions that integration leaves out, one entry per row
+#' Regions that detection leaves out, one entry per row
+#'
+#' These are the regions excluded from integration and everything beyond a
+#' fixed window limit.
 #' @noRd
-.row_exclusions <- function(data) {
+.row_exclusions <- function(data, start = NULL, end = NULL) {
+  beyond <- data.frame(
+    start = c(if (!is.null(start)) -Inf, end),
+    end = c(start, if (!is.null(end)) Inf)
+  )
   lapply(seq_len(nrow(data)), function(i) {
     # The window column, if any, is about to be replaced, so do not read it.
     metadata <- .sec_row_integration_metadata(
       data[setdiff(names(data), ".integration_window")],
       i
     )
-    metadata$excluded_regions
+    regions <- metadata$excluded_regions[c("start", "end")]
+    rbind(tibble::as_tibble(regions), beyond)
   })
 }
 
