@@ -98,8 +98,9 @@ minimum and allow \code{extend_beyond_cal} beyond the maximum
 
 Correct the baseline first. An offset looks like signal and pushes the window
 to the ends of the trace, which gives a warning. A solvent or system peak also
-counts as a population: remove it with \code{\link[=step_sec_exclude_regions]{step_sec_exclude_regions()}} or set
-\code{end} before it.
+counts as a population. Mark it with \code{\link[=step_sec_exclude_regions]{step_sec_exclude_regions()}} before this
+step, or set \code{end} before it. Detection skips regions excluded from
+integration.
 
 Detection limits cut the ends of a broad distribution. In simulated traces
 with 1\% noise, Mz was about 5\% low at a dispersity of 4, while Mn and Mw
