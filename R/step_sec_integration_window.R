@@ -66,8 +66,9 @@
 #'
 #' Correct the baseline first. An offset looks like signal and pushes the window
 #' to the ends of the trace, which gives a warning. A solvent or system peak also
-#' counts as a population: remove it with [step_sec_exclude_regions()] or set
-#' `end` before it.
+#' counts as a population. Mark it with [step_sec_exclude_regions()] before this
+#' step, or set `end` before it. Detection skips regions excluded from
+#' integration.
 #'
 #' Detection limits cut the ends of a broad distribution. In simulated traces
 #' with 1% noise, Mz was about 5% low at a dispersity of 4, while Mn and Mw
@@ -284,8 +285,10 @@ prep.step_sec_integration_window <- function(x, training, info = NULL, ...) {
       lapply(training[measure_cols], as.list),
       recursive = FALSE
     )
+    excluded <- rep(.row_exclusions(training), length(measure_cols))
     bounds <- .detect_integration_window(
       curves,
+      excluded,
       signal_threshold = x$signal_threshold,
       calibration_range = x$calibration_range,
       extend_beyond_cal = x$extend_beyond_cal,
@@ -355,10 +358,12 @@ bake.step_sec_integration_window <- function(object, new_data, ...) {
     (is.null(object$start) || is.null(object$end))
 
   if (per_sample) {
+    excluded <- .row_exclusions(new_data)
     windows <- lapply(seq_len(nrow(new_data)), function(i) {
       curves <- lapply(object$measures, function(col) new_data[[col]][[i]])
       .detect_integration_window(
         curves,
+        rep(excluded[i], length(curves)),
         signal_threshold = object$signal_threshold,
         calibration_range = object$calibration_range,
         extend_beyond_cal = object$extend_beyond_cal,
@@ -462,19 +467,35 @@ required_pkgs.step_sec_integration_window <- function(x, ...) {
 #' Find one window for a set of curves
 #'
 #' @param curves List of measurements that share an elution axis.
+#' @param excluded List with the excluded regions of each curve.
 #' @return List with `start`, `end`, `detected` and `truncated`.
 #' @noRd
 .detect_integration_window <- function(
   curves,
+  excluded,
   signal_threshold,
   calibration_range,
   extend_beyond_cal,
   min_window_width
 ) {
-  curves <- Filter(function(m) !is.null(m) && nrow(m) > 0, curves)
-  spans <- lapply(curves, function(m) {
-    .sec_signal_span(m$location, m$value, signal_threshold)
-  })
+  present <- vapply(
+    curves,
+    function(m) !is.null(m) && nrow(m) > 0,
+    logical(1)
+  )
+  curves <- curves[present]
+  spans <- Map(
+    function(m, regions) {
+      .sec_signal_span(
+        m$location,
+        m$value,
+        signal_threshold,
+        excluded = regions
+      )
+    },
+    curves,
+    excluded[present]
+  )
   found <- !vapply(spans, is.null, logical(1))
 
   if (!any(found)) {
@@ -517,6 +538,19 @@ required_pkgs.step_sec_integration_window <- function(x, ...) {
 
   window <- .widen_window(start, end, min_window_width)
   c(window, list(detected = TRUE, truncated = truncated))
+}
+
+#' Regions that integration leaves out, one entry per row
+#' @noRd
+.row_exclusions <- function(data) {
+  lapply(seq_len(nrow(data)), function(i) {
+    # The window column, if any, is about to be replaced, so do not read it.
+    metadata <- .sec_row_integration_metadata(
+      data[setdiff(names(data), ".integration_window")],
+      i
+    )
+    metadata$excluded_regions
+  })
 }
 
 #' @noRd

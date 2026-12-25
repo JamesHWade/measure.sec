@@ -114,3 +114,33 @@ test_that("unusable traces are reported", {
     "end of the trace"
   )
 })
+
+test_that("a sparsely sampled population counts by its area", {
+  location <- c(seq(3, 7, by = 0.001), seq(7.1, 18, by = 0.1))
+  value <- exp(-0.5 * ((location - 5) / 0.2)^2) +
+    0.1 * exp(-0.5 * ((location - 15) / 0.2)^2)
+  span <- .sec_signal_span(location, value)
+  expect_gt(span$end, 15)
+})
+
+test_that("an excluded solvent peak does not hide the polymer", {
+  time <- seq(2, 18, by = 0.01)
+  signal <- exp(-0.5 * ((time - 5) / 0.3)^2) +
+    60 * exp(-0.5 * ((time - 15) / 0.3)^2)
+  data <- sec_truth_data(list(signal), time = time)
+  data$.excluded_regions <- list(tibble::tibble(
+    start = 13,
+    end = 17,
+    purpose = "integration",
+    reason = "solvent"
+  ))
+  for (scope in c("sample", "training")) {
+    window <- recipes::recipe(~., data = data) |>
+      step_sec_integration_window(measures = "ri", scope = scope) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+    window <- window$.integration_window[[1]]
+    expect_lt(window$start, 4.5)
+    expect_lt(window$end, 8)
+  }
+})
