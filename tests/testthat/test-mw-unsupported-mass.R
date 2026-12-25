@@ -38,3 +38,17 @@ test_that("baseline noise in an unlimited integration is reported", {
     class = "measure_sec_baseline_mass"
   )
 })
+
+test_that("a trace without any peak is reported as baseline", {
+  set.seed(4)
+  data <- sec_truth_data(list(rnorm(length(sec_truth_time), sd = 0.01)))
+  prepped <- sec_truth_recipe(data) |>
+    step_sec_mw_averages(measures = "ri")
+  expect_warning(
+    suppressWarnings(
+      recipes::prep(prepped) |> recipes::bake(new_data = NULL),
+      classes = "measure_sec_extrapolated_mass"
+    ),
+    class = "measure_sec_baseline_mass"
+  )
+})

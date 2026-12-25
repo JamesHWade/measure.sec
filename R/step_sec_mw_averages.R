@@ -537,9 +537,16 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
 
     baseline <- none
     if (is.null(metadata$integration_range)) {
-      span <- .sec_signal_span(signal$location, signal$value)
-      if (!is.null(span)) {
-        baseline <- share_outside(c(span$start, span$end))
+      span <- .sec_signal_span(
+        signal$location,
+        signal$value,
+        excluded = metadata$excluded_regions
+      )
+      # Without a detectable peak the whole integral is baseline.
+      baseline <- if (is.null(span)) {
+        c(area = 1, mz = 1)
+      } else {
+        share_outside(c(span$start, span$end))
       }
     }
     list(
