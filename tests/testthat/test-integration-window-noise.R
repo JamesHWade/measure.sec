@@ -144,3 +144,29 @@ test_that("an excluded solvent peak does not hide the polymer", {
     expect_lt(window$end, 8)
   }
 })
+
+test_that("a fixed limit applies before the polymer is detected", {
+  time <- seq(2, 18, by = 0.01)
+  signal <- exp(-0.5 * ((time - 5) / 0.3)^2) +
+    60 * exp(-0.5 * ((time - 15) / 0.3)^2)
+  data <- sec_truth_data(list(signal), time = time)
+  for (scope in c("sample", "training")) {
+    window <- recipes::recipe(~., data = data) |>
+      step_sec_integration_window(measures = "ri", end = 10, scope = scope) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+    window <- window$.integration_window[[1]]
+    expect_equal(window$end, 10)
+    expect_true(window$start > 3 && window$start < 4.7)
+  }
+
+  signal <- rev(signal)
+  data <- sec_truth_data(list(signal), time = time)
+  window <- recipes::recipe(~., data = data) |>
+    step_sec_integration_window(measures = "ri", start = 10) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+  window <- window$.integration_window[[1]]
+  expect_equal(window$start, 10)
+  expect_true(window$end > 15.3 && window$end < 17)
+})
