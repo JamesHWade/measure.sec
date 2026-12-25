@@ -495,6 +495,18 @@ test_that("angles that disagree are reported", {
     bake(c(rals = 1.2, lals = 1)),
     class = "measure_sec_angle_disagreement"
   )
+  data$lals <- measure::new_measure_list(lapply(data$lals, function(x) {
+    x$value <- 0 * x$value
+    x
+  }))
+  suppressWarnings(
+    expect_warning(
+      bake(c(rals = 1, lals = 1)),
+      "no usable signal",
+      class = "measure_sec_angle_disagreement"
+    ),
+    classes = "measure_sec_extrapolated_mass"
+  )
 })
 
 test_that("pressures in different units are reported", {

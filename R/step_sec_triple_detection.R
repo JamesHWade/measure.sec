@@ -372,8 +372,12 @@ bake.step_sec_triple_detection <- function(object, new_data, ...) {
     summaries,
     function(x) {
       mw <- x$mw_by_angle[[1L]]
-      if (is.null(mw) || !all(is.finite(mw)) || any(mw <= 0)) {
+      if (is.null(mw)) {
         return(0)
+      }
+      # A detector that gave no signal disagrees completely.
+      if (!all(is.finite(mw)) || any(mw <= 0)) {
+        return(Inf)
       }
       max(mw) / min(mw) - 1
     },
@@ -384,13 +388,18 @@ bake.step_sec_triple_detection <- function(object, new_data, ...) {
     count <- sum(high)
     worst <- which.max(spread)
     mw <- summaries[[worst]]$mw_by_angle[[1L]]
+    by <- if (is.finite(max(spread))) {
+      paste0(", by up to ", round(100 * max(spread)), "%")
+    } else {
+      ". One detector gave no usable signal"
+    }
     values <- paste(
       names(mw),
       format(signif(mw, 3), big.mark = ",", scientific = FALSE, trim = TRUE)
     )
     cli::cli_warn(
       c(
-        "The scattering angles disagree on molecular weight in {count} injection{?s}, by up to {round(100 * max(spread))}%.",
+        "The scattering angles disagree on molecular weight in {count} injection{?s}{by}.",
         "x" = "Largest difference: {.val {values}} g/mol.",
         "i" = "Check that the detector constants belong to this run and that each baseline fits."
       ),
