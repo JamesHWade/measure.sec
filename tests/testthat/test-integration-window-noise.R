@@ -231,3 +231,37 @@ test_that("a baseline that falls below zero is reported", {
     class = "measure_sec_negative_baseline"
   )
 })
+
+test_that("an excluded negative solvent peak is not taken for noise", {
+  time <- sec_truth_time
+  solvent <- -2 * exp(-0.5 * ((time - 17) / 0.15)^2)
+  set.seed(43)
+  noise <- stats::rnorm(length(time), sd = 0.001)
+  uncertainty <- function(signal, exclude) {
+    recipe <- sec_truth_recipe(sec_truth_data(list(signal + noise)))
+    if (exclude) {
+      recipe <- step_sec_exclude_regions(
+        recipe,
+        measures = "ri",
+        regions = tibble::tibble(start = 16, end = 18),
+        purpose = "integration"
+      )
+    }
+    baked <- suppressWarnings(
+      recipe |>
+        step_sec_mw_averages(
+          measures = "ri",
+          integration_range = c(9, 14),
+          include_uncertainty = TRUE,
+          calibration_error = 1e-9
+        ) |>
+        recipes::prep() |>
+        recipes::bake(new_data = NULL)
+    )
+    baked$mw_mw_uncertainty
+  }
+  signal <- sec_truth_signal(1e5, 1.1)
+  clean <- uncertainty(signal, TRUE)
+  expect_equal(uncertainty(signal + solvent, TRUE), clean)
+  expect_gt(uncertainty(signal + solvent, FALSE), 1.5 * clean)
+})

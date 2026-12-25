@@ -16,6 +16,17 @@
   stats::mad(diff(value, differences = 2)) / sqrt(6)
 }
 
+#' Which locations lie outside every excluded region
+#' @noRd
+.sec_outside_regions <- function(location, excluded) {
+  keep <- rep(TRUE, length(location))
+  for (i in seq_len(NROW(excluded))) {
+    keep <- keep &
+      (location < excluded$start[i] | location > excluded$end[i])
+  }
+  keep
+}
+
 #' Running mean over about 4% of the trace
 #' @return A list with the `mean` and `count` of points at each position.
 #' @noRd
@@ -98,12 +109,10 @@
   # Point widths belong to the recorded grid, before any gap is cut.
   width <- .sec_segment_widths(location)
   ends <- range(location)
-  for (i in seq_len(NROW(excluded))) {
-    keep <- location < excluded$start[i] | location > excluded$end[i]
-    location <- location[keep]
-    value <- value[keep]
-    width <- width[keep]
-  }
+  keep <- .sec_outside_regions(location, excluded)
+  location <- location[keep]
+  value <- value[keep]
+  width <- width[keep]
   n <- length(value)
   if (n < 2) {
     return(NULL)
