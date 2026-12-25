@@ -362,7 +362,8 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
       readings = location,
       noise = .sec_noise_sd(value),
       model = calibration_model,
-      calibration_error = calibration_error
+      calibration_error = calibration_error,
+      reading_mw = if (identical(mw_scale, "absolute")) mw_measure$value
     )
     result[names(uncertainty)] <- signif(uncertainty, 2)
   }

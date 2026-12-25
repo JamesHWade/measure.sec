@@ -174,3 +174,67 @@ test_that("noise at interpolated limits matches repeated measurement", {
     tolerance = 0.05
   )
 })
+
+test_that("calibration error follows the interpolated curve at a limit", {
+  # Steep curve and a coarse axis make interpolation differ from the fit.
+  time <- c(10, 11, 12, 13)
+  standards <- data.frame(location = 9:14)
+  standards$log_mw <- 8 -
+    0.5 * standards$location +
+    c(0.01, -0.02, 0.01, 0.02, -0.01, -0.01)
+  value <- c(1, 2, 2, 1)
+  range <- c(10.4, 12.6)
+  averages <- function(beta, scale) {
+    log_mw <- beta[1] + beta[2] * time
+    slices <- .sec_mw_slices(
+      list(location = time, value = value),
+      mw_curve = list(
+        location = time,
+        value = if (scale == "log10") log_mw else 10^log_mw
+      ),
+      mw_scale = scale,
+      integration_range = range
+    )
+    w <- slices$weight
+    m <- slices$mw
+    list(
+      slices = slices,
+      log = log(c(
+        sum(w) / sum(w / m),
+        sum(w * m) / sum(w),
+        sum(w * m^2) / sum(w * m)
+      ))
+    )
+  }
+
+  fit <- stats::lm(log_mw ~ location, standards)
+  model <- .sec_calibration_model(fit, c(9, 14), "linear")
+  beta <- unname(stats::coef(fit))
+  for (scale in c("log10", "absolute")) {
+    step <- 1e-6
+    gradient <- vapply(
+      1:2,
+      function(k) {
+        shift <- step * (seq_len(2) == k)
+        (averages(beta + shift, scale)$log -
+          averages(beta - shift, scale)$log) /
+          (2 * step)
+      },
+      numeric(3)
+    )
+    expected <- sqrt(diag(gradient %*% stats::vcov(fit) %*% t(gradient)))
+    base <- averages(beta, scale)
+    reported <- .sec_mw_uncertainty(
+      base$slices,
+      readings = time,
+      noise = 0,
+      model = model,
+      reading_mw = if (scale == "absolute") 10^(beta[1] + beta[2] * time)
+    )
+    expect_equal(
+      unname(reported[1:3]),
+      expected * exp(base$log),
+      tolerance = 1e-5
+    )
+  }
+})

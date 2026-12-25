@@ -102,13 +102,16 @@
 #' @param model Output of `.sec_calibration_model()`, or `NULL`.
 #' @param calibration_error Optional standard deviation of one standard in
 #'   log10(MW), which replaces the residual error of the fit.
+#' @param reading_mw Molecular weight at each reading when the curve holds
+#'   absolute values, or `NULL` when it holds log10 values.
 #' @noRd
 .sec_mw_uncertainty <- function(
   slices,
   readings,
   noise,
   model = NULL,
-  calibration_error = NULL
+  calibration_error = NULL,
+  reading_mw = NULL
 ) {
   valid <- is.finite(slices$mw) & slices$mw > 0
   mw <- slices$mw[valid]
@@ -168,7 +171,19 @@
       dispersity = NA_real_
     )
   } else {
-    design <- .sec_calibration_design(model, slices$location[valid])
+    # Slices at a limit interpolate the recorded curve, so their error does too.
+    design <- .sec_calibration_design(model, sort(readings))
+    lower <- 1 - shares$fraction
+    upper <- shares$fraction
+    if (!is.null(reading_mw)) {
+      # Interpolating M and not log(M) weights each end by its share of M.
+      reading_mw <- reading_mw[order(readings)]
+      lower <- ifelse(lower == 0, 0, lower * reading_mw[shares$left] / mw)
+      upper <- ifelse(upper == 0, 0, upper * reading_mw[shares$left + 1L] / mw)
+    }
+    design <- design[shares$left, , drop = FALSE] *
+      lower +
+      design[shares$left + 1L, , drop = FALSE] * upper
     gradient <- log(10) * crossprod(design, with_dispersity(by_mass))
     calibration_variance <- colSums(gradient * (covariance %*% gradient))
   }
