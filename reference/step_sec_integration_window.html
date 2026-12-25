@@ -74,14 +74,15 @@ column that downstream steps like <code><a href="step_sec_mw_averages.html">step
 <span>  start <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  end <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  auto_detect <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  signal_threshold <span class="op">=</span> <span class="fl">0.01</span>,</span>
+<span>  signal_threshold <span class="op">=</span> <span class="fl">0.002</span>,</span>
 <span>  extend_beyond_cal <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  calibration_range <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  min_window_width <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  role <span class="op">=</span> <span class="cn">NA</span>,</span>
 <span>  trained <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  skip <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  id <span class="op">=</span> <span class="fu">recipes</span><span class="fu">::</span><span class="fu"><a href="https://recipes.tidymodels.org/reference/rand_id.html" class="external-link">rand_id</a></span><span class="op">(</span><span class="st">"sec_integration_window"</span><span class="op">)</span></span>
+<span>  id <span class="op">=</span> <span class="fu">recipes</span><span class="fu">::</span><span class="fu"><a href="https://recipes.tidymodels.org/reference/rand_id.html" class="external-link">rand_id</a></span><span class="op">(</span><span class="st">"sec_integration_window"</span><span class="op">)</span>,</span>
+<span>  scope <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sample"</span>, <span class="st">"training"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -96,7 +97,8 @@ operations for this recipe.</p></dd>
 
 <dt id="arg-measures">measures<a class="anchor" aria-label="anchor" href="#arg-measures"></a></dt>
 <dd><p>An optional character vector of measure column names to
-process. If <code>NULL</code> (the default), all measure columns will be processed.</p></dd>
+process. If <code>NULL</code> (the default), all measure columns are used except
+molecular-weight curves from a calibration or light-scattering step.</p></dd>
 
 
 <dt id="arg-start">start<a class="anchor" aria-label="anchor" href="#arg-start"></a></dt>
@@ -116,8 +118,9 @@ window bounds from the data when <code>start</code> or <code>end</code> is <code
 
 <dt id="arg-signal-threshold">signal_threshold<a class="anchor" aria-label="anchor" href="#arg-signal-threshold"></a></dt>
 <dd><p>Numeric between 0 and 1. When auto-detecting, the
-fraction of maximum signal to use as threshold for defining significant
-signal region. Default is <code>0.01</code> (1% of max).</p></dd>
+smallest local mean signal that counts as eluting material, as a fraction
+of the largest local mean. Default is <code>0.002</code>. In a noisy trace the limit
+rises to three standard errors of the local mean, whichever is larger.</p></dd>
 
 
 <dt id="arg-extend-beyond-cal">extend_beyond_cal<a class="anchor" aria-label="anchor" href="#arg-extend-beyond-cal"></a></dt>
@@ -154,6 +157,12 @@ have been estimated.</p></dd>
 <dt id="arg-id">id<a class="anchor" aria-label="anchor" href="#arg-id"></a></dt>
 <dd><p>A character string that is unique to this step to identify it.</p></dd>
 
+
+<dt id="arg-scope">scope<a class="anchor" aria-label="anchor" href="#arg-scope"></a></dt>
+<dd><p>Whether auto-detection runs on each <code>"sample"</code> (the default) or
+finds one window for all <code>"training"</code> samples together. A training window
+is fixed at <code><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep()</a></code> and can cut off a new sample that elutes elsewhere.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -165,13 +174,24 @@ will be added containing a tibble with <code>start</code> and <code>end</code> f
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The integration window defines the x-axis region used for molecular weight
 calculations. For SEC/GPC, this typically corresponds to elution volume.</p>
-<p><strong>Auto-detection algorithm:</strong></p><ol><li><p>Find significant signal region (above <code>signal_threshold</code> of max)</p></li>
-<li><p>Extend slightly beyond signal boundaries</p></li>
-<li><p>If <code>calibration_range</code> provided, constrain start to calibration minimum</p></li>
-<li><p>Allow extension up to <code>extend_beyond_cal</code> beyond calibration maximum
-to capture low MW species</p></li>
-<li><p>Ensure minimum window width</p></li>
-</ol><p><strong>Output format:</strong>
+<p><strong>Auto-detection algorithm:</strong></p><ol><li><p>Estimate detector noise from second differences of the trace</p></li>
+<li><p>Find runs where the local mean exceeds <code>signal_threshold</code> and the noise</p></li>
+<li><p>Keep each run with at least 2% of the largest run's area, so that a
+separated second population is included and baseline spikes are not</p></li>
+<li><p>Take the span from the first kept run to the last and extend each side by
+3% of its width</p></li>
+<li><p>If <code>calibration_range</code> is provided, constrain the start to the calibration
+minimum and allow <code>extend_beyond_cal</code> beyond the maximum</p></li>
+<li><p>Ensure the minimum window width</p></li>
+</ol><p>Correct the baseline first. An offset looks like signal and pushes the window
+to the ends of the trace, which gives a warning. A solvent or system peak also
+counts as a population. Mark it with <code><a href="step_sec_exclude_regions.html">step_sec_exclude_regions()</a></code> before this
+step, or set <code>end</code> before it. Detection skips regions excluded from
+integration.</p>
+<p>Detection limits cut the ends of a broad distribution. In simulated traces
+with 1% noise, Mz was about 5% low at a dispersity of 4, while Mn and Mw
+stayed within 1%.</p>
+<p><strong>Output format:</strong>
 The <code>.integration_window</code> column contains a list of tibbles, one per row,
 each with columns:</p><ul><li><p><code>start</code>: Start of integration window</p></li>
 <li><p><code>end</code>: End of integration window</p></li>

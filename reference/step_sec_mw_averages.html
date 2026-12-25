@@ -113,15 +113,16 @@ includes all: <code>c("mn", "mw", "mz", "mp", "dispersity")</code>.</p></dd>
 
 
 <dt id="arg-include-uncertainty">include_uncertainty<a class="anchor" aria-label="anchor" href="#arg-include-uncertainty"></a></dt>
-<dd><p>Logical. If <code>TRUE</code>, calculates and outputs
-uncertainty estimates for MW averages. Requires <code>calibration_error</code> to
-be specified. Default is <code>FALSE</code>.</p></dd>
+<dd><p>Logical. If <code>TRUE</code>, adds the standard uncertainty
+of Mn, Mw, Mz and dispersity. Default is <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-calibration-error">calibration_error<a class="anchor" aria-label="anchor" href="#arg-calibration-error"></a></dt>
-<dd><p>Calibration error (RMSE) in log10(MW) units for
-uncertainty propagation. Required when <code>include_uncertainty = TRUE</code>.
-Can be obtained from <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> output of <code><a href="step_sec_conventional_cal.html">step_sec_conventional_cal()</a></code>.</p></dd>
+<dd><p>Standard deviation of one calibration standard in
+log10(MW) units. Optional when the molecular-weight curve comes from
+<code><a href="step_sec_conventional_cal.html">step_sec_conventional_cal()</a></code>, which supplies the residual standard error of
+its fit. Set it to use a known value instead, such as the certified
+uncertainty of the standards.</p></dd>
 
 
 <dt id="arg-prefix">prefix<a class="anchor" aria-label="anchor" href="#arg-prefix"></a></dt>
@@ -175,17 +176,25 @@ values override row-specific <code>.integration_window</code> metadata. A positi
 signal without a valid molecular weight is an error, rather than silently
 discarded. <code>calibration = "auto"</code> generates an illustrative synthetic axis,
 not an experimental calibration.</p>
-<p><strong>Uncertainty Propagation:</strong></p>
-<p>When <code>include_uncertainty = TRUE</code>, the step calculates an approximate
-calibration-RMSE-based estimate. It is not a complete uncertainty budget and
-does not include baseline, integration, detector, sample preparation, or
-correlated calibration uncertainty. The estimates account for:</p><ul><li><p>Calibration curve fit error (RMSE in log10 MW units)</p></li>
-<li><p>MW distribution width effects on different averages</p></li>
-</ul><p>The propagation follows:</p><ul><li><p>Mn uncertainty is enhanced for wide distributions (most sensitive to low MW)</p></li>
-<li><p>Mw uncertainty equals the relative calibration error</p></li>
-<li><p>Mz uncertainty is enhanced for high MW sensitivity</p></li>
-<li><p>Dispersity uncertainty from error propagation of Mw/Mn</p></li>
-</ul><p><strong>Prerequisites:</strong></p><ul><li><p>Data should be baseline corrected</p></li>
+<p><strong>Checks on the integrated signal:</strong></p>
+<p>The step warns when more than 1% of the area, or 5% of the Mz numerator
+<code>sum(w * M^2)</code>, comes from outside the elution range of the calibration
+standards. It gives a similar warning when no integration range was set and
+baseline outside the detected peak contributes that much.</p>
+<p><strong>Uncertainty:</strong></p>
+<p>With <code>include_uncertainty = TRUE</code> the step reports standard uncertainties
+(one standard deviation) from two sources:</p><ul><li><p>The calibration fit. Its covariance is carried through each average, so an
+error shared by neighbouring slices cancels in dispersity as it should.</p></li>
+<li><p>White detector noise, estimated from the trace. Smoothing before this step
+makes the estimate too small.</p></li>
+</ul><p>For a 95% interval from a fit with few standards, multiply by
+<code>qt(0.975, df)</code>, where <code>df</code> is the residual degrees of freedom of the fit.</p>
+<p>The estimate leaves out baseline placement, integration limits, band
+broadening, flow-rate changes, sample preparation, and any mismatch between
+the polymer and the standards. If no calibration fit is available,
+<code>calibration_error</code> is applied as a shift common to all slices. Such a shift
+says nothing about dispersity, so that uncertainty is <code>NA</code>.</p>
+<p><strong>Prerequisites:</strong></p><ul><li><p>Data should be baseline corrected</p></li>
 <li><p>X-axis should represent retention time/volume or log(MW)</p></li>
 <li><p>Integration limits should exclude solvent peaks</p></li>
 </ul></div>
@@ -217,7 +226,7 @@ correlated calibration uncertainty. The estimates account for:</p><ul><li><p>Cal
 <span class="r-in"><span>  <span class="fu">step_sec_mw_averages</span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># With uncertainty propagation (calibration_error from tidy() of calibration step)</span></span></span>
+<span class="r-in"><span><span class="co"># With standard uncertainties from the calibration fit and detector noise</span></span></span>
 <span class="r-in"><span><span class="va">rec_with_unc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="op">~</span><span class="va">.</span>, data <span class="op">=</span> <span class="va">sec_triple_detect</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_wide.html" class="external-link">step_measure_input_wide</a></span><span class="op">(</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/starts_with.html" class="external-link">starts_with</a></span><span class="op">(</span><span class="st">"signal_"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>

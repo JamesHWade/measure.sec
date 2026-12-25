@@ -2,6 +2,32 @@
 
 ## measure.sec 0.0.0.9000
 
+- `step_sec_mw_averages(include_uncertainty = TRUE)` now propagates the
+  covariance of the calibration fit and the detector noise. The earlier
+  formula ignored that calibration error is shared between slices, which
+  overstated the uncertainty of dispersity about 10-fold at a dispersity
+  of 2. `calibration_error` is now optional after
+  [`step_sec_conventional_cal()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conventional_cal.md).
+  Without a calibration fit the uncertainty of dispersity is `NA`.
+
+- [`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
+  warns when the averages depend on molecular weights outside the
+  calibration standards. The warning gives the share of the area and of
+  the Mz numerator that is extrapolated, for every `extrapolation`
+  setting; `extrapolation = "linear"` used to say nothing. It also warns
+  when no integration range is set and baseline noise contributes to the
+  averages.
+
+- [`step_sec_integration_window()`](https://jameshwade.github.io/measure.sec/reference/step_sec_integration_window.md)
+  no longer mistakes baseline noise for polymer. It compares the local
+  mean signal with the detector noise instead of testing single points
+  against 1% of the maximum. In simulated traces with 0.5% noise and a
+  dispersity of 2, the old window made Mz about 27 times too high. Each
+  separated population is kept. Detection now runs on every sample, so a
+  sample that elutes away from the training data is no longer cut off;
+  use `scope = "training"` for one shared window. The step warns when
+  signal reaches the end of the trace or when no signal is found.
+
 - RI, UV and mass-normalized concentration curves now declare their
   quantity and unit for use in measure recipes. A smoothed concentration
   can feed a scattering calculation directly. A curve divided by its

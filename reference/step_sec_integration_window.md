@@ -16,14 +16,15 @@ step_sec_integration_window(
   start = NULL,
   end = NULL,
   auto_detect = TRUE,
-  signal_threshold = 0.01,
+  signal_threshold = 0.002,
   extend_beyond_cal = 0.5,
   calibration_range = NULL,
   min_window_width = 1,
   role = NA,
   trained = FALSE,
   skip = FALSE,
-  id = recipes::rand_id("sec_integration_window")
+  id = recipes::rand_id("sec_integration_window"),
+  scope = c("sample", "training")
 )
 ```
 
@@ -37,7 +38,8 @@ step_sec_integration_window(
 - measures:
 
   An optional character vector of measure column names to process. If
-  `NULL` (the default), all measure columns will be processed.
+  `NULL` (the default), all measure columns are used except
+  molecular-weight curves from a calibration or light-scattering step.
 
 - start:
 
@@ -56,9 +58,10 @@ step_sec_integration_window(
 
 - signal_threshold:
 
-  Numeric between 0 and 1. When auto-detecting, the fraction of maximum
-  signal to use as threshold for defining significant signal region.
-  Default is `0.01` (1% of max).
+  Numeric between 0 and 1. When auto-detecting, the smallest local mean
+  signal that counts as eluting material, as a fraction of the largest
+  local mean. Default is `0.002`. In a noisy trace the limit rises to
+  three standard errors of the local mean, whichever is larger.
 
 - extend_beyond_cal:
 
@@ -95,6 +98,14 @@ step_sec_integration_window(
 
   A character string that is unique to this step to identify it.
 
+- scope:
+
+  Whether auto-detection runs on each `"sample"` (the default) or finds
+  one window for all `"training"` samples together. A training window is
+  fixed at
+  [`prep()`](https://recipes.tidymodels.org/reference/prep.html) and can
+  cut off a new sample that elutes elsewhere.
+
 ## Value
 
 An updated version of `recipe` with the new step added to the sequence
@@ -109,17 +120,32 @@ volume.
 
 **Auto-detection algorithm:**
 
-1.  Find significant signal region (above `signal_threshold` of max)
+1.  Estimate detector noise from second differences of the trace
 
-2.  Extend slightly beyond signal boundaries
+2.  Find runs where the local mean exceeds `signal_threshold` and the
+    noise
 
-3.  If `calibration_range` provided, constrain start to calibration
-    minimum
+3.  Keep each run with at least 2% of the largest run's area, so that a
+    separated second population is included and baseline spikes are not
 
-4.  Allow extension up to `extend_beyond_cal` beyond calibration maximum
-    to capture low MW species
+4.  Take the span from the first kept run to the last and extend each
+    side by 3% of its width
 
-5.  Ensure minimum window width
+5.  If `calibration_range` is provided, constrain the start to the
+    calibration minimum and allow `extend_beyond_cal` beyond the maximum
+
+6.  Ensure the minimum window width
+
+Correct the baseline first. An offset looks like signal and pushes the
+window to the ends of the trace, which gives a warning. A solvent or
+system peak also counts as a population. Mark it with
+[`step_sec_exclude_regions()`](https://jameshwade.github.io/measure.sec/reference/step_sec_exclude_regions.md)
+before this step, or set `end` before it. Detection skips regions
+excluded from integration.
+
+Detection limits cut the ends of a broad distribution. In simulated
+traces with 1% noise, Mz was about 5% low at a dispersity of 4, while Mn
+and Mw stayed within 1%.
 
 **Output format:** The `.integration_window` column contains a list of
 tibbles, one per row, each with columns:
