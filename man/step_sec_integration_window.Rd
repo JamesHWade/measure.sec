@@ -10,14 +10,15 @@ step_sec_integration_window(
   start = NULL,
   end = NULL,
   auto_detect = TRUE,
-  signal_threshold = 0.01,
+  signal_threshold = 0.002,
   extend_beyond_cal = 0.5,
   calibration_range = NULL,
   min_window_width = 1,
   role = NA,
   trained = FALSE,
   skip = FALSE,
-  id = recipes::rand_id("sec_integration_window")
+  id = recipes::rand_id("sec_integration_window"),
+  scope = c("sample", "training")
 )
 }
 \arguments{
@@ -25,7 +26,8 @@ step_sec_integration_window(
 operations for this recipe.}
 
 \item{measures}{An optional character vector of measure column names to
-process. If \code{NULL} (the default), all measure columns will be processed.}
+process. If \code{NULL} (the default), all measure columns are used except
+molecular-weight curves from a calibration or light-scattering step.}
 
 \item{start}{Numeric. Start of integration window (x-axis value, e.g., mL).
 If \code{NULL} and \code{auto_detect = TRUE}, determined automatically from data.}
@@ -37,8 +39,9 @@ If \code{NULL} and \code{auto_detect = TRUE}, determined automatically from data
 window bounds from the data when \code{start} or \code{end} is \code{NULL}.}
 
 \item{signal_threshold}{Numeric between 0 and 1. When auto-detecting, the
-fraction of maximum signal to use as threshold for defining significant
-signal region. Default is \code{0.01} (1\% of max).}
+smallest local mean signal that counts as eluting material, as a fraction
+of the largest local mean. Default is \code{0.002}. In a noisy trace the limit
+rises to three standard errors of the local mean, whichever is larger.}
 
 \item{extend_beyond_cal}{Numeric. Fraction of calibration range to extend
 beyond the maximum calibration point for capturing low MW species.
@@ -60,6 +63,10 @@ have been estimated.}
 \item{skip}{A logical. Should the step be skipped when the recipe is baked?}
 
 \item{id}{A character string that is unique to this step to identify it.}
+
+\item{scope}{Whether auto-detection runs on each \code{"sample"} (the default) or
+finds one window for all \code{"training"} samples together. A training window
+is fixed at \code{prep()} and can cut off a new sample that elutes elsewhere.}
 }
 \value{
 An updated version of \code{recipe} with the new step added to the
@@ -78,13 +85,25 @@ calculations. For SEC/GPC, this typically corresponds to elution volume.
 
 \strong{Auto-detection algorithm:}
 \enumerate{
-\item Find significant signal region (above \code{signal_threshold} of max)
-\item Extend slightly beyond signal boundaries
-\item If \code{calibration_range} provided, constrain start to calibration minimum
-\item Allow extension up to \code{extend_beyond_cal} beyond calibration maximum
-to capture low MW species
-\item Ensure minimum window width
+\item Estimate detector noise from second differences of the trace
+\item Find runs where the local mean exceeds \code{signal_threshold} and the noise
+\item Keep each run with at least 2\% of the largest run's area, so that a
+separated second population is included and baseline spikes are not
+\item Take the span from the first kept run to the last and extend each side by
+3\% of its width
+\item If \code{calibration_range} is provided, constrain the start to the calibration
+minimum and allow \code{extend_beyond_cal} beyond the maximum
+\item Ensure the minimum window width
 }
+
+Correct the baseline first. An offset looks like signal and pushes the window
+to the ends of the trace, which gives a warning. A solvent or system peak also
+counts as a population: remove it with \code{\link[=step_sec_exclude_regions]{step_sec_exclude_regions()}} or set
+\code{end} before it.
+
+Detection limits cut the ends of a broad distribution. In simulated traces
+with 1\% noise, Mz was about 5\% low at a dispersity of 4, while Mn and Mw
+stayed within 1\%.
 
 \strong{Output format:}
 The \code{.integration_window} column contains a list of tibbles, one per row,
