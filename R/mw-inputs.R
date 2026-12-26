@@ -595,9 +595,12 @@
   weight <- signal_value * widths
   bad_mw <- !is.finite(mw) | mw <= 0
   if (any(bad_mw & weight > 0)) {
-    cli::cli_abort(
-      "Positive signal includes slices without a valid molecular-weight calibration; adjust the integration range or calibration."
-    )
+    cli::cli_abort(c(
+      "Positive signal includes slices without a valid molecular-weight calibration; adjust the integration range or calibration.",
+      "i" = if (identical(mw_scale, "absolute")) {
+        "For light scattering, run {.fn step_sec_integration_window} before the scattering step and keep {.code tails = \"fit\"}."
+      }
+    ))
   }
   if (any(selected_value < 0)) {
     cli::cli_warn(

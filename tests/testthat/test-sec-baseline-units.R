@@ -213,7 +213,7 @@ test_that("RI baseline output keeps its unit for downstream LALS calculation", {
     pi^2 *
     1.333^2 *
     dn_dc^2 /
-    (6.022e23 * wavelength_cm^4)
+    (6.02214076e23 * wavelength_cm^4)
   expected_mw <- 50
   scattering <- optical_constant * peak_concentration * expected_mw
 

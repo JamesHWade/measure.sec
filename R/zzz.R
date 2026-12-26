@@ -79,6 +79,16 @@
     ),
     list("step_sec_lals", "detector", "Low-angle light scattering (LALS)"),
     list("step_sec_rals", "detector", "Right-angle light scattering (RALS)"),
+    list(
+      "step_sec_triple_detection",
+      "detector",
+      "Molecular weight, viscosity and size from triple detection"
+    ),
+    list(
+      "step_sec_detector_broadening",
+      "detector",
+      "Match peak broadening between detectors"
+    ),
     list("step_sec_dls", "detector", "Dynamic light scattering (DLS)"),
     list(
       "step_sec_viscometer",
@@ -211,10 +221,13 @@
       inherits = FALSE
     )
     app_for <- function(step_name, category) {
-      min_channels <- if (
+      min_channels <- if (identical(step_name, "step_sec_triple_detection")) {
+        3L
+      } else if (
         step_name %in%
           c(
             "step_sec_detector_delay",
+            "step_sec_detector_broadening",
             "step_sec_uv_ri_ratio",
             "step_sec_composition",
             "step_sec_mals",
@@ -247,7 +260,12 @@
         10L
       } else if (
         step_name %in%
-          c("step_sec_dls", "step_sec_oligomer", "step_sec_peaks_refine")
+          c(
+            "step_sec_dls",
+            "step_sec_oligomer",
+            "step_sec_peaks_refine",
+            "step_sec_triple_detection"
+          )
       ) {
         5L
       } else if (
@@ -260,6 +278,7 @@
           c(
             "step_sec_concentration",
             "step_sec_detector_delay",
+            "step_sec_detector_broadening",
             "step_sec_mw_averages",
             "step_sec_mw_distribution",
             "step_sec_mw_fractions",

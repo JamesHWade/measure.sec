@@ -6,6 +6,7 @@
     Condition
       Error in `.sec_mw_slices()`:
       ! Positive signal includes slices without a valid molecular-weight calibration; adjust the integration range or calibration.
+      i For light scattering, run `step_sec_integration_window()` before the scattering step and keep `tails = "fit"`.
 
 # off-grid support outside valid calibration endpoints errors
 
@@ -16,6 +17,7 @@
     Condition
       Error in `.sec_mw_slices()`:
       ! Positive signal includes slices without a valid molecular-weight calibration; adjust the integration range or calibration.
+      i For light scattering, run `step_sec_integration_window()` before the scattering step and keep `tails = "fit"`.
 
 ---
 
@@ -26,6 +28,7 @@
     Condition
       Error in `.sec_mw_slices()`:
       ! Positive signal includes slices without a valid molecular-weight calibration; adjust the integration range or calibration.
+      i For light scattering, run `step_sec_integration_window()` before the scattering step and keep `tails = "fit"`.
 
 # row integration metadata uses overrides and validates metadata
 

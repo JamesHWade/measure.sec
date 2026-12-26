@@ -87,7 +87,7 @@ test_that("LALS and RALS respect concentration units in the single-angle formula
     pi^2 *
     solvent_ri^2 *
     dn_dc^2 /
-    (6.022e23 * lambda_cm^4)
+    (6.02214076e23 * lambda_cm^4)
   concentration_mg_per_ml <- c(1, 2, 3)
   expected_mw <- 50
   calibration_constant <- 2
@@ -356,7 +356,7 @@ test_that("RI unit metadata survives delay alignment for LALS", {
     pi^2 *
     1.333^2 *
     dn_dc^2 /
-    (6.022e23 * lambda_cm^4)
+    (6.02214076e23 * lambda_cm^4)
   expected_mw <- 50
   data <- tibble::tibble(sample_id = "sample")
   data$ri <- measure::new_measure_list(list(measure::new_measure_tbl(
@@ -401,7 +401,7 @@ test_that("scattering calculations accept signed nonzero dn/dc", {
       pi^2 *
       solvent_ri^2 *
       increment^2 /
-      (6.022e23 * (wavelength_nm * 1e-7)^4)
+      (6.02214076e23 * (wavelength_nm * 1e-7)^4)
   }
   data <- tibble::tibble(sample_id = "sample")
   data$conc <- measure::new_measure_list(list(

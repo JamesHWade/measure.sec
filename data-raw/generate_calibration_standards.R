@@ -138,7 +138,7 @@ ps_standards <- tribble(
     polymer_type = "polystyrene",
     kit_name = "EasiVial PS-H Mix",
     # Mark-Houwink parameters for PS in THF at 35°C (well-established values)
-    k_value = 0.000141, # mL/g
+    k_value = 0.000141, # dL/g
     a_value = 0.700,
     # dn/dc for PS in THF at 633 nm
     dn_dc = 0.185
@@ -221,7 +221,7 @@ pmma_standards <- tribble(
     polymer_type = "pmma",
     kit_name = "ReadyCal PMMA Kit",
     # Mark-Houwink parameters for PMMA in THF at 35°C
-    k_value = 0.000128, # mL/g
+    k_value = 0.000128, # dL/g
     a_value = 0.690,
     # dn/dc for PMMA in THF at 633 nm
     dn_dc = 0.084

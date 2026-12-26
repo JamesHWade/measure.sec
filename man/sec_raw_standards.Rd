@@ -79,7 +79,7 @@ if (requireNamespace("ggplot2", quietly = TRUE)) {
 \code{\link{sec_ps_standards}} for pre-processed calibration data
 \code{\link{step_sec_conventional_cal}} for calibration step
 
-Other sec-data:
+Other sec-data: 
 \code{\link{sec_branched}},
 \code{\link{sec_calibration_standards}},
 \code{\link{sec_copolymer}},
@@ -91,7 +91,7 @@ Other sec-data:
 \code{\link{sec_system_suitability}},
 \code{\link{sec_triple_detect}}
 
-Other sec-raw:
+Other sec-raw: 
 \code{\link{sec_raw_multidetector}},
 \code{\link{sec_raw_unknowns}}
 }

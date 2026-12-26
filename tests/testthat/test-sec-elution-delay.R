@@ -776,7 +776,7 @@ test_that("corrected concentration tags and grids remain usable by LALS", {
     pi^2 *
     1.333^2 *
     dn_dc^2 /
-    (6.022e23 * lambda_cm^4)
+    (6.02214076e23 * lambda_cm^4)
   expected_mw <- 50
 
   data <- tibble::tibble(sample_id = "sample")

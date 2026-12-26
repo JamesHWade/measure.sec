@@ -22,7 +22,8 @@ step_sec_mals(
   trained = FALSE,
   skip = FALSE,
   id = recipes::rand_id("sec_mals"),
-  concentration_unit = NULL
+  concentration_unit = NULL,
+  tails = c("fit", "none")
 )
 }
 \arguments{
@@ -75,6 +76,12 @@ MW is set to NA. Default is 0.01.}
 \code{"g/mL"}. When omitted, the training curve must record its unit. If prep
 infers the unit from that tag, baked curves must retain it. An explicit
 unit permits untagged baked curves, but any recorded tag must agree.}
+
+\item{tails}{What to do with slices too noisy to give a molecular weight.
+\code{"fit"} continues the straight-line trend of log(M) against elution from the
+trusted slices, so that \code{\link[=step_sec_mw_averages]{step_sec_mw_averages()}} can use the whole peak.
+\code{"none"} leaves them missing. The step warns when more than 10\% of the mass
+depends on the trend.}
 }
 \value{
 An updated recipe with a single-angle MW estimate at each elution
@@ -90,7 +97,7 @@ Calibrated light scattering can estimate molecular weight without polymer
 standards. This approximation also requires an instrument calibration
 constant and a concentration signal with known units. The relationship is:
 
-\deqn{\frac{K \cdot c}{R(\theta)} = \frac{1}{M_w} \cdot P(\theta) + 2A_2 c}
+\deqn{\frac{K \cdot c}{R(\theta)} = \frac{1}{M_w P(\theta)} + 2A_2 c}
 
 where:
 \itemize{
@@ -140,15 +147,16 @@ rec <- recipe(~., data = sec_triple_detect) |>
 }
 }
 \seealso{
-Other sec-detectors:
-\code{\link[=step_sec_concentration]{step_sec_concentration()}},
-\code{\link[=step_sec_dad]{step_sec_dad()}},
-\code{\link[=step_sec_dls]{step_sec_dls()}},
-\code{\link[=step_sec_intrinsic_visc]{step_sec_intrinsic_visc()}},
-\code{\link[=step_sec_lals]{step_sec_lals()}},
-\code{\link[=step_sec_rals]{step_sec_rals()}},
-\code{\link[=step_sec_ri]{step_sec_ri()}},
-\code{\link[=step_sec_uv]{step_sec_uv()}},
-\code{\link[=step_sec_viscometer]{step_sec_viscometer()}}
+Other sec-detectors: 
+\code{\link{step_sec_concentration}()},
+\code{\link{step_sec_dad}()},
+\code{\link{step_sec_dls}()},
+\code{\link{step_sec_intrinsic_visc}()},
+\code{\link{step_sec_lals}()},
+\code{\link{step_sec_rals}()},
+\code{\link{step_sec_ri}()},
+\code{\link{step_sec_triple_detection}()},
+\code{\link{step_sec_uv}()},
+\code{\link{step_sec_viscometer}()}
 }
 \concept{sec-detectors}

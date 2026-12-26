@@ -32,6 +32,8 @@ navbar:
       - text: How-to Guides
       - text: Detector Units and Clipping
         href: articles/detector-qualification.html
+      - text: Calibrated Triple Detection
+        href: articles/calibrated-triple-detection.html
       - text: Multi-Detector SEC
         href: articles/triple-detection.html
       - text: MALS Detection
@@ -84,9 +86,12 @@ reference:
   - step_sec_mals
   - step_sec_lals
   - step_sec_rals
+  - step_sec_triple_detection
   - step_sec_dls
   - step_sec_viscometer
   - step_sec_detector_delay
+  - step_sec_detector_broadening
+  - measure_sec_detector_calibration
 
 - title: Signal Processing
   desc: Baseline correction and signal enhancement
@@ -209,6 +214,7 @@ articles:
   desc: Task-oriented guides for specific applications
   contents:
   - detector-qualification
+  - calibrated-triple-detection
   - triple-detection
   - mals-detection
   - lals-rals-detection

@@ -87,7 +87,7 @@ test_that("calibrated single-angle scattering respects concentration units", {
   dn_dc <- 0.185
   n0 <- 1.333
   lambda_cm <- 658e-7
-  optical_k <- 4 * pi^2 * n0^2 * dn_dc^2 / (6.022e23 * lambda_cm^4)
+  optical_k <- 4 * pi^2 * n0^2 * dn_dc^2 / (6.02214076e23 * lambda_cm^4)
   signal <- optical_k * (concentration_mg / 1000) * 1e5
   data <- tibble::tibble(sample_id = "sample")
   data$ri <- measure::new_measure_list(list(measure::new_measure_tbl(
@@ -151,7 +151,7 @@ test_that("uncalibrated scattering cannot silently feed molecular weight average
 
 test_that("single-angle output is not silently clipped to arbitrary MW bounds", {
   dn_dc <- 0.185
-  k <- 4 * pi^2 * 1.333^2 * dn_dc^2 / (6.022e23 * (658e-7)^4)
+  k <- 4 * pi^2 * 1.333^2 * dn_dc^2 / (6.02214076e23 * (658e-7)^4)
   data <- tibble::tibble(sample_id = "sample")
   data$ri <- measure::new_measure_list(list(measure::new_measure_tbl(
     1:3,

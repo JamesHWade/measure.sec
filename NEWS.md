@@ -1,5 +1,25 @@
 # measure.sec 0.0.0.9000
 
+* New `step_sec_triple_detection()` combines a concentration curve, light
+  scattering at one or two angles and a viscometer. It returns molecular weight,
+  intrinsic viscosity, radius of gyration and hydrodynamic radius at each slice.
+  Viscosity corrects 90-degree scattering for molecular size; without that, Mw
+  was 18% low at 500,000 g/mol and 45% low at 2 million in simulated samples.
+
+* New `measure_sec_detector_calibration()` derives detector constants, delay
+  volumes and unequal peak broadening from one narrow standard. New
+  `step_sec_detector_broadening()` applies the last.
+
+* `step_sec_lals()`, `step_sec_rals()` and `step_sec_mals()` now give a molecular
+  weight across the whole integration window. They used to leave weak slices
+  missing, and `step_sec_mw_averages()` then stopped with an error. Weak slices
+  follow the trend of the trusted ones; set `tails = "none"` to leave them
+  missing. The steps warn when more than 10% of the mass depends on the trend.
+
+* The Mark-Houwink constants and intrinsic viscosities of the bundled standards
+  are in dL/g. The documentation said mL/g. `plot_sec_conformation()` now labels
+  viscosity with the unit of the data instead of always mL/g.
+
 * SEC windows and uncertainties now allow for detectors that filter their
   output. Neighbouring readings of such a detector move together, so their
   differences understate the noise: by 3 to 200 times in the fluorescence, RI, UV
