@@ -360,7 +360,9 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
     uncertainty <- .sec_mw_uncertainty(
       slices,
       readings = location,
-      noise = .sec_noise_sd(value),
+      noise = .sec_effective_noise(
+        value[.sec_outside_regions(location, excluded_regions)]
+      ),
       model = calibration_model,
       calibration_error = calibration_error,
       reading_mw = if (identical(mw_scale, "absolute")) mw_measure$value

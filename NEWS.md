@@ -1,5 +1,14 @@
 # measure.sec 0.0.0.9000
 
+* SEC windows and uncertainties now allow for detectors that filter their
+  output. Neighbouring readings of such a detector move together, so their
+  differences understate the noise: by 3 to 200 times in the fluorescence, RI, UV
+  and FID traces examined. The window could then take in baseline, and the
+  reported noise uncertainty was 20 to 140 times too small. Noise is now also
+  measured from how far the smoothed trace falls below zero.
+  `step_sec_integration_window()` warns when that exceeds 2.5% of the highest
+  signal, which usually means the baseline correction does not fit.
+
 * `step_sec_mw_averages(include_uncertainty = TRUE)` now propagates the
   covariance of the calibration fit and the detector noise. The earlier formula
   ignored that calibration error is shared between slices, which overstated the

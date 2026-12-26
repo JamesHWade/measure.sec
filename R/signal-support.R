@@ -2,7 +2,7 @@
 # sampled at any rate and in any elution unit, so every length is relative to
 # the trace or to the detected region rather than fixed in minutes or mL.
 
-#' Estimate white detector noise from second differences
+#' Estimate point-to-point detector noise from second differences
 #'
 #' Second differences remove a locally linear signal, and the median absolute
 #' deviation ignores the few points on steep peak flanks. Smoothing beforehand
@@ -14,6 +14,60 @@
     return(0)
   }
   stats::mad(diff(value, differences = 2)) / sqrt(6)
+}
+
+#' Which locations lie outside every excluded region
+#' @noRd
+.sec_outside_regions <- function(location, excluded) {
+  keep <- rep(TRUE, length(location))
+  for (i in seq_len(NROW(excluded))) {
+    keep <- keep &
+      (location < excluded$start[i] | location > excluded$end[i])
+  }
+  keep
+}
+
+#' Running mean over about 4% of the trace
+#' @return A list with the `mean` and `count` of points at each position.
+#' @noRd
+.sec_local_mean <- function(value) {
+  n <- length(value)
+  half <- max(1L, floor(n * 0.02))
+  index <- seq_len(n)
+  first <- pmax(1L, index - half)
+  last <- pmin(n, index + half)
+  count <- last - first + 1
+  running <- c(0, cumsum(value))
+  list(mean = (running[last + 1] - running[first]) / count, count = count)
+}
+
+#' Noise per point that also describes averages over many points
+#'
+#' Detectors filter their output, so neighbouring readings move together. Their
+#' differences are then far smaller than the noise, and averaging removes less of
+#' it than for independent readings. Eluting material only adds signal, so
+#' negative local means of a baseline-corrected trace are noise at the scale that
+#' matters. The result is the noise of independent readings that would make local
+#' means vary as much. It is never below the point-to-point estimate, which is
+#' used alone when the baseline sits above zero.
+#' @noRd
+.sec_effective_noise <- function(value) {
+  value <- value[is.finite(value)]
+  noise <- .sec_noise_sd(value)
+  if (length(value) < 5) {
+    return(noise)
+  }
+  if (abs(min(value)) > abs(max(value))) {
+    value <- -value
+  }
+  local <- .sec_local_mean(value)
+  # Rounding leaves tiny negative values in a noise-free trace.
+  below <- local$mean < -1e-9 * max(abs(local$mean))
+  if (mean(below) < 0.02) {
+    return(noise)
+  }
+  scaled <- abs(local$mean[below]) * sqrt(local$count[below])
+  max(noise, stats::median(scaled) / stats::qnorm(0.75))
 }
 
 #' Find the span that holds significant signal in one chromatogram
@@ -30,8 +84,9 @@
 #'   `.sec_validate_excluded_regions()`. Without this a large excluded solvent
 #'   peak would set the scale and hide the polymer.
 #' @return `NULL` when nothing rises above noise. Otherwise a list with `start`
-#'   and `end` in axis units, and `truncated`, which is `TRUE` when significant
-#'   signal reaches an end of the trace.
+#'   and `end` in axis units, `truncated`, which is `TRUE` when significant
+#'   signal reaches an end of the trace, and `below_zero`, the lowest local mean
+#'   as a fraction of the tallest.
 #' @noRd
 .sec_signal_span <- function(
   location,
@@ -51,16 +106,13 @@
   location <- location[order]
   value <- value[order]
 
-  # Noise and point widths belong to the recorded grid, before any gap is cut.
-  noise <- .sec_noise_sd(value)
+  # Point widths belong to the recorded grid, before any gap is cut.
   width <- .sec_segment_widths(location)
   ends <- range(location)
-  for (i in seq_len(NROW(excluded))) {
-    keep <- location < excluded$start[i] | location > excluded$end[i]
-    location <- location[keep]
-    value <- value[keep]
-    width <- width[keep]
-  }
+  keep <- .sec_outside_regions(location, excluded)
+  location <- location[keep]
+  value <- value[keep]
+  width <- width[keep]
   n <- length(value)
   if (n < 2) {
     return(NULL)
@@ -71,13 +123,10 @@
     value <- -value
   }
 
-  half <- max(1L, floor(n * 0.02))
-  index <- seq_len(n)
-  first <- pmax(1L, index - half)
-  last <- pmin(n, index + half)
-  count <- last - first + 1
-  running <- c(0, cumsum(value))
-  local_mean <- (running[last + 1] - running[first]) / count
+  noise <- .sec_effective_noise(value)
+  local <- .sec_local_mean(value)
+  local_mean <- local$mean
+  count <- local$count
   if (max(local_mean) <= 0) {
     return(NULL)
   }
@@ -110,6 +159,7 @@
   list(
     start = max(location[1], start - pad),
     end = min(location[n], end + pad),
-    truncated = start == ends[1] || end == ends[2]
+    truncated = start == ends[1] || end == ends[2],
+    below_zero = max(0, -min(local_mean)) / max(local_mean)
   )
 }

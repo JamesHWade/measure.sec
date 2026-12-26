@@ -54,7 +54,9 @@
 #' calculations. For SEC/GPC, this typically corresponds to elution volume.
 #'
 #' **Auto-detection algorithm:**
-#' 1. Estimate detector noise from second differences of the trace
+#' 1. Estimate detector noise from the point-to-point scatter and from how far
+#'    the smoothed trace falls below zero. The second allows for detectors that
+#'    filter their output, whose neighbouring readings move together
 #' 2. Find runs where the local mean exceeds `signal_threshold` and the noise
 #' 3. Keep each run with at least 2% of the largest run's area, so that a
 #'    separated second population is included and baseline spikes are not
@@ -73,6 +75,10 @@
 #' Detection limits cut the ends of a broad distribution. In simulated traces
 #' with 1% noise, Mz was about 5% low at a dispersity of 4, while Mn and Mw
 #' stayed within 1%.
+#'
+#' Real detectors filter their signal, which costs more. With noise modelled on
+#' measured fluorescence, RI, UV and FID baselines at 1% of peak height, Mz was 4%
+#' to 8% low at a dispersity of 2, and Mn and Mw were typically within 1% to 2%.
 #'
 #' **Output format:**
 #' The `.integration_window` column contains a list of tibbles, one per row,
@@ -469,7 +475,7 @@ required_pkgs.step_sec_integration_window <- function(x, ...) {
 #'
 #' @param curves List of measurements that share an elution axis.
 #' @param excluded List with the excluded regions of each curve.
-#' @return List with `start`, `end`, `detected` and `truncated`.
+#' @return List with `start`, `end`, `detected`, `truncated` and `below_zero`.
 #' @noRd
 .detect_integration_window <- function(
   curves,
@@ -507,14 +513,16 @@ required_pkgs.step_sec_integration_window <- function(x, ...) {
         start = NA_real_,
         end = NA_real_,
         detected = FALSE,
-        truncated = FALSE
+        truncated = FALSE,
+        below_zero = 0
       ))
     }
     return(list(
       start = min(locations),
       end = max(locations),
       detected = FALSE,
-      truncated = FALSE
+      truncated = FALSE,
+      below_zero = 0
     ))
   }
 
@@ -522,6 +530,7 @@ required_pkgs.step_sec_integration_window <- function(x, ...) {
   start <- min(vapply(spans, function(x) x$start, numeric(1)))
   end <- max(vapply(spans, function(x) x$end, numeric(1)))
   truncated <- any(vapply(spans, function(x) x$truncated, logical(1)))
+  below_zero <- max(vapply(spans, function(x) x$below_zero, numeric(1)))
 
   if (!is.null(calibration_range)) {
     width <- diff(calibration_range)
@@ -538,7 +547,10 @@ required_pkgs.step_sec_integration_window <- function(x, ...) {
   }
 
   window <- .widen_window(start, end, min_window_width)
-  c(window, list(detected = TRUE, truncated = truncated))
+  c(
+    window,
+    list(detected = TRUE, truncated = truncated, below_zero = below_zero)
+  )
 }
 
 #' Regions that detection leaves out, one entry per row
@@ -587,6 +599,19 @@ required_pkgs.step_sec_integration_window <- function(x, ...) {
       "Signal reaches the end of the trace in {truncated} chromatogram{?s}.",
       "i" = "Correct the baseline first, or set {.arg start} and {.arg end}."
     ))
+  }
+  below_zero <- vapply(windows, function(x) x$below_zero, numeric(1))
+  low <- sum(below_zero > 0.025)
+  if (low > 0) {
+    worst <- round(100 * max(below_zero), 1)
+    cli::cli_warn(
+      c(
+        "The baseline falls below zero in {low} chromatogram{?s}, by up to {worst}% of the highest signal.",
+        "x" = "Weak signal near the edges of the polymer cannot be told apart from it, so the window is narrower.",
+        "i" = "Plot the trace. If the baseline curves, try {.fn measure::step_measure_baseline_arpls} instead of a straight line."
+      ),
+      class = "measure_sec_negative_baseline"
+    )
   }
   invisible(windows)
 }
