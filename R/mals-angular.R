@@ -238,10 +238,11 @@
   empty <- rep(NA_real_, n)
   kept <- .sec_outside_regions(location, excluded)
 
-  finite <- is.finite(concentration) & kept
-  for (j in seq_len(n_ang)) {
-    finite <- finite & is.finite(rayleigh_list[[j]])
-  }
+  n_valid_ang <- Reduce(
+    `+`,
+    lapply(rayleigh_list, function(r) as.integer(is.finite(r)))
+  )
+  finite <- is.finite(concentration) & kept & n_valid_ang >= (fit_order + 1L)
 
   if (is.null(window)) {
     span <- .sec_signal_span(location, concentration, excluded = excluded)
@@ -639,12 +640,21 @@ measure_sec_conformation <- function(
   }
 
   rows <- lapply(seq_len(nrow(data)), function(i) {
-    mw <- data[[mw_col]][[i]]$value
-    rg <- data[[rg_col]][[i]]$value
-    wt <- if (!is.null(concentration_col)) {
-      pmax(data[[concentration_col]][[i]]$value, 0)
+    mw_curve <- data[[mw_col]][[i]]
+    rg_curve <- data[[rg_col]][[i]]
+    .sec_assert_aligned_curves(rg_curve, mw_curve, "Rg")
+    mw <- mw_curve$value
+    rg <- rg_curve$value
+    if (!is.null(concentration_col)) {
+      conc_curve <- data[[concentration_col]][[i]]
+      .sec_assert_aligned_curves(conc_curve, mw_curve, "Concentration")
+      loc <- mw_curve$location
+      ord <- order(loc)
+      seg_w <- rep(0, length(loc))
+      seg_w[ord] <- .sec_segment_widths(loc[ord])
+      wt <- pmax(conc_curve$value, 0) * seg_w
     } else {
-      rep(1, length(mw))
+      wt <- rep(1, length(mw))
     }
 
     ok <- is.finite(mw) &

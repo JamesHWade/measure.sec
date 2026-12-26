@@ -263,4 +263,16 @@ test_that("single-angle step_sec_mals honors second_virial and measure_sec_confo
   conf_const <- measure_sec_conformation(df_const)
   expect_true(is.na(conf_const$slope[1]))
   expect_true(is.na(conf_const$regime[1]))
+
+  # Misaligned Rg grid is rejected explicitly
+  df_misaligned <- tibble::tibble(
+    sample_id = "bad",
+    mw_mals = measure::new_measure_list(list(
+      measure::new_measure_tbl(elution, rep(5e4, length(elution)))
+    )),
+    rg_mals = measure::new_measure_list(list(
+      measure::new_measure_tbl(elution + 0.1, rep(20, length(elution)))
+    ))
+  )
+  expect_error(measure_sec_conformation(df_misaligned))
 })
