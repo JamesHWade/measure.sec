@@ -147,7 +147,8 @@ before calculating the ratio.
 ## See also
 
 Other sec-composition:
-[`step_sec_composition()`](https://jameshwade.github.io/measure.sec/reference/step_sec_composition.md)
+[`step_sec_composition()`](https://jameshwade.github.io/measure.sec/reference/step_sec_composition.md),
+[`step_sec_conjugate()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conjugate.md)
 
 ## Examples
 

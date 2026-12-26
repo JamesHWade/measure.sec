@@ -23,6 +23,9 @@ required_pkgs(x, ...)
 # S3 method for class 'step_sec_concentration'
 required_pkgs(x, ...)
 
+# S3 method for class 'step_sec_conjugate'
+required_pkgs(x, ...)
+
 # S3 method for class 'step_sec_conventional_cal'
 required_pkgs(x, ...)
 

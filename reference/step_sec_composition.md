@@ -166,6 +166,7 @@ composition is not identifiable from those channels.
 ## See also
 
 Other sec-composition:
+[`step_sec_conjugate()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conjugate.md),
 [`step_sec_uv_ri_ratio()`](https://jameshwade.github.io/measure.sec/reference/step_sec_uv_ri_ratio.md)
 
 ## Examples

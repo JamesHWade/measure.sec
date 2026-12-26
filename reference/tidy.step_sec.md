@@ -24,6 +24,9 @@ tidy(x, ...)
 # S3 method for class 'step_sec_concentration'
 tidy(x, ...)
 
+# S3 method for class 'step_sec_conjugate'
+tidy(x, ...)
+
 # S3 method for class 'step_sec_conventional_cal'
 tidy(x, ...)
 

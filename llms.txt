@@ -262,6 +262,14 @@ Recipe steps for SEC detector signal processing
   : Match peak broadening between detectors
 - [`measure_sec_detector_calibration()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_detector_calibration.md)
   : Calibrate SEC detectors with a narrow standard
+- [`measure_sec_mals_normalize()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_mals_normalize.md)
+  : Normalize Multi-Angle Light Scattering Detectors with an Isotropic
+  Standard
+- [`measure_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_conformation.md)
+  : Fit SEC-MALS Conformation Scaling Plot (log Rg vs log Mw)
+- [`measure_sec_uncertainty_budget()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_uncertainty_budget.md)
+  : Build an ISO GUM Uncertainty Budget for Light-Scattering SEC Molar
+  Mass
 
 ## Signal Processing
 
@@ -344,6 +352,8 @@ Copolymer and composition analysis
 
 - [`step_sec_composition()`](https://jameshwade.github.io/measure.sec/reference/step_sec_composition.md)
   : Calculate Copolymer Composition from Detector Signals
+- [`step_sec_conjugate()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conjugate.md)
+  : Multi-Detector Conjugate and Copolymer Absolute Molar Mass for SEC
 - [`step_sec_uv_ri_ratio()`](https://jameshwade.github.io/measure.sec/reference/step_sec_uv_ri_ratio.md)
   : Calculate UV/RI Ratio for Composition Analysis
 - [`step_sec_intrinsic_visc()`](https://jameshwade.github.io/measure.sec/reference/step_sec_intrinsic_visc.md)

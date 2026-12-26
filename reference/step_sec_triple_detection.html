@@ -93,6 +93,10 @@ radius of gyration and hydrodynamic radius along the elution axis.</p>
 <span>  output_summary <span class="op">=</span> <span class="st">".triple_detection"</span>,</span>
 <span>  viscosity_units <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"dL/g"</span>, <span class="st">"mL/g"</span><span class="op">)</span>,</span>
 <span>  concentration_unit <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  dn_dc_rel_error <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  calibration_constant_rel_error <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  injection_mass_rel_error <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  dn_dc_in_concentration <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  role <span class="op">=</span> <span class="cn">NA</span>,</span>
 <span>  trained <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  skip <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -200,6 +204,31 @@ described below.</p></dd>
 <dt id="arg-concentration-unit">concentration_unit<a class="anchor" aria-label="anchor" href="#arg-concentration-unit"></a></dt>
 <dd><p>Unit of the concentration curve, <code>"mg/mL"</code> or
 <code>"g/mL"</code>. Needed only when the curve does not record it.</p></dd>
+
+
+<dt id="arg-dn-dc-rel-error">dn_dc_rel_error<a class="anchor" aria-label="anchor" href="#arg-dn-dc-rel-error"></a></dt>
+<dd><p>Optional relative standard uncertainty of the sample's
+<code>dn_dc</code>, propagated into <code><a href="step_sec_mw_averages.html">step_sec_mw_averages()</a></code> when
+<code>include_uncertainty = TRUE</code>. Default is <code>0</code>.</p></dd>
+
+
+<dt id="arg-calibration-constant-rel-error">calibration_constant_rel_error<a class="anchor" aria-label="anchor" href="#arg-calibration-constant-rel-error"></a></dt>
+<dd><p>Optional relative standard uncertainty
+of the scattering/RI calibration constants. Automatically populated when a
+<code><a href="measure_sec_detector_calibration.html">measure_sec_detector_calibration()</a></code> object with standard uncertainties is
+supplied to <code>calibration_constants</code>. Default is <code>0</code>.</p></dd>
+
+
+<dt id="arg-injection-mass-rel-error">injection_mass_rel_error<a class="anchor" aria-label="anchor" href="#arg-injection-mass-rel-error"></a></dt>
+<dd><p>Optional relative standard uncertainty of
+injected mass (when concentration relies on injected mass rather than
+calibrated RI). Default is <code>0</code>.</p></dd>
+
+
+<dt id="arg-dn-dc-in-concentration">dn_dc_in_concentration<a class="anchor" aria-label="anchor" href="#arg-dn-dc-in-concentration"></a></dt>
+<dd><p>Logical. <code>TRUE</code> (default for triple detection
+with calibrated RI) if <code>concentration_col</code> shares <code>dn_dc</code> (sensitivity 1);
+<code>FALSE</code> if concentration is independent of <code>dn_dc</code> (sensitivity 2).</p></dd>
 
 
 <dt id="arg-role">role<a class="anchor" aria-label="anchor" href="#arg-role"></a></dt>

@@ -27,7 +27,11 @@ measure_sec_detector_calibration(
   flory_constant = 2.55e+23,
   window = NULL,
   elution_units = "mL",
-  flow_rate = NULL
+  flow_rate = NULL,
+  standard_mw_rel_error = 0,
+  standard_mass_rel_error = 0,
+  standard_dn_dc_rel_error = 0,
+  standard_iv_rel_error = 0
 )
 ```
 
@@ -119,6 +123,28 @@ measure_sec_detector_calibration(
   Units of the elution axis and the flow rate in mL/min, as in
   [`step_sec_detector_delay()`](https://jameshwade.github.io/measure.sec/reference/step_sec_detector_delay.md).
 
+- standard_mw_rel_error:
+
+  Optional relative standard uncertainty of the standard's certified
+  `mw` (default `0`).
+
+- standard_mass_rel_error:
+
+  Optional relative standard uncertainty of the standard's
+  `injection_mass` (default `0`). Cancels in the ratio of scattering to
+  RI constants when `second_virial = 0`, and otherwise propagates
+  through the nonlinear virial correction.
+
+- standard_dn_dc_rel_error:
+
+  Optional relative standard uncertainty of the standard's `dn_dc`
+  (default `0`).
+
+- standard_iv_rel_error:
+
+  Optional relative standard uncertainty of the standard's
+  `intrinsic_visc` (default `0`).
+
 ## Value
 
 An object of class `sec_detector_calibration`, a list with:
@@ -157,6 +183,7 @@ molecular weight should not depend on the standard used here.
 
 Other sec-calibration:
 [`load_sec_calibration()`](https://jameshwade.github.io/measure.sec/reference/load_sec_calibration.md),
+[`measure_sec_mals_normalize()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_mals_normalize.md),
 [`save_sec_calibration()`](https://jameshwade.github.io/measure.sec/reference/save_sec_calibration.md),
 [`sec_calibration_standards`](https://jameshwade.github.io/measure.sec/reference/sec_calibration_standards.md),
 [`sec_pmma_standards`](https://jameshwade.github.io/measure.sec/reference/sec_pmma_standards.md),

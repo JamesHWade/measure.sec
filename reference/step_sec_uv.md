@@ -138,6 +138,7 @@ Other sec-detectors:
 [`step_sec_mals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mals.md),
 [`step_sec_rals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_rals.md),
 [`step_sec_ri()`](https://jameshwade.github.io/measure.sec/reference/step_sec_ri.md),
+[`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md),
 [`step_sec_viscometer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_viscometer.md)
 
 ## Examples

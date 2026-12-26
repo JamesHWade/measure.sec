@@ -33,6 +33,10 @@ step_sec_triple_detection(
   output_summary = ".triple_detection",
   viscosity_units = c("dL/g", "mL/g"),
   concentration_unit = NULL,
+  dn_dc_rel_error = 0,
+  calibration_constant_rel_error = NULL,
+  injection_mass_rel_error = 0,
+  dn_dc_in_concentration = TRUE,
   role = NA,
   trained = FALSE,
   skip = FALSE,
@@ -141,6 +145,33 @@ step_sec_triple_detection(
 
   Unit of the concentration curve, `"mg/mL"` or `"g/mL"`. Needed only
   when the curve does not record it.
+
+- dn_dc_rel_error:
+
+  Optional relative standard uncertainty of the sample's `dn_dc`,
+  propagated into
+  [`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
+  when `include_uncertainty = TRUE`. Default is `0`.
+
+- calibration_constant_rel_error:
+
+  Optional relative standard uncertainty of the scattering/RI
+  calibration constants. Automatically populated when a
+  [`measure_sec_detector_calibration()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_detector_calibration.md)
+  object with standard uncertainties is supplied to
+  `calibration_constants`. Default is `0`.
+
+- injection_mass_rel_error:
+
+  Optional relative standard uncertainty of injected mass (when
+  concentration relies on injected mass rather than calibrated RI).
+  Default is `0`.
+
+- dn_dc_in_concentration:
+
+  Logical. `TRUE` (default for triple detection with calibrated RI) if
+  `concentration_col` shares `dn_dc` (sensitivity 1); `FALSE` if
+  concentration is independent of `dn_dc` (sensitivity 2).
 
 - role:
 

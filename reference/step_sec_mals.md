@@ -1,9 +1,10 @@
 # Multi-Angle Light Scattering Processing for SEC
 
 `step_sec_mals()` creates a *specification* of a recipe step that
-processes one light-scattering detector signal using a single-angle
-approximation. Multi-angle extrapolation and radius of gyration are not
-yet implemented.
+processes single-angle or true multi-angle light scattering (MALS)
+detector signals to compute absolute molecular weight and, when two or
+more angles are supplied, radius of gyration (\\R_g\\) via Zimm, Debye,
+or Berry angular extrapolation.
 
 ## Usage
 
@@ -27,7 +28,16 @@ step_sec_mals(
   skip = FALSE,
   id = recipes::rand_id("sec_mals"),
   concentration_unit = NULL,
-  tails = c("fit", "none")
+  tails = c("fit", "none"),
+  fit_order = 1L,
+  second_virial = 0,
+  normalization_factors = NULL,
+  output_summary = NULL,
+  reject_outliers = FALSE,
+  dn_dc_rel_error = 0,
+  calibration_constant_rel_error = 0,
+  injection_mass_rel_error = 0,
+  dn_dc_in_concentration = FALSE
 )
 ```
 
@@ -39,8 +49,9 @@ step_sec_mals(
 
 - mals_col:
 
-  Name of the MALS detector measure column. For single-angle detectors
-  (RALS/LALS), this is the only signal needed.
+  Character vector of light-scattering measure column names: one column
+  for single-angle approximation, or two or more aligned columns for
+  full multi-angle Zimm/Debye/Berry angular regression.
 
 - concentration_col:
 
@@ -70,19 +81,22 @@ step_sec_mals(
 
 - angles:
 
-  One detection angle in degrees, default 90. The calculation assumes
-  the particle form factor is approximately 1 at this angle.
+  Numeric vector of detection angles in degrees matching `mals_col`
+  (default `90` for single-angle). Supply two or more distinct angles
+  (e.g., `c(45, 90, 135)` or an 18-angle DAWN array) for multi-angle
+  extrapolation.
 
 - formalism:
 
-  Reserved for future angular extrapolation. Only the default `"zimm"`
-  is accepted; no angular fit is performed by this approximation.
+  Angular extrapolation formalism: `"zimm"` (default), `"debye"`, or
+  `"berry"`. Non-Zimm formalisms require at least 2 angles.
 
 - calibration_constant:
 
-  Factor converting the detector signal to excess Rayleigh ratio
-  (cm^-1). If `NULL`, results are relative and uncalibrated. The
-  appropriate factor depends on the instrument's signal convention.
+  Factor(s) converting detector signal(s) to excess Rayleigh ratio
+  (\\\mathrm{cm}^{-1}\\): either a single positive scalar (applied to
+  all angles after normalization) or a numeric vector matching
+  `mals_col`. If `NULL`, results are relative and uncalibrated.
 
 - output_mw:
 
@@ -90,7 +104,8 @@ step_sec_mals(
 
 - output_rg:
 
-  Must be `NULL`; radius of gyration is not yet implemented.
+  Optional name for the radius of gyration output column (in nm).
+  Requires at least 2 angles; `NULL` omits `Rg`.
 
 - min_signal:
 
@@ -129,53 +144,89 @@ step_sec_mals(
   can use the whole peak. `"none"` leaves them missing. The step warns
   when more than 10% of the mass depends on the trend.
 
+- fit_order:
+
+  Polynomial order in \\\sin^2(\theta/2)\\ for multi-angle fits: `1L`
+  (default, linear) or `2L` (quadratic; requires at least 3 angles).
+
+- second_virial:
+
+  Second virial coefficient \\A_2\\ in \\\mathrm{mol\\mL/g^2}\\ (default
+  `0`).
+
+- normalization_factors:
+
+  Optional per-angle photodiode normalization factors from
+  [`measure_sec_mals_normalize()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_mals_normalize.md)
+  or a numeric vector matching `mals_col`, applied prior to
+  `calibration_constant`.
+
+- output_summary:
+
+  Optional name of a list column storing per-injection multi-angle
+  diagnostics (`mw_area`, `rg_z_nm`, `rg_w_nm`, `angular_r2_median`,
+  `n_outlier_angles`, `isotropic_fraction`, `extrapolated_mass`).
+
+- reject_outliers:
+
+  Logical. In multi-angle mode (with at least `fit_order + 3` angles),
+  reject single-angle dust spikes via robust MAD residual screening?
+  Default is `FALSE`.
+
+- dn_dc_rel_error:
+
+  Optional relative standard uncertainty of `dn_dc` (e.g. `0.02` for
+  2%), propagated into
+  [`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
+  when `include_uncertainty = TRUE`. Default is `0`.
+
+- calibration_constant_rel_error:
+
+  Optional relative standard uncertainty of `calibration_constant`.
+  Default is `0`.
+
+- injection_mass_rel_error:
+
+  Optional relative standard uncertainty of injected mass (for
+  mass-normalized concentration). Default is `0`.
+
+- dn_dc_in_concentration:
+
+  Logical. Set `TRUE` when `concentration_col` comes from a calibrated
+  RI detector sharing `dn_dc` (sensitivity of Mw to dn/dc is 1); default
+  `FALSE` (independent concentration, sensitivity is 2).
+
 ## Value
 
-An updated recipe with a single-angle MW estimate at each elution point.
-With no calibration constant the output is explicitly uncalibrated.
+An updated recipe with absolute MW (and optional `Rg` / summary) columns
+at each elution point. With no calibration constant the output is
+explicitly uncalibrated.
 
 ## Details
 
-Calibrated light scattering can estimate molecular weight without
-polymer standards. This approximation also requires an instrument
-calibration constant and a concentration signal with known units. The
-relationship is:
+Calibrated light scattering determines absolute molar mass without
+polymer standards using the Rayleigh-Gans-Debye relation:
 
 \$\$\frac{K \cdot c}{R(\theta)} = \frac{1}{M_w P(\theta)} + 2A_2 c\$\$
 
-where:
+where \\K = \frac{4\pi^2 n_0^2 (dn/dc)^2}{N_A \lambda_0^4}\\.
 
-- K is the optical constant
+With a single angle, the step uses the \\P(\theta) \approx 1\\
+approximation. With two or more angles, each slice is fitted across \\u
+= \sin^2(\theta/2)\\ using weighted regression in the selected
+formalism:
 
-- c is the concentration
+- **Zimm**: \\K c / R\_{\mathrm{eff}}(\theta)\\ vs \\u\\
 
-- R(theta) is the excess Rayleigh ratio
+- **Debye**: \\R\_{\mathrm{eff}}(\theta) / (K c)\\ vs \\u\\
 
-- Mw is the weight-average molecular weight
-
-- P(theta) is the particle scattering function
-
-- A2 is the second virial coefficient
-
-The optical constant K is calculated as: \$\$K = \frac{4\pi^2 n_0^2
-(dn/dc)^2}{N_A \lambda^4}\$\$
-
-The implementation uses a single-angle approximation with P(theta) ~ 1;
-it does not calculate an angular extrapolation or Rg.
-
-## Note
-
-Accurate results require:
-
-- Known and accurate dn/dc value
-
-- Calibrated instrument (calibration_constant from toluene)
-
-- Accurate concentration from RI detector
-
-- Clean baseline and aligned detectors
+- **Berry**: \\\sqrt{K c / R\_{\mathrm{eff}}(\theta)}\\ vs \\u\\
+  (recommended for large polymers with \\R_g \> 50\text{ nm}\\)
 
 ## See also
+
+[`measure_sec_mals_normalize()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_mals_normalize.md),
+[`measure_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_conformation.md)
 
 Other sec-detectors:
 [`step_sec_concentration()`](https://jameshwade.github.io/measure.sec/reference/step_sec_concentration.md),
@@ -188,28 +239,3 @@ Other sec-detectors:
 [`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md),
 [`step_sec_uv()`](https://jameshwade.github.io/measure.sec/reference/step_sec_uv.md),
 [`step_sec_viscometer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_viscometer.md)
-
-## Examples
-
-``` r
-if (FALSE) { # \dontrun{
-library(recipes)
-library(measure)
-
-# Single-angle (90 degree) light scattering
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-  step_measure_input_long(mals_signal, location = vars(elution_time), col_name = "mals") |>
-  step_sec_baseline() |>
-  step_sec_ri(dn_dc = 0.185) |>
-  step_sec_concentration(detector = "ri", injection_mass = 0.2, flow_rate = 1.0) |>
-  step_sec_mals(
-    mals_col = "mals",
-    concentration_col = "ri",
-    dn_dc = 0.185,
-    wavelength = 658,
-    angles = 90
-  ) |>
-  prep()
-} # }
-```
