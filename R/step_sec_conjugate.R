@@ -414,6 +414,7 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
     }
 
     sum_m <- 0
+    sum_m_conc <- 0
     if (nrow(intervals) > 0L) {
       descending <- length(loc) > 1L && loc[1L] > loc[length(loc)]
       if (descending) {
@@ -444,13 +445,20 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
       sel_mwa <- .sec_interpolate_linear(loc, mw_a, sel_loc)
       sel_mwb <- .sec_interpolate_linear(loc, mw_b, sel_loc)
 
-      used <- is.finite(sel_c) &
-        sel_c > 0 &
+      conc_pos <- is.finite(sel_c) & sel_c > 0
+      sum_m_conc <- sum(sel_c[conc_pos] * sel_widths[conc_pos])
+      used <- conc_pos &
         is.finite(sel_mw) &
         sel_mw > 0 &
         is.finite(sel_wa)
       mass_w <- sel_c[used] * sel_widths[used]
       sum_m <- sum(mass_w)
+      if (sum_m_conc > 0 && sum_m < sum_m_conc * (1 - 1e-9)) {
+        missing_pct <- round(100 * (1 - sum_m / sum_m_conc), 1)
+        cli::cli_warn(
+          "Row {i}: {missing_pct}% of integrated concentration mass lacks valid scattering MW; molecular-weight averages reflect only covered slices while total_mass_mg reflects full concentration mass."
+        )
+      }
     }
     summary_list[[i]] <- if (sum_m > 0) {
       wt_a <- sum(mass_w * sel_wa[used]) / sum_m
@@ -474,7 +482,7 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
         },
         weight_fraction_a = wt_a,
         weight_fraction_b = 1 - wt_a,
-        total_mass_mg = sum_m * 1000
+        total_mass_mg = sum_m_conc * 1000
       )
     } else {
       tibble::tibble(
@@ -485,7 +493,7 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
         mw_b = NA_real_,
         weight_fraction_a = NA_real_,
         weight_fraction_b = NA_real_,
-        total_mass_mg = NA_real_
+        total_mass_mg = if (sum_m_conc > 0) sum_m_conc * 1000 else NA_real_
       )
     }
   }
