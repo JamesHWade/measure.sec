@@ -234,10 +234,10 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
     model <- if (!is.null(resolved$mw_col)) {
       .sec_mw_curve_calibration(training[[resolved$mw_col]])
     }
-    if (is.null(model$covariance)) {
+    if (is.null(model$covariance) && is.null(model$absolute_uncertainty)) {
       cli::cli_abort(c(
         "{.arg calibration_error} is required because no calibration fit with residual degrees of freedom is available.",
-        "i" = "Add {.fn step_sec_conventional_cal} with more standards than coefficients, or give the standard error of one standard in log10(MW)."
+        "i" = "Add {.fn step_sec_conventional_cal} with more standards than coefficients, supply detector uncertainty on {.fn step_sec_mals}/{.fn step_sec_triple_detection}, or give the standard error of one standard in log10(MW)."
       ))
     }
   }
@@ -272,7 +272,8 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
   mw_measure = NULL,
   mw_scale = NULL,
   excluded_regions = NULL,
-  calibration_model = NULL
+  calibration_model = NULL,
+  row_index = 1L
 ) {
   # Build full list of output column names (including uncertainties if requested)
   all_output_cols <- output_cols
@@ -365,7 +366,9 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
       ),
       model = calibration_model,
       calibration_error = calibration_error,
-      reading_mw = if (identical(mw_scale, "absolute")) mw_measure$value
+      reading_mw = if (identical(mw_scale, "absolute")) mw_measure$value,
+      reading_signal = value,
+      row_index = row_index
     )
     result[names(uncertainty)] <- signif(uncertainty, 2)
   }
@@ -394,7 +397,8 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
   if (
     include_uncertainty &&
       is.null(calibration_error) &&
-      is.null(calibration_model$covariance)
+      is.null(calibration_model$covariance) &&
+      is.null(calibration_model$absolute_uncertainty)
   ) {
     cli::cli_abort(
       "The molecular-weight curve no longer carries its calibration fit; set {.arg calibration_error}."
@@ -418,7 +422,8 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
       mw_measure = mw_curves[[i]],
       mw_scale = object$mw_scale,
       excluded_regions = metadata$excluded_regions,
-      calibration_model = calibration_model
+      calibration_model = calibration_model,
+      row_index = i
     )
   })
 

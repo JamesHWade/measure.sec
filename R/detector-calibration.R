@@ -38,6 +38,16 @@
 #' @param flory_constant Flory constant, see [step_sec_triple_detection()].
 #' @param window Elution limits of the standard peak. Found automatically when
 #'   `NULL`. Leave out solvent peaks.
+#' @param standard_mw_rel_error Optional relative standard uncertainty of the
+#'   standard's certified `mw` (default `0`).
+#' @param standard_mass_rel_error Optional relative standard uncertainty of the
+#'   standard's `injection_mass` (default `0`). Cancels in the ratio of
+#'   scattering to RI constants when `second_virial = 0`, and otherwise
+#'   propagates through the nonlinear virial correction.
+#' @param standard_dn_dc_rel_error Optional relative standard uncertainty of the
+#'   standard's `dn_dc` (default `0`).
+#' @param standard_iv_rel_error Optional relative standard uncertainty of the
+#'   standard's `intrinsic_visc` (default `0`).
 #' @param elution_units,flow_rate Units of the elution axis and the flow rate in
 #'   mL/min, as in [step_sec_detector_delay()].
 #'
@@ -83,7 +93,11 @@ measure_sec_detector_calibration <- function(
   flory_constant = 2.55e23,
   window = NULL,
   elution_units = "mL",
-  flow_rate = NULL
+  flow_rate = NULL,
+  standard_mw_rel_error = 0,
+  standard_mass_rel_error = 0,
+  standard_dn_dc_rel_error = 0,
+  standard_iv_rel_error = 0
 ) {
   if (!is.data.frame(data) || nrow(data) != 1L) {
     cli::cli_abort("{.arg data} must be a data frame with one row.")
@@ -194,6 +208,14 @@ measure_sec_detector_calibration <- function(
   } else {
     .sec_flory_fox_rg(mw, intrinsic_visc * 100, mh_a, flory_constant)
   }
+  virial_psi <- stats::setNames(
+    rep(0, length(scattering_cols)),
+    names(scattering_cols)
+  )
+  size_beta_std <- stats::setNames(
+    rep(0, length(scattering_cols)),
+    names(scattering_cols)
+  )
   for (name in names(scattering_cols)) {
     col <- scattering_cols[[name]]
     form <- .sec_form_factor(
@@ -211,7 +233,33 @@ measure_sec_detector_calibration <- function(
       constant <- expected / target_area(col, linear)
     }
     constants[name] <- constant
+
+    # Log-derivative psi = d(log I)/d(log(k/K)) of the virial-corrected
+    # scattering area integral I = sum(w * s / (1 - 2 * A2 * k * s / K)).
+    if (second_virial != 0 && is.finite(constant) && constant > 0) {
+      used_sig <- volume >= limits[1] + raw_delays[[col]] &
+        volume <= limits[2] + raw_delays[[col]]
+      sig <- signals[[col]][used_sig]
+      w_sig <- width[used_sig]
+      g_sig <- 1 / (1 - 2 * second_virial * constant * sig / optical)
+      denom_psi <- sum(sig * g_sig * w_sig)
+      if (is.finite(denom_psi) && denom_psi != 0) {
+        psi_val <- sum(sig * g_sig * (g_sig - 1) * w_sig) / denom_psi
+        if (is.finite(psi_val) && (1 + psi_val) > 0) {
+          virial_psi[name] <- psi_val
+        }
+      }
+    }
+    if (size > 0) {
+      size_beta_std[name] <- .sec_form_factor_dlog_dlog_mw(
+        size,
+        angles[[name]],
+        solvent_ri,
+        laser_wavelength * 1e-7
+      )
+    }
   }
+  visc_phi <- 1
   if (!is.null(visc_col)) {
     expected <- intrinsic_visc * 100 * mass
     constant <- expected / target_area(visc_col, identity)
@@ -222,6 +270,24 @@ measure_sec_detector_calibration <- function(
       constant <- expected / target_area(visc_col, reduced)
     }
     constants["viscometer"] <- constant
+    if (is.finite(constant) && constant > 0) {
+      used_v <- volume >= limits[1] + raw_delays[[visc_col]] &
+        volume <= limits[2] + raw_delays[[visc_col]]
+      u_v <- constant * signals[[visc_col]][used_v]
+      w_v <- width[used_v]
+      f_v <- .sec_solomon_ciuta(u_v)
+      ok_v <- is.finite(u_v) & is.finite(f_v) & abs(f_v) > 0 & (1 + u_v) > 0
+      denom_v <- sum(f_v[ok_v] * w_v[ok_v])
+      if (is.finite(denom_v) && denom_v != 0) {
+        phi_val <- sum(
+          u_v[ok_v]^2 / ((1 + u_v[ok_v]) * f_v[ok_v]) * w_v[ok_v]
+        ) /
+          denom_v
+        if (is.finite(phi_val) && phi_val > 0) {
+          visc_phi <- phi_val
+        }
+      }
+    }
   }
   if (!all(is.finite(constants)) || any(constants[-1] <= 0)) {
     bad <- names(constants)[!is.finite(constants) | constants <= 0]
@@ -243,12 +309,70 @@ measure_sec_detector_calibration <- function(
       "i" = "Use a narrower standard, a tighter {.arg window} or a better baseline."
     ))
   }
+  .sec_validate_rel_error(standard_mw_rel_error, "standard_mw_rel_error")
+  .sec_validate_rel_error(standard_mass_rel_error, "standard_mass_rel_error")
+  .sec_validate_rel_error(standard_dn_dc_rel_error, "standard_dn_dc_rel_error")
+  .sec_validate_rel_error(standard_iv_rel_error, "standard_iv_rel_error")
+
+  # Propagate standard certificate & preparation errors through the exact
+  # implicit calibration equations:
+  #   ln(k_RI) = ln(m) + ln(dn/dc) - ln(A_RI)
+  #   ln(k_LS) + ln(I(k_LS/K)) = 2*ln(dn/dc) + ln(m) + ln(Mw) + ln(P(Mw, iv))
+  # Differentiating with psi = d(ln I)/d(ln(k/K)) and beta = d(ln P)/d(ln M):
+  #   d(ln k_LS) = 2*d(ln dn/dc) + (1/(1+psi))*d(ln m)
+  #                + ((1+beta)/(1+psi))*d(ln Mw) + (beta/(1+psi))*d(ln iv)
+  #   d(ln(k_LS/k_RI)) = d(ln dn/dc) - (psi/(1+psi))*d(ln m)
+  #                      + ((1+beta)/(1+psi))*d(ln Mw) + (beta/(1+psi))*d(ln iv)
+  sens_mw <- (1 + size_beta_std) / (1 + virial_psi)
+  sens_iv <- size_beta_std / (1 + virial_psi)
+  sens_mass_ls <- 1 / (1 + virial_psi)
+  sens_mass_ratio <- -virial_psi / (1 + virial_psi)
+  ls_rel_by_detector <- sqrt(
+    (sens_mw * standard_mw_rel_error)^2 +
+      (sens_mass_ls * standard_mass_rel_error)^2 +
+      (2 * standard_dn_dc_rel_error)^2 +
+      (sens_iv * standard_iv_rel_error)^2
+  )
+  ls_over_ri_by_detector <- sqrt(
+    (sens_mw * standard_mw_rel_error)^2 +
+      (sens_mass_ratio * standard_mass_rel_error)^2 +
+      standard_dn_dc_rel_error^2 +
+      (sens_iv * standard_iv_rel_error)^2
+  )
+
+  sens_visc <- 1 / visc_phi
+
+  uncertainty <- list(
+    ri_rel_error = sqrt(standard_mass_rel_error^2 + standard_dn_dc_rel_error^2),
+    ls_rel_error = max(ls_rel_by_detector),
+    ls_over_ri_rel_error = max(ls_over_ri_by_detector),
+    ls_rel_error_by_detector = ls_rel_by_detector,
+    ls_over_ri_rel_error_by_detector = ls_over_ri_by_detector,
+    viscometer_rel_error = sens_visc *
+      sqrt(standard_iv_rel_error^2 + standard_mass_rel_error^2),
+    has_viscometer = !is.null(visc_col),
+    sensitivities = list(
+      mw = sens_mw,
+      mass_ls = sens_mass_ls,
+      iv_ls = sens_iv,
+      mass_visc = if (!is.null(visc_col)) sens_visc else 0,
+      iv_visc = if (!is.null(visc_col)) sens_visc else 0
+    ),
+    components = list(
+      standard_mw_rel_error = standard_mw_rel_error,
+      standard_mass_rel_error = standard_mass_rel_error,
+      standard_dn_dc_rel_error = standard_dn_dc_rel_error,
+      standard_iv_rel_error = standard_iv_rel_error
+    )
+  )
+
   structure(
     list(
       constants = constants,
       delay_volumes = delays,
       broadening = broadening,
       fit = fit,
+      uncertainty = uncertainty,
       standard = list(
         mw = mw,
         dispersity = dispersity,

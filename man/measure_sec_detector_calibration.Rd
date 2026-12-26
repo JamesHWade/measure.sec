@@ -23,7 +23,11 @@ measure_sec_detector_calibration(
   flory_constant = 2.55e+23,
   window = NULL,
   elution_units = "mL",
-  flow_rate = NULL
+  flow_rate = NULL,
+  standard_mw_rel_error = 0,
+  standard_mass_rel_error = 0,
+  standard_dn_dc_rel_error = 0,
+  standard_iv_rel_error = 0
 )
 }
 \arguments{
@@ -75,6 +79,20 @@ mol mL/g^2.}
 
 \item{elution_units, flow_rate}{Units of the elution axis and the flow rate in
 mL/min, as in \code{\link[=step_sec_detector_delay]{step_sec_detector_delay()}}.}
+
+\item{standard_mw_rel_error}{Optional relative standard uncertainty of the
+standard's certified \code{mw} (default \code{0}).}
+
+\item{standard_mass_rel_error}{Optional relative standard uncertainty of the
+standard's \code{injection_mass} (default \code{0}). Cancels in the ratio of
+scattering to RI constants when \code{second_virial = 0}, and otherwise
+propagates through the nonlinear virial correction.}
+
+\item{standard_dn_dc_rel_error}{Optional relative standard uncertainty of the
+standard's \code{dn_dc} (default \code{0}).}
+
+\item{standard_iv_rel_error}{Optional relative standard uncertainty of the
+standard's \code{intrinsic_visc} (default \code{0}).}
 }
 \value{
 An object of class \code{sec_detector_calibration}, a list with:

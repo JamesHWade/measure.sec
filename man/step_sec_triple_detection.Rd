@@ -28,6 +28,10 @@ step_sec_triple_detection(
   output_summary = ".triple_detection",
   viscosity_units = c("dL/g", "mL/g"),
   concentration_unit = NULL,
+  dn_dc_rel_error = 0,
+  calibration_constant_rel_error = NULL,
+  injection_mass_rel_error = 0,
+  dn_dc_in_concentration = TRUE,
   role = NA,
   trained = FALSE,
   skip = FALSE,
@@ -92,6 +96,23 @@ described below.}
 
 \item{concentration_unit}{Unit of the concentration curve, \code{"mg/mL"} or
 \code{"g/mL"}. Needed only when the curve does not record it.}
+
+\item{dn_dc_rel_error}{Optional relative standard uncertainty of the sample's
+\code{dn_dc}, propagated into \code{\link[=step_sec_mw_averages]{step_sec_mw_averages()}} when
+\code{include_uncertainty = TRUE}. Default is \code{0}.}
+
+\item{calibration_constant_rel_error}{Optional relative standard uncertainty
+of the scattering/RI calibration constants. Automatically populated when a
+\code{\link[=measure_sec_detector_calibration]{measure_sec_detector_calibration()}} object with standard uncertainties is
+supplied to \code{calibration_constants}. Default is \code{0}.}
+
+\item{injection_mass_rel_error}{Optional relative standard uncertainty of
+injected mass (when concentration relies on injected mass rather than
+calibrated RI). Default is \code{0}.}
+
+\item{dn_dc_in_concentration}{Logical. \code{TRUE} (default for triple detection
+with calibrated RI) if \code{concentration_col} shares \code{dn_dc} (sensitivity 1);
+\code{FALSE} if concentration is independent of \code{dn_dc} (sensitivity 2).}
 
 \item{role}{Not used by this step.}
 

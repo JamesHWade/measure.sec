@@ -58,6 +58,16 @@
 #' @param reject_outliers Logical. In multi-angle mode (with at least
 #'   `fit_order + 3` angles), reject single-angle dust spikes via robust MAD
 #'   residual screening? Default is `FALSE`.
+#' @param dn_dc_rel_error Optional relative standard uncertainty of `dn_dc`
+#'   (e.g. `0.02` for 2%), propagated into [step_sec_mw_averages()] when
+#'   `include_uncertainty = TRUE`. Default is `0`.
+#' @param calibration_constant_rel_error Optional relative standard uncertainty
+#'   of `calibration_constant`. Default is `0`.
+#' @param injection_mass_rel_error Optional relative standard uncertainty of
+#'   injected mass (for mass-normalized concentration). Default is `0`.
+#' @param dn_dc_in_concentration Logical. Set `TRUE` when `concentration_col`
+#'   comes from a calibrated RI detector sharing `dn_dc` (sensitivity of Mw to
+#'   dn/dc is 1); default `FALSE` (independent concentration, sensitivity is 2).
 #' @param min_signal Minimum signal threshold (as fraction of max) below which
 #'   MW is set to NA. Default is 0.01.
 #' @param tails What to do with slices too noisy to give a molecular weight.
@@ -118,7 +128,11 @@ step_sec_mals <- function(
   second_virial = 0,
   normalization_factors = NULL,
   output_summary = NULL,
-  reject_outliers = FALSE
+  reject_outliers = FALSE,
+  dn_dc_rel_error = 0,
+  calibration_constant_rel_error = 0,
+  injection_mass_rel_error = 0,
+  dn_dc_in_concentration = FALSE
 ) {
   tails <- rlang::arg_match(tails)
   formalism <- match.arg(formalism)
@@ -264,6 +278,13 @@ step_sec_mals <- function(
     )
   }
 
+  .sec_validate_rel_error(dn_dc_rel_error, "dn_dc_rel_error")
+  .sec_validate_rel_error(
+    calibration_constant_rel_error,
+    "calibration_constant_rel_error"
+  )
+  .sec_validate_rel_error(injection_mass_rel_error, "injection_mass_rel_error")
+
   recipes::add_step(
     recipe,
     step_sec_mals_new(
@@ -289,6 +310,10 @@ step_sec_mals <- function(
       output_rg = output_rg,
       output_summary = output_summary,
       reject_outliers = isTRUE(reject_outliers),
+      dn_dc_rel_error = dn_dc_rel_error,
+      calibration_constant_rel_error = calibration_constant_rel_error,
+      injection_mass_rel_error = injection_mass_rel_error,
+      dn_dc_in_concentration = isTRUE(dn_dc_in_concentration),
       min_signal = min_signal,
       tails = tails,
       role = role,
@@ -318,6 +343,10 @@ step_sec_mals_new <- function(
   output_rg,
   output_summary = NULL,
   reject_outliers = FALSE,
+  dn_dc_rel_error = 0,
+  calibration_constant_rel_error = 0,
+  injection_mass_rel_error = 0,
+  dn_dc_in_concentration = FALSE,
   min_signal,
   tails,
   role,
@@ -345,6 +374,10 @@ step_sec_mals_new <- function(
     output_rg = output_rg,
     output_summary = output_summary,
     reject_outliers = reject_outliers,
+    dn_dc_rel_error = dn_dc_rel_error,
+    calibration_constant_rel_error = calibration_constant_rel_error,
+    injection_mass_rel_error = injection_mass_rel_error,
+    dn_dc_in_concentration = dn_dc_in_concentration,
     min_signal = min_signal,
     tails = tails,
     role = role,
@@ -467,6 +500,10 @@ prep.step_sec_mals <- function(x, training, info = NULL, ...) {
     output_rg = x$output_rg,
     output_summary = x$output_summary,
     reject_outliers = x$reject_outliers %||% FALSE,
+    dn_dc_rel_error = x$dn_dc_rel_error %||% 0,
+    calibration_constant_rel_error = x$calibration_constant_rel_error %||% 0,
+    injection_mass_rel_error = x$injection_mass_rel_error %||% 0,
+    dn_dc_in_concentration = x$dn_dc_in_concentration %||% FALSE,
     min_signal = x$min_signal,
     tails = x$tails,
     role = x$role,
@@ -560,10 +597,21 @@ bake.step_sec_mals <- function(object, new_data, ...) {
     }
     attr(output, "sec_scattering_source") <- concentration_col
     if (!is.null(object$calibration_constant)) {
+      abs_meta <- .sec_absolute_uncertainty_meta(
+        dn_dc_rel_error = object$dn_dc_rel_error %||% 0,
+        calibration_constant_rel_error = object$calibration_constant_rel_error %||%
+          0,
+        injection_mass_rel_error = object$injection_mass_rel_error %||% 0,
+        dn_dc_in_concentration = object$dn_dc_in_concentration %||% FALSE,
+        slice_rel_se = attr(output, "sec_slice_rel_se", exact = TRUE),
+        virial_gamma = attr(output, "sec_virial_gamma", exact = TRUE),
+        tail_info = attr(output, "sec_tail_info", exact = TRUE)
+      )
       output <- .sec_tag_mw_curve(
         output,
         source = concentration_col,
-        scale = "absolute"
+        scale = "absolute",
+        calibration = list(absolute_uncertainty = abs_meta)
       )
     }
     new_data[[output_mw]] <- output
@@ -616,10 +664,29 @@ bake.step_sec_mals <- function(object, new_data, ...) {
     }
     attr(output, "sec_scattering_source") <- concentration_col
     if (!is.null(object$calibration_constant)) {
+      slice_rel_se <- lapply(results, function(res) {
+        se_avg <- res$mw_se_avg %||% res$mw_se
+        ifelse(
+          is.finite(se_avg) & is.finite(res$mw) & res$mw > 0,
+          se_avg / res$mw,
+          0
+        )
+      })
+      abs_meta <- .sec_absolute_uncertainty_meta(
+        dn_dc_rel_error = object$dn_dc_rel_error %||% 0,
+        calibration_constant_rel_error = object$calibration_constant_rel_error %||%
+          0,
+        injection_mass_rel_error = object$injection_mass_rel_error %||% 0,
+        dn_dc_in_concentration = object$dn_dc_in_concentration %||% FALSE,
+        slice_rel_se = slice_rel_se,
+        virial_gamma = lapply(results, `[[`, "virial_gamma"),
+        tail_info = lapply(results, `[[`, "tail_info")
+      )
       output <- .sec_tag_mw_curve(
         output,
         source = concentration_col,
-        scale = "absolute"
+        scale = "absolute",
+        calibration = list(absolute_uncertainty = abs_meta)
       )
     }
     new_data[[output_mw]] <- output

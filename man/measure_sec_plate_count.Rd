@@ -73,6 +73,7 @@ Other sec-qc:
 \code{\link[=measure_sec_column_performance]{measure_sec_column_performance()}},
 \code{\link[=measure_sec_recovery]{measure_sec_recovery()}},
 \code{\link[=measure_sec_resolution]{measure_sec_resolution()}},
-\code{\link[=measure_sec_suitability]{measure_sec_suitability()}}
+\code{\link[=measure_sec_suitability]{measure_sec_suitability()}},
+\code{\link[=measure_sec_uncertainty_budget]{measure_sec_uncertainty_budget()}}
 }
 \concept{sec-qc}

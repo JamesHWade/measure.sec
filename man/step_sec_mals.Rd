@@ -28,7 +28,11 @@ step_sec_mals(
   second_virial = 0,
   normalization_factors = NULL,
   output_summary = NULL,
-  reject_outliers = FALSE
+  reject_outliers = FALSE,
+  dn_dc_rel_error = 0,
+  calibration_constant_rel_error = 0,
+  injection_mass_rel_error = 0,
+  dn_dc_in_concentration = FALSE
 )
 }
 \arguments{
@@ -112,6 +116,20 @@ multi-angle diagnostics (\code{mw_area}, \code{rg_z_nm}, \code{rg_w_nm},
 \item{reject_outliers}{Logical. In multi-angle mode (with at least
 \code{fit_order + 3} angles), reject single-angle dust spikes via robust MAD
 residual screening? Default is \code{FALSE}.}
+
+\item{dn_dc_rel_error}{Optional relative standard uncertainty of \code{dn_dc}
+(e.g. \code{0.02} for 2\%), propagated into \code{\link[=step_sec_mw_averages]{step_sec_mw_averages()}} when
+\code{include_uncertainty = TRUE}. Default is \code{0}.}
+
+\item{calibration_constant_rel_error}{Optional relative standard uncertainty
+of \code{calibration_constant}. Default is \code{0}.}
+
+\item{injection_mass_rel_error}{Optional relative standard uncertainty of
+injected mass (for mass-normalized concentration). Default is \code{0}.}
+
+\item{dn_dc_in_concentration}{Logical. Set \code{TRUE} when \code{concentration_col}
+comes from a calibrated RI detector sharing \code{dn_dc} (sensitivity of Mw to
+dn/dc is 1); default \code{FALSE} (independent concentration, sensitivity is 2).}
 }
 \value{
 An updated recipe with absolute MW (and optional \code{Rg} / summary)
