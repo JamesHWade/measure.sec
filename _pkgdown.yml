@@ -92,6 +92,8 @@ reference:
   - step_sec_detector_delay
   - step_sec_detector_broadening
   - measure_sec_detector_calibration
+  - measure_sec_mals_normalize
+  - measure_sec_conformation
 
 - title: Signal Processing
   desc: Baseline correction and signal enhancement

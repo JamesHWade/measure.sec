@@ -74,6 +74,7 @@ S3method(print,sec_calibration)
 S3method(print,sec_column_performance)
 S3method(print,sec_comparison)
 S3method(print,sec_detector_calibration)
+S3method(print,sec_mals_normalization)
 S3method(print,sec_results)
 S3method(print,sec_suitability)
 S3method(print,sec_summary_table)
@@ -144,6 +145,7 @@ S3method(required_pkgs,step_sec_viscometer)
 S3method(summary,sec_calibration)
 S3method(summary,sec_suitability)
 S3method(tidy,sec_detector_calibration)
+S3method(tidy,sec_mals_normalization)
 S3method(tidy,step_sec_aggregates)
 S3method(tidy,step_sec_band_broadening)
 S3method(tidy,step_sec_baseline)
@@ -195,7 +197,9 @@ export(measure_rg_mw_scaling)
 export(measure_sec_asymmetry)
 export(measure_sec_column_performance)
 export(measure_sec_compare)
+export(measure_sec_conformation)
 export(measure_sec_detector_calibration)
+export(measure_sec_mals_normalize)
 export(measure_sec_plate_count)
 export(measure_sec_recovery)
 export(measure_sec_report)
@@ -246,33 +250,49 @@ export(step_sec_uv)
 export(step_sec_uv_ri_ratio)
 export(step_sec_viscometer)
 import(recipes)
-importFrom(cli,cli_abort)
-importFrom(cli,cli_inform)
-importFrom(cli,cli_warn)
-importFrom(dplyr,bind_cols)
-importFrom(dplyr,bind_rows)
-importFrom(dplyr,filter)
-importFrom(dplyr,group_by)
-importFrom(dplyr,mutate)
-importFrom(dplyr,select)
-importFrom(dplyr,summarize)
+importFrom(cli,
+  cli_abort,
+  cli_inform,
+  cli_warn
+)
+importFrom(dplyr,
+  bind_cols,
+  bind_rows,
+  filter,
+  group_by,
+  mutate,
+  select,
+  summarize
+)
 importFrom(ggplot2,autoplot)
-importFrom(measure,check_for_measure)
-importFrom(measure,find_measure_cols)
-importFrom(measure,new_measure_list)
-importFrom(measure,new_measure_tbl)
-importFrom(purrr,map)
-importFrom(purrr,map2)
-importFrom(purrr,pmap)
-importFrom(rlang,"%||%")
-importFrom(rlang,.data)
-importFrom(rlang,.env)
-importFrom(stats,approx)
-importFrom(stats,median)
-importFrom(stats,predict)
-importFrom(stats,setNames)
-importFrom(stats,smooth.spline)
-importFrom(tibble,as_tibble)
-importFrom(tibble,tibble)
-importFrom(tidyr,pivot_longer)
-importFrom(tidyr,pivot_wider)
+importFrom(measure,
+  check_for_measure,
+  find_measure_cols,
+  new_measure_list,
+  new_measure_tbl
+)
+importFrom(purrr,
+  map,
+  map2,
+  pmap
+)
+importFrom(rlang,
+  "%||%",
+  .data,
+  .env
+)
+importFrom(stats,
+  approx,
+  median,
+  predict,
+  setNames,
+  smooth.spline
+)
+importFrom(tibble,
+  as_tibble,
+  tibble
+)
+importFrom(tidyr,
+  pivot_longer,
+  pivot_wider
+)

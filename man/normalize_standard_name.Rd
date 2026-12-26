@@ -31,12 +31,12 @@ normalize_standard_name(c("DOW_PMMA_A", "2023-01-15 StdD"))
 
 }
 \seealso{
-Other standards: 
-\code{\link{auto_detect_standards}()},
-\code{\link{get_recognized_standards}()},
-\code{\link{get_standard_names}()},
-\code{\link{get_standard_type}()},
-\code{\link{is_standard}()},
-\code{\link{match_standards}()}
+Other standards:
+\code{\link[=auto_detect_standards]{auto_detect_standards()}},
+\code{\link[=get_recognized_standards]{get_recognized_standards()}},
+\code{\link[=get_standard_names]{get_standard_names()}},
+\code{\link[=get_standard_type]{get_standard_type()}},
+\code{\link[=is_standard]{is_standard()}},
+\code{\link[=match_standards]{match_standards()}}
 }
 \concept{standards}

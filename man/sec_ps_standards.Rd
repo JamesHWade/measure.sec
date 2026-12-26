@@ -82,7 +82,7 @@ if (requireNamespace("ggplot2", quietly = TRUE)) {
 \code{\link{sec_pmma_standards}} for PMMA standards
 \code{\link{step_sec_conventional_cal}} for calibration step
 
-Other sec-data: 
+Other sec-data:
 \code{\link{sec_branched}},
 \code{\link{sec_calibration_standards}},
 \code{\link{sec_copolymer}},
@@ -94,15 +94,16 @@ Other sec-data:
 \code{\link{sec_system_suitability}},
 \code{\link{sec_triple_detect}}
 
-Other sec-calibration: 
-\code{\link{load_sec_calibration}()},
-\code{\link{measure_sec_detector_calibration}()},
-\code{\link{save_sec_calibration}()},
+Other sec-calibration:
+\code{\link[=load_sec_calibration]{load_sec_calibration()}},
+\code{\link[=measure_sec_detector_calibration]{measure_sec_detector_calibration()}},
+\code{\link[=measure_sec_mals_normalize]{measure_sec_mals_normalize()}},
+\code{\link[=save_sec_calibration]{save_sec_calibration()}},
 \code{\link{sec_calibration_standards}},
 \code{\link{sec_pmma_standards}},
-\code{\link{step_sec_broad_standard}()},
-\code{\link{step_sec_conventional_cal}()},
-\code{\link{step_sec_universal_cal}()}
+\code{\link[=step_sec_broad_standard]{step_sec_broad_standard()}},
+\code{\link[=step_sec_conventional_cal]{step_sec_conventional_cal()}},
+\code{\link[=step_sec_universal_cal]{step_sec_universal_cal()}}
 }
 \concept{sec-calibration}
 \concept{sec-data}

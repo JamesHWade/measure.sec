@@ -33,12 +33,12 @@ names(standards)
 
 }
 \seealso{
-Other standards: 
-\code{\link{auto_detect_standards}()},
-\code{\link{get_standard_names}()},
-\code{\link{get_standard_type}()},
-\code{\link{is_standard}()},
-\code{\link{match_standards}()},
-\code{\link{normalize_standard_name}()}
+Other standards:
+\code{\link[=auto_detect_standards]{auto_detect_standards()}},
+\code{\link[=get_standard_names]{get_standard_names()}},
+\code{\link[=get_standard_type]{get_standard_type()}},
+\code{\link[=is_standard]{is_standard()}},
+\code{\link[=match_standards]{match_standards()}},
+\code{\link[=normalize_standard_name]{normalize_standard_name()}}
 }
 \concept{standards}

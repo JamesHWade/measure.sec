@@ -23,14 +23,20 @@ step_sec_mals(
   skip = FALSE,
   id = recipes::rand_id("sec_mals"),
   concentration_unit = NULL,
-  tails = c("fit", "none")
+  tails = c("fit", "none"),
+  fit_order = 1L,
+  second_virial = 0,
+  normalization_factors = NULL,
+  output_summary = NULL,
+  reject_outliers = FALSE
 )
 }
 \arguments{
 \item{recipe}{A recipe object.}
 
-\item{mals_col}{Name of the MALS detector measure column. For single-angle
-detectors (RALS/LALS), this is the only signal needed.}
+\item{mals_col}{Character vector of light-scattering measure column names:
+one column for single-angle approximation, or two or more aligned columns
+for full multi-angle Zimm/Debye/Berry angular regression.}
 
 \item{concentration_col}{Name of the concentration measure column (from
 \code{step_sec_concentration()} or similar).}
@@ -47,19 +53,23 @@ values; either sign is valid.}
 \item{solvent_ri}{Solvent refractive index. Default is 1.333 (water).
 Common values: water = 1.333, THF = 1.407, toluene = 1.497.}
 
-\item{angles}{One detection angle in degrees, default 90. The calculation
-assumes the particle form factor is approximately 1 at this angle.}
+\item{angles}{Numeric vector of detection angles in degrees matching
+\code{mals_col} (default \code{90} for single-angle). Supply two or more distinct
+angles (e.g., \code{c(45, 90, 135)} or an 18-angle DAWN array) for multi-angle
+extrapolation.}
 
-\item{formalism}{Reserved for future angular extrapolation. Only the default
-\code{"zimm"} is accepted; no angular fit is performed by this approximation.}
+\item{formalism}{Angular extrapolation formalism: \code{"zimm"} (default),
+\code{"debye"}, or \code{"berry"}. Non-Zimm formalisms require at least 2 angles.}
 
-\item{calibration_constant}{Factor converting the detector signal to excess
-Rayleigh ratio (cm^-1). If \code{NULL}, results are relative and uncalibrated.
-The appropriate factor depends on the instrument's signal convention.}
+\item{calibration_constant}{Factor(s) converting detector signal(s) to excess
+Rayleigh ratio (\eqn{\mathrm{cm}^{-1}}): either a single positive scalar
+(applied to all angles after normalization) or a numeric vector matching
+\code{mals_col}. If \code{NULL}, results are relative and uncalibrated.}
 
 \item{output_mw}{Name for the molecular weight output column. Default is \code{"mw_mals"}.}
 
-\item{output_rg}{Must be \code{NULL}; radius of gyration is not yet implemented.}
+\item{output_rg}{Optional name for the radius of gyration output column (in
+nm). Requires at least 2 angles; \code{NULL} omits \code{Rg}.}
 
 \item{min_signal}{Minimum signal threshold (as fraction of max) below which
 MW is set to NA. Default is 0.01.}
@@ -82,81 +92,71 @@ unit permits untagged baked curves, but any recorded tag must agree.}
 trusted slices, so that \code{\link[=step_sec_mw_averages]{step_sec_mw_averages()}} can use the whole peak.
 \code{"none"} leaves them missing. The step warns when more than 10\% of the mass
 depends on the trend.}
+
+\item{fit_order}{Polynomial order in \eqn{\sin^2(\theta/2)} for multi-angle
+fits: \code{1L} (default, linear) or \code{2L} (quadratic; requires at least 3
+angles).}
+
+\item{second_virial}{Second virial coefficient \eqn{A_2} in
+\eqn{\mathrm{mol\,mL/g^2}} (default \code{0}).}
+
+\item{normalization_factors}{Optional per-angle photodiode normalization
+factors from \code{\link[=measure_sec_mals_normalize]{measure_sec_mals_normalize()}} or a numeric vector matching
+\code{mals_col}, applied prior to \code{calibration_constant}.}
+
+\item{output_summary}{Optional name of a list column storing per-injection
+multi-angle diagnostics (\code{mw_area}, \code{rg_z_nm}, \code{rg_w_nm},
+\code{angular_r2_median}, \code{n_outlier_angles}, \code{isotropic_fraction},
+\code{extrapolated_mass}).}
+
+\item{reject_outliers}{Logical. In multi-angle mode (with at least
+\code{fit_order + 3} angles), reject single-angle dust spikes via robust MAD
+residual screening? Default is \code{FALSE}.}
 }
 \value{
-An updated recipe with a single-angle MW estimate at each elution
-point. With no calibration constant the output is explicitly uncalibrated.
+An updated recipe with absolute MW (and optional \code{Rg} / summary)
+columns at each elution point. With no calibration constant the output is
+explicitly uncalibrated.
 }
 \description{
 \code{step_sec_mals()} creates a \emph{specification} of a recipe step that processes
-one light-scattering detector signal using a single-angle approximation.
-Multi-angle extrapolation and radius of gyration are not yet implemented.
+single-angle or true multi-angle light scattering (MALS) detector signals to
+compute absolute molecular weight and, when two or more angles are supplied,
+radius of gyration (\eqn{R_g}) via Zimm, Debye, or Berry angular
+extrapolation.
 }
 \details{
-Calibrated light scattering can estimate molecular weight without polymer
-standards. This approximation also requires an instrument calibration
-constant and a concentration signal with known units. The relationship is:
+Calibrated light scattering determines absolute molar mass without polymer
+standards using the Rayleigh-Gans-Debye relation:
 
 \deqn{\frac{K \cdot c}{R(\theta)} = \frac{1}{M_w P(\theta)} + 2A_2 c}
 
-where:
+where \eqn{K = \frac{4\pi^2 n_0^2 (dn/dc)^2}{N_A \lambda_0^4}}.
+
+With a single angle, the step uses the \eqn{P(\theta) \approx 1}
+approximation. With two or more angles, each slice is fitted across
+\eqn{u = \sin^2(\theta/2)} using weighted regression in the selected
+formalism:
 \itemize{
-\item K is the optical constant
-\item c is the concentration
-\item R(theta) is the excess Rayleigh ratio
-\item Mw is the weight-average molecular weight
-\item P(theta) is the particle scattering function
-\item A2 is the second virial coefficient
-}
-
-The optical constant K is calculated as:
-\deqn{K = \frac{4\pi^2 n_0^2 (dn/dc)^2}{N_A \lambda^4}}
-
-The implementation uses a single-angle approximation with P(theta) ~ 1;
-it does not calculate an angular extrapolation or Rg.
-}
-\note{
-Accurate results require:
-\itemize{
-\item Known and accurate dn/dc value
-\item Calibrated instrument (calibration_constant from toluene)
-\item Accurate concentration from RI detector
-\item Clean baseline and aligned detectors
-}
-}
-\examples{
-\dontrun{
-library(recipes)
-library(measure)
-
-# Single-angle (90 degree) light scattering
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-  step_measure_input_long(mals_signal, location = vars(elution_time), col_name = "mals") |>
-  step_sec_baseline() |>
-  step_sec_ri(dn_dc = 0.185) |>
-  step_sec_concentration(detector = "ri", injection_mass = 0.2, flow_rate = 1.0) |>
-  step_sec_mals(
-    mals_col = "mals",
-    concentration_col = "ri",
-    dn_dc = 0.185,
-    wavelength = 658,
-    angles = 90
-  ) |>
-  prep()
+\item \strong{Zimm}: \eqn{K c / R_{\mathrm{eff}}(\theta)} vs \eqn{u}
+\item \strong{Debye}: \eqn{R_{\mathrm{eff}}(\theta) / (K c)} vs \eqn{u}
+\item \strong{Berry}: \eqn{\sqrt{K c / R_{\mathrm{eff}}(\theta)}} vs \eqn{u}
+(recommended for large polymers with \eqn{R_g > 50\text{ nm}})
 }
 }
 \seealso{
-Other sec-detectors: 
-\code{\link{step_sec_concentration}()},
-\code{\link{step_sec_dad}()},
-\code{\link{step_sec_dls}()},
-\code{\link{step_sec_intrinsic_visc}()},
-\code{\link{step_sec_lals}()},
-\code{\link{step_sec_rals}()},
-\code{\link{step_sec_ri}()},
-\code{\link{step_sec_triple_detection}()},
-\code{\link{step_sec_uv}()},
-\code{\link{step_sec_viscometer}()}
+\code{\link[=measure_sec_mals_normalize]{measure_sec_mals_normalize()}}, \code{\link[=measure_sec_conformation]{measure_sec_conformation()}}
+
+Other sec-detectors:
+\code{\link[=step_sec_concentration]{step_sec_concentration()}},
+\code{\link[=step_sec_dad]{step_sec_dad()}},
+\code{\link[=step_sec_dls]{step_sec_dls()}},
+\code{\link[=step_sec_intrinsic_visc]{step_sec_intrinsic_visc()}},
+\code{\link[=step_sec_lals]{step_sec_lals()}},
+\code{\link[=step_sec_rals]{step_sec_rals()}},
+\code{\link[=step_sec_ri]{step_sec_ri()}},
+\code{\link[=step_sec_triple_detection]{step_sec_triple_detection()}},
+\code{\link[=step_sec_uv]{step_sec_uv()}},
+\code{\link[=step_sec_viscometer]{step_sec_viscometer()}}
 }
 \concept{sec-detectors}

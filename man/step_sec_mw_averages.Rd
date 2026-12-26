@@ -159,16 +159,17 @@ rec_with_unc <- recipe(~., data = sec_triple_detect) |>
 }
 }
 \seealso{
-Other sec-chromatography: 
-\code{\link{step_sec_band_broadening}()},
-\code{\link{step_sec_baseline}()},
-\code{\link{step_sec_detector_delay}()},
-\code{\link{step_sec_exclude_regions}()},
-\code{\link{step_sec_integration_window}()},
-\code{\link{step_sec_mw_distribution}()},
-\code{\link{step_sec_mw_fractions}()},
-\code{\link{step_sec_peaks_deconvolve}()},
-\code{\link{step_sec_peaks_detect}()},
-\code{\link{step_sec_peaks_refine}()}
+Other sec-chromatography:
+\code{\link[=step_sec_band_broadening]{step_sec_band_broadening()}},
+\code{\link[=step_sec_baseline]{step_sec_baseline()}},
+\code{\link[=step_sec_detector_broadening]{step_sec_detector_broadening()}},
+\code{\link[=step_sec_detector_delay]{step_sec_detector_delay()}},
+\code{\link[=step_sec_exclude_regions]{step_sec_exclude_regions()}},
+\code{\link[=step_sec_integration_window]{step_sec_integration_window()}},
+\code{\link[=step_sec_mw_distribution]{step_sec_mw_distribution()}},
+\code{\link[=step_sec_mw_fractions]{step_sec_mw_fractions()}},
+\code{\link[=step_sec_peaks_deconvolve]{step_sec_peaks_deconvolve()}},
+\code{\link[=step_sec_peaks_detect]{step_sec_peaks_detect()}},
+\code{\link[=step_sec_peaks_refine]{step_sec_peaks_refine()}}
 }
 \concept{sec-chromatography}

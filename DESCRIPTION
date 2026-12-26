@@ -47,4 +47,4 @@ Remotes:
     JamesHWade/measure
 Roxygen: list(markdown = TRUE)
 LazyData: true
-Config/roxygen2/version: 8.0.0
+Config/roxygen2/version: 8.1.2

@@ -450,7 +450,8 @@
   angle,
   min_signal,
   tails,
-  detector
+  detector,
+  second_virial = 0
 ) {
   results <- lapply(seq_len(nrow(new_data)), function(i) {
     scattering <- new_data[[scattering_col]][[i]]
@@ -468,6 +469,7 @@
       optical_constant = optical_constants[[i]],
       window = metadata$integration_range,
       excluded = metadata$excluded_regions,
+      second_virial = second_virial,
       solvent_ri = 1,
       wavelength_cm = 1,
       min_signal = min_signal,

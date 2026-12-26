@@ -43,7 +43,7 @@ Default is \code{FALSE}.}
 \item{color_by}{What to map to color aesthetic. One of \code{"sample"} (default)
 or \code{"measure"}.}
 
-\item{...}{Additional arguments passed to \code{\link[ggplot2:geom_path]{ggplot2::geom_line()}}.}
+\item{...}{Additional arguments passed to \code{\link[ggplot2:geom_line]{ggplot2::geom_line()}}.}
 }
 \value{
 A ggplot2 object.
@@ -87,14 +87,14 @@ plot_sec_chromatogram(processed, facet_by = "sample")
 }
 }
 \seealso{
-Other sec-visualization: 
-\code{\link{autoplot.sec_results}()},
-\code{\link{plot_sec}()},
-\code{\link{plot_sec_calibration}()},
-\code{\link{plot_sec_composition}()},
-\code{\link{plot_sec_conformation}()},
-\code{\link{plot_sec_multidetector}()},
-\code{\link{plot_sec_mwd}()},
-\code{\link{sec_results}()}
+Other sec-visualization:
+\code{\link[=autoplot.sec_results]{autoplot.sec_results()}},
+\code{\link[=plot_sec]{plot_sec()}},
+\code{\link[=plot_sec_calibration]{plot_sec_calibration()}},
+\code{\link[=plot_sec_composition]{plot_sec_composition()}},
+\code{\link[=plot_sec_conformation]{plot_sec_conformation()}},
+\code{\link[=plot_sec_multidetector]{plot_sec_multidetector()}},
+\code{\link[=plot_sec_mwd]{plot_sec_mwd()}},
+\code{\link[=sec_results]{sec_results()}}
 }
 \concept{sec-visualization}

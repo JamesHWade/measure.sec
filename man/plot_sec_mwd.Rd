@@ -43,7 +43,7 @@ Default is \code{TRUE}. Requires these columns to be present in data.}
 
 \item{y_label}{Label for y-axis. Default is auto-generated based on \code{type}.}
 
-\item{...}{Additional arguments passed to \code{\link[ggplot2:geom_path]{ggplot2::geom_line()}}.}
+\item{...}{Additional arguments passed to \code{\link[ggplot2:geom_line]{ggplot2::geom_line()}}.}
 }
 \value{
 A ggplot2 object.
@@ -77,14 +77,14 @@ plot_sec_mwd(processed_data, show_averages = FALSE)
 }
 }
 \seealso{
-Other sec-visualization: 
-\code{\link{autoplot.sec_results}()},
-\code{\link{plot_sec}()},
-\code{\link{plot_sec_calibration}()},
-\code{\link{plot_sec_chromatogram}()},
-\code{\link{plot_sec_composition}()},
-\code{\link{plot_sec_conformation}()},
-\code{\link{plot_sec_multidetector}()},
-\code{\link{sec_results}()}
+Other sec-visualization:
+\code{\link[=autoplot.sec_results]{autoplot.sec_results()}},
+\code{\link[=plot_sec]{plot_sec()}},
+\code{\link[=plot_sec_calibration]{plot_sec_calibration()}},
+\code{\link[=plot_sec_chromatogram]{plot_sec_chromatogram()}},
+\code{\link[=plot_sec_composition]{plot_sec_composition()}},
+\code{\link[=plot_sec_conformation]{plot_sec_conformation()}},
+\code{\link[=plot_sec_multidetector]{plot_sec_multidetector()}},
+\code{\link[=sec_results]{sec_results()}}
 }
 \concept{sec-visualization}

@@ -48,14 +48,14 @@ plot_sec_calibration(sec_ps_standards, show_residuals = TRUE)
 }
 }
 \seealso{
-Other sec-visualization: 
-\code{\link{autoplot.sec_results}()},
-\code{\link{plot_sec}()},
-\code{\link{plot_sec_chromatogram}()},
-\code{\link{plot_sec_composition}()},
-\code{\link{plot_sec_conformation}()},
-\code{\link{plot_sec_multidetector}()},
-\code{\link{plot_sec_mwd}()},
-\code{\link{sec_results}()}
+Other sec-visualization:
+\code{\link[=autoplot.sec_results]{autoplot.sec_results()}},
+\code{\link[=plot_sec]{plot_sec()}},
+\code{\link[=plot_sec_chromatogram]{plot_sec_chromatogram()}},
+\code{\link[=plot_sec_composition]{plot_sec_composition()}},
+\code{\link[=plot_sec_conformation]{plot_sec_conformation()}},
+\code{\link[=plot_sec_multidetector]{plot_sec_multidetector()}},
+\code{\link[=plot_sec_mwd]{plot_sec_mwd()}},
+\code{\link[=sec_results]{sec_results()}}
 }
 \concept{sec-visualization}

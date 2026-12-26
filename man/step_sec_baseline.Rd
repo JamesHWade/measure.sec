@@ -150,6 +150,7 @@ correction, \code{\link[measure:step_measure_detrend]{measure::step_measure_detr
 
 Other sec-chromatography:
 \code{\link[=step_sec_band_broadening]{step_sec_band_broadening()}},
+\code{\link[=step_sec_detector_broadening]{step_sec_detector_broadening()}},
 \code{\link[=step_sec_detector_delay]{step_sec_detector_delay()}},
 \code{\link[=step_sec_exclude_regions]{step_sec_exclude_regions()}},
 \code{\link[=step_sec_integration_window]{step_sec_integration_window()}},

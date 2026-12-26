@@ -89,14 +89,12 @@ measure_sec_resolution <- function(
 
   delta_t <- retention_2 - retention_1
 
-  if (method == "usp") {
-    # USP: Rs = 2(t2 - t1) / (w1 + w2)
-    # For baseline width
-    Rs <- 2 * delta_t / (width_1 + width_2)
-  } else {
-    # EP: Rs = 1.18(t2 - t1) / (w1 + w2)
-    # For half-height width
+  if (method == "ep" || identical(width_type, "half_height")) {
+    # Harmonized USP <621> / EP 2.2.46 half-height resolution: Rs = 1.18*(t2 - t1)/(W0.5_1 + W0.5_2)
     Rs <- 1.18 * delta_t / (width_1 + width_2)
+  } else {
+    # Classical baseline/tangent width resolution: Rs = 2*(t2 - t1)/(Wb1 + Wb2)
+    Rs <- 2 * delta_t / (width_1 + width_2)
   }
 
   Rs

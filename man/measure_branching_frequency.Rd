@@ -73,11 +73,12 @@ Zimm, B.H. and Stockmayer, W.H. (1949). "The Dimensions of Chain Molecules
 Containing Branches and Rings." J. Chem. Phys., 17, 1301-1314.
 }
 \seealso{
-Other sec-polymer: 
-\code{\link{measure_branching_index}()},
-\code{\link{measure_branching_model_comparison}()},
-\code{\link{measure_conformation_data}()},
-\code{\link{measure_mh_parameters}()},
-\code{\link{measure_rg_mw_scaling}()}
+Other sec-polymer:
+\code{\link[=measure_branching_index]{measure_branching_index()}},
+\code{\link[=measure_branching_model_comparison]{measure_branching_model_comparison()}},
+\code{\link[=measure_conformation_data]{measure_conformation_data()}},
+\code{\link[=measure_mh_parameters]{measure_mh_parameters()}},
+\code{\link[=measure_rg_mw_scaling]{measure_rg_mw_scaling()}},
+\code{\link[=measure_sec_conformation]{measure_sec_conformation()}}
 }
 \concept{sec-polymer}

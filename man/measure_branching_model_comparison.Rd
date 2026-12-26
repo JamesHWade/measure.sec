@@ -75,11 +75,12 @@ Burchard, W. (1999). "Solution Properties of Branched Macromolecules."
 Adv. Polym. Sci., 143, 113-194.
 }
 \seealso{
-Other sec-polymer: 
-\code{\link{measure_branching_frequency}()},
-\code{\link{measure_branching_index}()},
-\code{\link{measure_conformation_data}()},
-\code{\link{measure_mh_parameters}()},
-\code{\link{measure_rg_mw_scaling}()}
+Other sec-polymer:
+\code{\link[=measure_branching_frequency]{measure_branching_frequency()}},
+\code{\link[=measure_branching_index]{measure_branching_index()}},
+\code{\link[=measure_conformation_data]{measure_conformation_data()}},
+\code{\link[=measure_mh_parameters]{measure_mh_parameters()}},
+\code{\link[=measure_rg_mw_scaling]{measure_rg_mw_scaling()}},
+\code{\link[=measure_sec_conformation]{measure_sec_conformation()}}
 }
 \concept{sec-polymer}

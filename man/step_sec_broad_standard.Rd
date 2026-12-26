@@ -181,6 +181,8 @@ Gel permeation chromatography.
 \seealso{
 Other sec-calibration:
 \code{\link[=load_sec_calibration]{load_sec_calibration()}},
+\code{\link[=measure_sec_detector_calibration]{measure_sec_detector_calibration()}},
+\code{\link[=measure_sec_mals_normalize]{measure_sec_mals_normalize()}},
 \code{\link[=save_sec_calibration]{save_sec_calibration()}},
 \code{\link{sec_calibration_standards}},
 \code{\link{sec_pmma_standards}},
