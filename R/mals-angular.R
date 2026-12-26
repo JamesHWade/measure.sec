@@ -314,15 +314,25 @@
     iso_slice[i] <- fit$isotropic
   }
 
+  half <- max(1L, floor(n * 0.004))
+  noise_c <- .sec_reading_sd(concentration[kept])
+  smooth_c <- .sec_smooth_readings(ifelse(kept, concentration, NA), half)
+  error_c <- ifelse(
+    is.finite(smooth_c) & smooth_c > 0,
+    noise_c / smooth_c,
+    Inf
+  )
   mw_rel_se <- ifelse(
     is.finite(mw_se) & is.finite(mw_raw) & mw_raw > 0,
     mw_se / mw_raw,
-    NA_real_
+    0
   )
+  error_mw <- sqrt(error_c^2 + mw_rel_se^2)
   mw_trusted <- c_ok &
     is.finite(mw_raw) &
     mw_raw > 0 &
-    (!is.finite(mw_rel_se) | mw_rel_se < max_error)
+    is.finite(error_mw) &
+    error_mw < max_error
   mw_trusted <- .sec_main_runs(mw_trusted, concentration)
   rel_err <- ifelse(
     mw_trusted & is.finite(mw_se) & mw_raw > 0,
