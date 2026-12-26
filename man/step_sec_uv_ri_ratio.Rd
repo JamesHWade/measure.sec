@@ -127,6 +127,7 @@ rec <- recipe(~., data = sec_copolymer) |>
 }
 \seealso{
 Other sec-composition:
-\code{\link[=step_sec_composition]{step_sec_composition()}}
+\code{\link[=step_sec_composition]{step_sec_composition()}},
+\code{\link[=step_sec_conjugate]{step_sec_conjugate()}}
 }
 \concept{sec-composition}

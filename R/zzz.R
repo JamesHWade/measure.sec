@@ -127,6 +127,11 @@
       "composition",
       "Copolymer composition from UV/RI"
     ),
+    list(
+      "step_sec_conjugate",
+      "composition",
+      "Conjugate and copolymer absolute MW from MALS/UV/RI"
+    ),
 
     # Molecular weight calculations
     list(
@@ -221,7 +226,9 @@
       inherits = FALSE
     )
     app_for <- function(step_name, category) {
-      min_channels <- if (identical(step_name, "step_sec_triple_detection")) {
+      min_channels <- if (
+        step_name %in% c("step_sec_triple_detection", "step_sec_conjugate")
+      ) {
         3L
       } else if (
         step_name %in%
