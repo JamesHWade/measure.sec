@@ -286,6 +286,11 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
   } else {
     object$calibration_constant
   }
+  if (
+    !is.null(names(cal_const)) && all(object$mals_col %in% names(cal_const))
+  ) {
+    cal_const <- unname(cal_const[object$mals_col])
+  }
   norm_fac <- object$normalization_factors %||% rep(1.0, n_ang)
   if (!is.null(names(norm_fac)) && all(object$mals_col %in% names(norm_fac))) {
     norm_fac <- unname(norm_fac[object$mals_col])
