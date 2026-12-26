@@ -145,6 +145,7 @@ reference:
   desc: Copolymer and composition analysis
   contents:
   - step_sec_composition
+  - step_sec_conjugate
   - step_sec_uv_ri_ratio
   - step_sec_intrinsic_visc
 

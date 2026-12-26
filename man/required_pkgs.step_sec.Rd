@@ -2,10 +2,10 @@
 % Please edit documentation in R/step_sec_aggregates.R,
 %   R/step_sec_band_broadening.R, R/step_sec_baseline.R,
 %   R/step_sec_broad_standard.R, R/step_sec_composition.R,
-%   R/step_sec_concentration.R, R/step_sec_conventional_cal.R,
-%   R/step_sec_dad.R, R/step_sec_detector_broadening.R,
-%   R/step_sec_detector_delay.R, R/step_sec_dls.R,
-%   R/step_sec_exclude_regions.R, R/step_sec_flow_marker.R,
+%   R/step_sec_concentration.R, R/step_sec_conjugate.R,
+%   R/step_sec_conventional_cal.R, R/step_sec_dad.R,
+%   R/step_sec_detector_broadening.R, R/step_sec_detector_delay.R,
+%   R/step_sec_dls.R, R/step_sec_exclude_regions.R, R/step_sec_flow_marker.R,
 %   R/step_sec_integration_window.R, R/step_sec_intrinsic_visc.R,
 %   R/step_sec_lals.R, R/step_sec_mals.R, R/step_sec_mw_averages.R,
 %   R/step_sec_mw_distribution.R, R/step_sec_mw_fractions.R,
@@ -21,6 +21,7 @@
 \alias{required_pkgs.step_sec_broad_standard}
 \alias{required_pkgs.step_sec_composition}
 \alias{required_pkgs.step_sec_concentration}
+\alias{required_pkgs.step_sec_conjugate}
 \alias{required_pkgs.step_sec_conventional_cal}
 \alias{required_pkgs.step_sec_dad}
 \alias{required_pkgs.step_sec_detector_broadening}
@@ -61,6 +62,8 @@
 \method{required_pkgs}{step_sec_composition}(x, ...)
 
 \method{required_pkgs}{step_sec_concentration}(x, ...)
+
+\method{required_pkgs}{step_sec_conjugate}(x, ...)
 
 \method{required_pkgs}{step_sec_conventional_cal}(x, ...)
 
