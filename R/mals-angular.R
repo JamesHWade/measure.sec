@@ -230,6 +230,7 @@
   window = NULL,
   excluded = NULL,
   min_signal = 0.01,
+  max_error = 0.1,
   tails = "fit",
   reject_outliers = FALSE
 ) {
@@ -270,11 +271,19 @@
   u <- sin(angles * pi / 360)^2
   q0 <- 16 * pi^2 * solvent_ri^2 / (3 * lambda_cm^2)
 
-  # Build matrix (n x n_ang) of virial-corrected excess Rayleigh ratios
+  # Build matrix (n x n_ang) of virial-corrected excess Rayleigh ratios and
+  # propagate detector noise through dR_eff/dR = 1 / (1 - 2 * A2 * R / K)^2.
   R_mat <- do.call(cbind, rayleigh_list)
+  noise_mat <- NULL
   if (second_virial != 0) {
     denom <- 1 - 2 * second_virial * R_mat / optical_constant
     R_mat <- ifelse(denom > 0, R_mat / denom, NA_real_)
+    noise_mat <- sweep(
+      ifelse(denom > 0, 1 / (denom^2), NA_real_),
+      2L,
+      noise_r,
+      "*"
+    )
   }
 
   mw_raw <- empty
@@ -288,7 +297,7 @@
   for (i in which(c_ok)) {
     fit <- .sec_mals_fit_slice(
       r_eff = R_mat[i, ],
-      noise = noise_r,
+      noise = if (!is.null(noise_mat)) noise_mat[i, ] else noise_r,
       kc = optical_constant * concentration[i],
       u = u,
       q0 = q0,
@@ -305,7 +314,15 @@
     iso_slice[i] <- fit$isotropic
   }
 
-  mw_trusted <- c_ok & is.finite(mw_raw) & mw_raw > 0
+  mw_rel_se <- ifelse(
+    is.finite(mw_se) & is.finite(mw_raw) & mw_raw > 0,
+    mw_se / mw_raw,
+    NA_real_
+  )
+  mw_trusted <- c_ok &
+    is.finite(mw_raw) &
+    mw_raw > 0 &
+    (!is.finite(mw_rel_se) | mw_rel_se < max_error)
   mw_trusted <- .sec_main_runs(mw_trusted, concentration)
   rel_err <- ifelse(
     mw_trusted & is.finite(mw_se) & mw_raw > 0,
