@@ -66,11 +66,12 @@ print(scaling)
 Flory, P.J. (1953). "Principles of Polymer Chemistry." Cornell University Press.
 }
 \seealso{
-Other sec-polymer: 
-\code{\link{measure_branching_frequency}()},
-\code{\link{measure_branching_index}()},
-\code{\link{measure_branching_model_comparison}()},
-\code{\link{measure_conformation_data}()},
-\code{\link{measure_mh_parameters}()}
+Other sec-polymer:
+\code{\link[=measure_branching_frequency]{measure_branching_frequency()}},
+\code{\link[=measure_branching_index]{measure_branching_index()}},
+\code{\link[=measure_branching_model_comparison]{measure_branching_model_comparison()}},
+\code{\link[=measure_conformation_data]{measure_conformation_data()}},
+\code{\link[=measure_mh_parameters]{measure_mh_parameters()}},
+\code{\link[=measure_sec_conformation]{measure_sec_conformation()}}
 }
 \concept{sec-polymer}

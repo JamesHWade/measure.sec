@@ -75,11 +75,12 @@ print(mh)
 # K = 0.000114, a = 0.716 (typical for PS in THF)
 }
 \seealso{
-Other sec-polymer: 
-\code{\link{measure_branching_frequency}()},
-\code{\link{measure_branching_index}()},
-\code{\link{measure_branching_model_comparison}()},
-\code{\link{measure_conformation_data}()},
-\code{\link{measure_rg_mw_scaling}()}
+Other sec-polymer:
+\code{\link[=measure_branching_frequency]{measure_branching_frequency()}},
+\code{\link[=measure_branching_index]{measure_branching_index()}},
+\code{\link[=measure_branching_model_comparison]{measure_branching_model_comparison()}},
+\code{\link[=measure_conformation_data]{measure_conformation_data()}},
+\code{\link[=measure_rg_mw_scaling]{measure_rg_mw_scaling()}},
+\code{\link[=measure_sec_conformation]{measure_sec_conformation()}}
 }
 \concept{sec-polymer}

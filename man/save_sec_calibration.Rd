@@ -77,13 +77,15 @@ save_sec_calibration(
 \seealso{
 \code{\link[=load_sec_calibration]{load_sec_calibration()}}, \code{\link[=step_sec_conventional_cal]{step_sec_conventional_cal()}}
 
-Other sec-calibration: 
-\code{\link{load_sec_calibration}()},
+Other sec-calibration:
+\code{\link[=load_sec_calibration]{load_sec_calibration()}},
+\code{\link[=measure_sec_detector_calibration]{measure_sec_detector_calibration()}},
+\code{\link[=measure_sec_mals_normalize]{measure_sec_mals_normalize()}},
 \code{\link{sec_calibration_standards}},
 \code{\link{sec_pmma_standards}},
 \code{\link{sec_ps_standards}},
-\code{\link{step_sec_broad_standard}()},
-\code{\link{step_sec_conventional_cal}()},
-\code{\link{step_sec_universal_cal}()}
+\code{\link[=step_sec_broad_standard]{step_sec_broad_standard()}},
+\code{\link[=step_sec_conventional_cal]{step_sec_conventional_cal()}},
+\code{\link[=step_sec_universal_cal]{step_sec_universal_cal()}}
 }
 \concept{sec-calibration}

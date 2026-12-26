@@ -125,6 +125,7 @@ Other sec-detectors:
 \code{\link[=step_sec_mals]{step_sec_mals()}},
 \code{\link[=step_sec_rals]{step_sec_rals()}},
 \code{\link[=step_sec_ri]{step_sec_ri()}},
+\code{\link[=step_sec_triple_detection]{step_sec_triple_detection()}},
 \code{\link[=step_sec_viscometer]{step_sec_viscometer()}}
 }
 \concept{sec-detectors}

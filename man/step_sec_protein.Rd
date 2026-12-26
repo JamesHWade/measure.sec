@@ -164,8 +164,8 @@ rec <- recipe(~., data = sds_sec_data) |>
 \seealso{
 \code{\link[=step_sec_aggregates]{step_sec_aggregates()}}, \code{\link[=step_sec_oligomer]{step_sec_oligomer()}}
 
-Other sec-protein: 
-\code{\link{step_sec_aggregates}()},
-\code{\link{step_sec_oligomer}()}
+Other sec-protein:
+\code{\link[=step_sec_aggregates]{step_sec_aggregates()}},
+\code{\link[=step_sec_oligomer]{step_sec_oligomer()}}
 }
 \concept{sec-protein}

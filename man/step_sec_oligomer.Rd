@@ -143,8 +143,8 @@ rec <- recipe(~., data = igg_mals_data) |>
 \seealso{
 \code{\link[=step_sec_aggregates]{step_sec_aggregates()}} for simpler HMWS/monomer/LMWS analysis
 
-Other sec-protein: 
-\code{\link{step_sec_aggregates}()},
-\code{\link{step_sec_protein}()}
+Other sec-protein:
+\code{\link[=step_sec_aggregates]{step_sec_aggregates()}},
+\code{\link[=step_sec_protein]{step_sec_protein()}}
 }
 \concept{sec-protein}

@@ -146,9 +146,9 @@ measure_sec_report(
 }
 }
 \seealso{
-Other sec-export: 
-\code{\link{measure_sec_compare}()},
-\code{\link{measure_sec_slice_table}()},
-\code{\link{measure_sec_summary_table}()}
+Other sec-export:
+\code{\link[=measure_sec_compare]{measure_sec_compare()}},
+\code{\link[=measure_sec_slice_table]{measure_sec_slice_table()}},
+\code{\link[=measure_sec_summary_table]{measure_sec_summary_table()}}
 }
 \concept{sec-export}

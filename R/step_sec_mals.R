@@ -7,12 +7,15 @@
 #' Multi-Angle Light Scattering Processing for SEC
 #'
 #' `step_sec_mals()` creates a *specification* of a recipe step that processes
-#' one light-scattering detector signal using a single-angle approximation.
-#' Multi-angle extrapolation and radius of gyration are not yet implemented.
+#' single-angle or true multi-angle light scattering (MALS) detector signals to
+#' compute absolute molecular weight and, when two or more angles are supplied,
+#' radius of gyration (\eqn{R_g}) via Zimm, Debye, or Berry angular
+#' extrapolation.
 #'
 #' @param recipe A recipe object.
-#' @param mals_col Name of the MALS detector measure column. For single-angle
-#'   detectors (RALS/LALS), this is the only signal needed.
+#' @param mals_col Character vector of light-scattering measure column names:
+#'   one column for single-angle approximation, or two or more aligned columns
+#'   for full multi-angle Zimm/Debye/Berry angular regression.
 #' @param concentration_col Name of the concentration measure column (from
 #'   `step_sec_concentration()` or similar).
 #' @param concentration_unit Unit of the concentration curve: `"mg/mL"` or
@@ -27,15 +30,34 @@
 #' @param wavelength Laser wavelength in nm. Default is 658 (common for MALS).
 #' @param solvent_ri Solvent refractive index. Default is 1.333 (water).
 #'   Common values: water = 1.333, THF = 1.407, toluene = 1.497.
-#' @param angles One detection angle in degrees, default 90. The calculation
-#'   assumes the particle form factor is approximately 1 at this angle.
-#' @param formalism Reserved for future angular extrapolation. Only the default
-#'   `"zimm"` is accepted; no angular fit is performed by this approximation.
-#' @param calibration_constant Factor converting the detector signal to excess
-#'   Rayleigh ratio (cm^-1). If `NULL`, results are relative and uncalibrated.
-#'   The appropriate factor depends on the instrument's signal convention.
+#' @param angles Numeric vector of detection angles in degrees matching
+#'   `mals_col` (default `90` for single-angle). Supply two or more distinct
+#'   angles (e.g., `c(45, 90, 135)` or an 18-angle DAWN array) for multi-angle
+#'   extrapolation.
+#' @param formalism Angular extrapolation formalism: `"zimm"` (default),
+#'   `"debye"`, or `"berry"`. Non-Zimm formalisms require at least 2 angles.
+#' @param fit_order Polynomial order in \eqn{\sin^2(\theta/2)} for multi-angle
+#'   fits: `1L` (default, linear) or `2L` (quadratic; requires at least 3
+#'   angles).
+#' @param second_virial Second virial coefficient \eqn{A_2} in
+#'   \eqn{\mathrm{mol\,mL/g^2}} (default `0`).
+#' @param calibration_constant Factor(s) converting detector signal(s) to excess
+#'   Rayleigh ratio (\eqn{\mathrm{cm}^{-1}}): either a single positive scalar
+#'   (applied to all angles after normalization) or a numeric vector matching
+#'   `mals_col`. If `NULL`, results are relative and uncalibrated.
+#' @param normalization_factors Optional per-angle photodiode normalization
+#'   factors from [measure_sec_mals_normalize()] or a numeric vector matching
+#'   `mals_col`, applied prior to `calibration_constant`.
 #' @param output_mw Name for the molecular weight output column. Default is `"mw_mals"`.
-#' @param output_rg Must be `NULL`; radius of gyration is not yet implemented.
+#' @param output_rg Optional name for the radius of gyration output column (in
+#'   nm). Requires at least 2 angles; `NULL` omits `Rg`.
+#' @param output_summary Optional name of a list column storing per-injection
+#'   multi-angle diagnostics (`mw_area`, `rg_z_nm`, `rg_w_nm`,
+#'   `angular_r2_median`, `n_outlier_angles`, `isotropic_fraction`,
+#'   `extrapolated_mass`).
+#' @param reject_outliers Logical. In multi-angle mode (with at least
+#'   `fit_order + 3` angles), reject single-angle dust spikes via robust MAD
+#'   residual screening? Default is `FALSE`.
 #' @param min_signal Minimum signal threshold (as fraction of max) below which
 #'   MW is set to NA. Default is 0.01.
 #' @param tails What to do with slices too noisy to give a molecular weight.
@@ -48,65 +70,30 @@
 #' @param skip Logical. Should the step be skipped when baking?
 #' @param id Unique step identifier.
 #'
-#' @return An updated recipe with a single-angle MW estimate at each elution
-#'   point. With no calibration constant the output is explicitly uncalibrated.
+#' @return An updated recipe with absolute MW (and optional `Rg` / summary)
+#'   columns at each elution point. With no calibration constant the output is
+#'   explicitly uncalibrated.
 #'
 #' @details
-#' Calibrated light scattering can estimate molecular weight without polymer
-#' standards. This approximation also requires an instrument calibration
-#' constant and a concentration signal with known units. The relationship is:
+#' Calibrated light scattering determines absolute molar mass without polymer
+#' standards using the Rayleigh-Gans-Debye relation:
 #'
 #' \deqn{\frac{K \cdot c}{R(\theta)} = \frac{1}{M_w P(\theta)} + 2A_2 c}
 #'
-#' where:
-#' \itemize{
-#'   \item K is the optical constant
-#'   \item c is the concentration
-#'   \item R(theta) is the excess Rayleigh ratio
-#'   \item Mw is the weight-average molecular weight
-#'   \item P(theta) is the particle scattering function
-#'   \item A2 is the second virial coefficient
-#' }
+#' where \eqn{K = \frac{4\pi^2 n_0^2 (dn/dc)^2}{N_A \lambda_0^4}}.
 #'
-#' The optical constant K is calculated as:
-#' \deqn{K = \frac{4\pi^2 n_0^2 (dn/dc)^2}{N_A \lambda^4}}
-#'
-#' The implementation uses a single-angle approximation with P(theta) ~ 1;
-#' it does not calculate an angular extrapolation or Rg.
-#'
-#' @note
-#' Accurate results require:
-#' \itemize{
-#'   \item Known and accurate dn/dc value
-#'   \item Calibrated instrument (calibration_constant from toluene)
-#'   \item Accurate concentration from RI detector
-#'   \item Clean baseline and aligned detectors
-#' }
+#' With a single angle, the step uses the \eqn{P(\theta) \approx 1}
+#' approximation. With two or more angles, each slice is fitted across
+#' \eqn{u = \sin^2(\theta/2)} using weighted regression in the selected
+#' formalism:
+#' - **Zimm**: \eqn{K c / R_{\mathrm{eff}}(\theta)} vs \eqn{u}
+#' - **Debye**: \eqn{R_{\mathrm{eff}}(\theta) / (K c)} vs \eqn{u}
+#' - **Berry**: \eqn{\sqrt{K c / R_{\mathrm{eff}}(\theta)}} vs \eqn{u}
+#'   (recommended for large polymers with \eqn{R_g > 50\text{ nm}})
 #'
 #' @family sec-detectors
+#' @seealso [measure_sec_mals_normalize()], [measure_sec_conformation()]
 #' @export
-#'
-#' @examples
-#' \dontrun{
-#' library(recipes)
-#' library(measure)
-#'
-#' # Single-angle (90 degree) light scattering
-#' rec <- recipe(~., data = sec_triple_detect) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-#'   step_measure_input_long(mals_signal, location = vars(elution_time), col_name = "mals") |>
-#'   step_sec_baseline() |>
-#'   step_sec_ri(dn_dc = 0.185) |>
-#'   step_sec_concentration(detector = "ri", injection_mass = 0.2, flow_rate = 1.0) |>
-#'   step_sec_mals(
-#'     mals_col = "mals",
-#'     concentration_col = "ri",
-#'     dn_dc = 0.185,
-#'     wavelength = 658,
-#'     angles = 90
-#'   ) |>
-#'   prep()
-#' }
 step_sec_mals <- function(
   recipe,
   mals_col = NULL,
@@ -126,7 +113,12 @@ step_sec_mals <- function(
   skip = FALSE,
   id = recipes::rand_id("sec_mals"),
   concentration_unit = NULL,
-  tails = c("fit", "none")
+  tails = c("fit", "none"),
+  fit_order = 1L,
+  second_virial = 0,
+  normalization_factors = NULL,
+  output_summary = NULL,
+  reject_outliers = FALSE
 ) {
   tails <- rlang::arg_match(tails)
   formalism <- match.arg(formalism)
@@ -162,17 +154,80 @@ step_sec_mals <- function(
 
   if (
     !is.numeric(angles) ||
+      length(angles) < 1L ||
       !all(is.finite(angles)) ||
       any(angles <= 0) ||
-      any(angles >= 180)
+      any(angles >= 180) ||
+      anyDuplicated(angles)
   ) {
-    cli::cli_abort("{.arg angles} must be between 0 and 180 degrees.")
-  }
-  if (length(angles) != 1) {
     cli::cli_abort(
-      "Multi-angle extrapolation is not implemented; provide exactly one angle."
+      "{.arg angles} must be distinct finite angles between 0 and 180 degrees."
     )
   }
+
+  is_multi_angle <- length(angles) > 1L
+  if (is_multi_angle) {
+    if (is.null(mals_col) || length(mals_col) != length(angles)) {
+      cli::cli_abort(
+        "Multi-angle extrapolation requires {.arg mals_col} to name one column per angle ({length(angles)} angles provided)."
+      )
+    }
+  } else {
+    if (!is.null(mals_col) && length(mals_col) != 1L) {
+      cli::cli_abort(
+        "Provide one angle per column in {.arg mals_col}."
+      )
+    }
+    if (!identical(formalism, "zimm")) {
+      cli::cli_abort(
+        "Angular formalisms require at least 2 angles in {.arg angles}."
+      )
+    }
+    if (!is.null(output_rg)) {
+      cli::cli_abort(
+        "Radius of gyration (Rg) requires at least 2 scattering angles."
+      )
+    }
+  }
+
+  if (
+    !is.numeric(fit_order) ||
+      length(fit_order) != 1L ||
+      !fit_order %in% c(1, 2)
+  ) {
+    cli::cli_abort("{.arg fit_order} must be 1 or 2.")
+  }
+  fit_order <- as.integer(fit_order)
+  if (is_multi_angle && length(angles) < fit_order + 1L) {
+    cli::cli_abort(
+      "A degree-{fit_order} angular fit requires at least {fit_order + 1L} angles."
+    )
+  }
+
+  if (
+    !is.numeric(second_virial) ||
+      length(second_virial) != 1L ||
+      !is.finite(second_virial)
+  ) {
+    cli::cli_abort("{.arg second_virial} must be a single finite number.")
+  }
+
+  if (inherits(normalization_factors, "sec_mals_normalization")) {
+    normalization_factors <- normalization_factors$factors
+  }
+  if (!is.null(normalization_factors)) {
+    if (
+      !is.numeric(normalization_factors) ||
+        length(normalization_factors) != length(angles) ||
+        !all(is.finite(normalization_factors)) ||
+        any(normalization_factors <= 0)
+    ) {
+      cli::cli_abort(
+        "{.arg normalization_factors} must provide one positive finite factor per angle."
+      )
+    }
+  }
+
   if (
     !is.numeric(min_signal) ||
       length(min_signal) != 1 ||
@@ -183,14 +238,6 @@ step_sec_mals <- function(
     cli::cli_abort(
       "{.arg min_signal} must be a finite fraction from 0 up to but not including 1."
     )
-  }
-  if (!identical(formalism, "zimm")) {
-    cli::cli_abort(
-      "Angular formalisms are not implemented for the single-angle approximation."
-    )
-  }
-  if (!is.null(output_rg)) {
-    cli::cli_abort("Radius of gyration (Rg) is not implemented by this step.")
   }
   if (
     !is.null(concentration_unit) &&
@@ -208,12 +255,12 @@ step_sec_mals <- function(
     )
   } else if (
     !is.numeric(calibration_constant) ||
-      length(calibration_constant) != 1 ||
-      !is.finite(calibration_constant) ||
-      calibration_constant <= 0
+      !(length(calibration_constant) %in% c(1L, length(angles))) ||
+      !all(is.finite(calibration_constant)) ||
+      any(calibration_constant <= 0)
   ) {
     cli::cli_abort(
-      "{.arg calibration_constant} must be a positive finite number."
+      "{.arg calibration_constant} must be a positive finite scalar or vector matching {.arg angles}."
     )
   }
 
@@ -234,9 +281,14 @@ step_sec_mals <- function(
       solvent_ri = solvent_ri,
       angles = angles,
       formalism = formalism,
+      fit_order = fit_order,
+      second_virial = second_virial,
       calibration_constant = calibration_constant,
+      normalization_factors = normalization_factors,
       output_mw = output_mw,
       output_rg = output_rg,
+      output_summary = output_summary,
+      reject_outliers = isTRUE(reject_outliers),
       min_signal = min_signal,
       tails = tails,
       role = role,
@@ -258,9 +310,14 @@ step_sec_mals_new <- function(
   solvent_ri,
   angles,
   formalism,
+  fit_order = 1L,
+  second_virial = 0,
   calibration_constant,
+  normalization_factors = NULL,
   output_mw,
   output_rg,
+  output_summary = NULL,
+  reject_outliers = FALSE,
   min_signal,
   tails,
   role,
@@ -280,9 +337,14 @@ step_sec_mals_new <- function(
     solvent_ri = solvent_ri,
     angles = angles,
     formalism = formalism,
+    fit_order = fit_order,
+    second_virial = second_virial,
     calibration_constant = calibration_constant,
+    normalization_factors = normalization_factors,
     output_mw = output_mw,
     output_rg = output_rg,
+    output_summary = output_summary,
+    reject_outliers = reject_outliers,
     min_signal = min_signal,
     tails = tails,
     role = role,
@@ -334,9 +396,10 @@ prep.step_sec_mals <- function(x, training, info = NULL, ...) {
     mals_col <- mals_cols[1]
   } else {
     mals_col <- x$mals_col
-    if (!mals_col %in% measure_cols) {
+    absent_mals <- setdiff(mals_col, measure_cols)
+    if (length(absent_mals) > 0L) {
       cli::cli_abort(
-        "MALS column {.val {mals_col}} not found in measure columns."
+        "MALS column{?s} {.val {absent_mals}} not found in measure columns."
       )
     }
   }
@@ -396,9 +459,14 @@ prep.step_sec_mals <- function(x, training, info = NULL, ...) {
     solvent_ri = x$solvent_ri,
     angles = x$angles,
     formalism = x$formalism,
+    fit_order = x$fit_order %||% 1L,
+    second_virial = x$second_virial %||% 0,
     calibration_constant = x$calibration_constant,
+    normalization_factors = x$normalization_factors,
     output_mw = x$output_mw,
     output_rg = x$output_rg,
+    output_summary = x$output_summary,
+    reject_outliers = x$reject_outliers %||% FALSE,
     min_signal = x$min_signal,
     tails = x$tails,
     role = x$role,
@@ -444,44 +512,132 @@ bake.step_sec_mals <- function(object, new_data, ...) {
   }
 
   # Default calibration constant if not provided
-  if (is.null(calibration_constant)) {
-    calibration_constant <- 1.0
+  cal_constants <- if (is.null(calibration_constant)) {
+    rep(1.0, length(angles))
+  } else if (length(calibration_constant) == 1L) {
+    rep(calibration_constant, length(angles))
+  } else {
+    calibration_constant
+  }
+  norm_factors <- object$normalization_factors %||% rep(1.0, length(angles))
+  if (!is.null(names(norm_factors)) && all(mals_col %in% names(norm_factors))) {
+    norm_factors <- unname(norm_factors[mals_col])
+  }
+  if (
+    !is.null(names(cal_constants)) && all(mals_col %in% names(cal_constants))
+  ) {
+    cal_constants <- unname(cal_constants[mals_col])
   }
 
-  output <- .sec_single_angle_curves(
-    new_data,
-    scattering_col = mals_col,
-    concentration_col = concentration_col,
-    concentration_unit = concentration_unit,
-    optical_constants = vapply(
-      dn_dc_values,
-      .optical_constant,
-      0,
-      solvent_ri = solvent_ri,
-      wavelength_nm = wavelength
-    ),
-    calibration_constant = calibration_constant,
-    angle = angles,
-    min_signal = min_signal,
-    tails = object$tails %||% "fit",
-    detector = "Scattering"
+  optical_constants <- vapply(
+    dn_dc_values,
+    .optical_constant,
+    0,
+    solvent_ri = solvent_ri,
+    wavelength_nm = wavelength
   )
-  attr(output, "sec_scattering_basis") <- if (
-    is.null(object$calibration_constant)
-  ) {
-    "relative_uncalibrated"
-  } else {
-    "calibrated_single_angle"
-  }
-  attr(output, "sec_scattering_source") <- concentration_col
-  if (!is.null(object$calibration_constant)) {
-    output <- .sec_tag_mw_curve(
-      output,
-      source = concentration_col,
-      scale = "absolute"
+
+  if (length(angles) == 1L) {
+    output <- .sec_single_angle_curves(
+      new_data,
+      scattering_col = mals_col,
+      concentration_col = concentration_col,
+      concentration_unit = concentration_unit,
+      optical_constants = optical_constants,
+      calibration_constant = cal_constants[1L] * norm_factors[1L],
+      angle = angles,
+      min_signal = min_signal,
+      tails = object$tails %||% "fit",
+      detector = "Scattering"
     )
+    attr(output, "sec_scattering_basis") <- if (
+      is.null(object$calibration_constant)
+    ) {
+      "relative_uncalibrated"
+    } else {
+      "calibrated_single_angle"
+    }
+    attr(output, "sec_scattering_source") <- concentration_col
+    if (!is.null(object$calibration_constant)) {
+      output <- .sec_tag_mw_curve(
+        output,
+        source = concentration_col,
+        scale = "absolute"
+      )
+    }
+    new_data[[output_mw]] <- output
+  } else {
+    results <- lapply(seq_len(nrow(new_data)), function(i) {
+      conc_curve <- new_data[[concentration_col]][[i]]
+      rayleigh_list <- lapply(seq_along(mals_col), function(j) {
+        sc <- new_data[[mals_col[j]]][[i]]
+        .sec_assert_aligned_curves(sc, conc_curve, mals_col[j])
+        sc$value * norm_factors[j] * cal_constants[j]
+      })
+      metadata <- .sec_row_integration_metadata(new_data, i)
+      .sec_multi_angle_slices(
+        location = conc_curve$location,
+        concentration = .sec_concentration_g_per_ml(
+          conc_curve$value,
+          concentration_unit
+        ),
+        rayleigh_list = rayleigh_list,
+        angles = angles,
+        optical_constant = optical_constants[[i]],
+        wavelength_nm = wavelength,
+        solvent_ri = solvent_ri,
+        formalism = object$formalism,
+        fit_order = object$fit_order %||% 1L,
+        second_virial = object$second_virial %||% 0,
+        window = metadata$integration_range,
+        excluded = metadata$excluded_regions,
+        min_signal = min_signal,
+        tails = object$tails %||% "fit",
+        reject_outliers = isTRUE(object$reject_outliers)
+      )
+    })
+
+    summaries <- lapply(results, `[[`, "summary")
+    .sec_warn_tails(summaries)
+
+    output <- new_measure_list(lapply(seq_along(results), function(i) {
+      new_measure_tbl(
+        location = new_data[[concentration_col]][[i]]$location,
+        value = results[[i]]$mw
+      )
+    }))
+    attr(output, "sec_scattering_basis") <- if (
+      is.null(object$calibration_constant)
+    ) {
+      "relative_uncalibrated"
+    } else {
+      paste0("calibrated_multi_angle_", object$formalism)
+    }
+    attr(output, "sec_scattering_source") <- concentration_col
+    if (!is.null(object$calibration_constant)) {
+      output <- .sec_tag_mw_curve(
+        output,
+        source = concentration_col,
+        scale = "absolute"
+      )
+    }
+    new_data[[output_mw]] <- output
+
+    if (!is.null(object$output_rg)) {
+      new_data[[object$output_rg]] <- new_measure_list(lapply(
+        seq_along(results),
+        function(i) {
+          new_measure_tbl(
+            location = new_data[[concentration_col]][[i]]$location,
+            value = results[[i]]$rg
+          )
+        }
+      ))
+    }
+    if (!is.null(object$output_summary)) {
+      new_data[[object$output_summary]] <- summaries
+    }
   }
-  new_data[[output_mw]] <- output
 
   tibble::as_tibble(new_data)
 }
@@ -500,7 +656,14 @@ print.step_sec_mals <- function(
     ")"
   )
   if (x$trained) {
-    cat(title, " on ", x$mals_col, " -> ", x$output_mw, sep = "")
+    cat(
+      title,
+      " on ",
+      paste(x$mals_col, collapse = ", "),
+      " -> ",
+      x$output_mw,
+      sep = ""
+    )
   } else {
     cat(title)
   }
@@ -513,7 +676,11 @@ print.step_sec_mals <- function(
 #' @keywords internal
 tidy.step_sec_mals <- function(x, ...) {
   tibble::tibble(
-    mals_col = x$mals_col %||% NA_character_,
+    mals_col = if (is.null(x$mals_col)) {
+      NA_character_
+    } else {
+      paste(x$mals_col, collapse = ",")
+    },
     concentration_col = x$concentration_col %||% NA_character_,
     concentration_unit = x$concentration_unit %||% NA_character_,
     concentration_unit_source = x$concentration_unit_source %||% NA_character_,
@@ -521,7 +688,9 @@ tidy.step_sec_mals <- function(x, ...) {
     wavelength = x$wavelength,
     angles = list(x$angles),
     formalism = x$formalism,
+    fit_order = x$fit_order %||% 1L,
     output_mw = x$output_mw,
+    output_rg = x$output_rg %||% NA_character_,
     id = x$id
   )
 }

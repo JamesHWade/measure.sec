@@ -128,8 +128,8 @@ rec <- recipe(~., data = mab_data) |>
 }
 }
 \seealso{
-Other sec-protein: 
-\code{\link{step_sec_oligomer}()},
-\code{\link{step_sec_protein}()}
+Other sec-protein:
+\code{\link[=step_sec_oligomer]{step_sec_oligomer()}},
+\code{\link[=step_sec_protein]{step_sec_protein()}}
 }
 \concept{sec-protein}

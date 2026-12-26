@@ -91,11 +91,11 @@ print(sst)
 }
 }
 \seealso{
-Other sec-qc: 
-\code{\link{measure_sec_asymmetry}()},
-\code{\link{measure_sec_column_performance}()},
-\code{\link{measure_sec_plate_count}()},
-\code{\link{measure_sec_recovery}()},
-\code{\link{measure_sec_resolution}()}
+Other sec-qc:
+\code{\link[=measure_sec_asymmetry]{measure_sec_asymmetry()}},
+\code{\link[=measure_sec_column_performance]{measure_sec_column_performance()}},
+\code{\link[=measure_sec_plate_count]{measure_sec_plate_count()}},
+\code{\link[=measure_sec_recovery]{measure_sec_recovery()}},
+\code{\link[=measure_sec_resolution]{measure_sec_resolution()}}
 }
 \concept{sec-qc}

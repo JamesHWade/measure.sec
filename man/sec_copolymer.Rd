@@ -69,7 +69,7 @@ if (requireNamespace("ggplot2", quietly = TRUE)) {
 
 }
 \seealso{
-Other sec-data: 
+Other sec-data:
 \code{\link{sec_branched}},
 \code{\link{sec_calibration_standards}},
 \code{\link{sec_pmma_standards}},

@@ -89,9 +89,9 @@ write.csv(slices, "sec_slices.csv", row.names = FALSE)
 }
 }
 \seealso{
-Other sec-export: 
-\code{\link{measure_sec_compare}()},
-\code{\link{measure_sec_report}()},
-\code{\link{measure_sec_summary_table}()}
+Other sec-export:
+\code{\link[=measure_sec_compare]{measure_sec_compare()}},
+\code{\link[=measure_sec_report]{measure_sec_report()}},
+\code{\link[=measure_sec_summary_table]{measure_sec_summary_table()}}
 }
 \concept{sec-export}
