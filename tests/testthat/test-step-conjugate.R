@@ -105,3 +105,99 @@ test_that("step_sec_conjugate rejects singular UV/RI response matrices", {
     "singular"
   )
 })
+
+test_that("step_sec_conjugate converts time axes to volume and respects integration window and exclusions", {
+  # Time axis in minutes at 0.5 mL/min with two distinct peaks:
+  # Peak 1 (t = 8 min): 100% component A, Mw = 50 kDa
+  # Peak 2 (t = 14 min): 100% component B, Mw = 200 kDa
+  time_min <- seq(4, 18, by = 0.05)
+  flow_ml_min <- 0.5
+  c_a <- 0.001 * exp(-0.5 * ((time_min - 8.0) / 0.35)^2)
+  c_b <- 0.001 * exp(-0.5 * ((time_min - 14.0) / 0.35)^2)
+
+  dn_dc_a <- 0.185
+  dn_dc_b <- 0.135
+  ext_a <- 1200
+  ext_b <- 10
+  n0 <- 1.333
+  wl_cm <- 658e-7
+  k_const <- function(dn) 4 * pi^2 * n0^2 * dn^2 / (6.02214076e23 * wl_cm^4)
+
+  ri_sig <- dn_dc_a * c_a + dn_dc_b * c_b
+  uv_sig <- ext_a * c_a + ext_b * c_b
+  ls_sig <- k_const(dn_dc_a) * c_a * 50000 + k_const(dn_dc_b) * c_b * 200000
+
+  df <- tibble::tibble(
+    sample_id = "two_peak",
+    uv = measure::new_measure_list(list(
+      measure::new_measure_tbl(time_min, uv_sig)
+    )),
+    ri = measure::new_measure_list(list(
+      measure::new_measure_tbl(time_min, ri_sig)
+    )),
+    mals = measure::new_measure_list(list(
+      measure::new_measure_tbl(time_min, ls_sig)
+    ))
+  )
+
+  # Window selecting only Peak 1 (t in [6.5, 9.5] min)
+  out_win <- recipes::recipe(~., data = df) |>
+    step_sec_integration_window(start = 6.5, end = 9.5) |>
+    step_sec_conjugate(
+      uv_col = "uv",
+      ri_col = "ri",
+      mals_col = "mals",
+      dn_dc_a = dn_dc_a,
+      dn_dc_b = dn_dc_b,
+      ext_a = ext_a,
+      ext_b = ext_b,
+      wavelength = 658,
+      solvent_ri = n0,
+      calibration_constant = 1.0,
+      elution_units = "min",
+      flow_rate = flow_ml_min
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+
+  sm <- out_win$.conjugate_summary[[1]]
+  expect_equal(sm$mw_total, 50000, tolerance = 0.02)
+  expect_gt(sm$weight_fraction_a, 0.98)
+  # Exact mass of Peak 1 in mg: integral(c_a dt) * flow_rate * 1000
+  expected_mass_mg <- 0.001 * 0.35 * sqrt(2 * pi) * flow_ml_min * 1000
+  expect_equal(sm$total_mass_mg, expected_mass_mg, tolerance = 0.02)
+
+  # Excluding Peak 2 via step_sec_exclude_regions yields the same Peak 1 summary
+  out_excl <- recipes::recipe(~., data = df) |>
+    step_sec_exclude_regions(
+      regions = data.frame(start = 12.0, end = 16.5),
+      purpose = "integration"
+    ) |>
+    step_sec_conjugate(
+      uv_col = "uv",
+      ri_col = "ri",
+      mals_col = "mals",
+      dn_dc_a = dn_dc_a,
+      dn_dc_b = dn_dc_b,
+      ext_a = ext_a,
+      ext_b = ext_b,
+      wavelength = 658,
+      solvent_ri = n0,
+      calibration_constant = 1.0,
+      elution_units = "min",
+      flow_rate = flow_ml_min
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+
+  expect_equal(
+    out_excl$.conjugate_summary[[1]]$mw_total,
+    50000,
+    tolerance = 0.02
+  )
+  expect_equal(
+    out_excl$.conjugate_summary[[1]]$total_mass_mg,
+    expected_mass_mg,
+    tolerance = 0.02
+  )
+})

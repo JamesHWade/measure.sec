@@ -57,6 +57,11 @@
 #' @param output_summary Name of list column storing per-injection summary
 #'   tibbles (`mw_total`, `mn_total`, `mw_a`, `mw_b`, `weight_fraction_a`,
 #'   `total_mass_mg`). Default is `".conjugate_summary"`.
+#' @param elution_units Units of the chromatogram elution axis used to convert
+#'   slice widths into mL for `total_mass_mg`: `"mL"` (default), `"uL"`,
+#'   `"min"`, or `"s"`.
+#' @param flow_rate Volumetric flow rate in mL/min. Required when
+#'   `elution_units` is `"min"` or `"s"`.
 #' @param role Role for generated columns.
 #' @param trained Logical indicating if the step has been trained.
 #' @param skip Logical. Should the step be skipped when baking?
@@ -119,12 +124,16 @@ step_sec_conjugate <- function(
   output_conc = "conc_total",
   output_rg = NULL,
   output_summary = ".conjugate_summary",
+  elution_units = "mL",
+  flow_rate = NULL,
   role = NA,
   trained = FALSE,
   skip = FALSE,
   id = recipes::rand_id("sec_conjugate")
 ) {
   formalism <- match.arg(formalism)
+  elution_units <- .sec_elution_units(elution_units)
+  .sec_elution_volume_factor(elution_units, flow_rate)
 
   for (nm in c("dn_dc_a", "dn_dc_b", "ext_a", "ext_b")) {
     val <- get(nm)
@@ -216,6 +225,8 @@ step_sec_conjugate <- function(
       output_conc = output_conc,
       output_rg = output_rg,
       output_summary = output_summary,
+      elution_units = elution_units,
+      flow_rate = flow_rate,
       role = role,
       trained = trained,
       skip = skip,
@@ -367,8 +378,20 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
     ord <- order(loc)
     seg_w <- rep(0, n_pts)
     seg_w[ord] <- .sec_segment_widths(loc[ord])
-    used <- valid_c & is.finite(mw_tot) & mw_tot > 0
-    mass_w <- c_tot[used] * seg_w[used]
+    vol_factor <- .sec_elution_volume_factor(
+      object$elution_units %||% "mL",
+      object$flow_rate
+    )
+    metadata <- .sec_row_integration_metadata(new_data, i)
+    kept <- .sec_outside_regions(loc, metadata$excluded_regions)
+    in_window <- if (is.null(metadata$integration_range)) {
+      rep(TRUE, n_pts)
+    } else {
+      loc >= metadata$integration_range[1] &
+        loc <= metadata$integration_range[2]
+    }
+    used <- valid_c & kept & in_window & is.finite(mw_tot) & mw_tot > 0
+    mass_w <- c_tot[used] * seg_w[used] * vol_factor
     sum_m <- sum(mass_w)
     summary_list[[i]] <- if (sum_m > 0) {
       wt_a <- sum(mass_w * w_a[used]) / sum_m

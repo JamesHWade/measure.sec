@@ -31,6 +31,8 @@ step_sec_conjugate(
   output_conc = "conc_total",
   output_rg = NULL,
   output_summary = ".conjugate_summary",
+  elution_units = "mL",
+  flow_rate = NULL,
   role = NA,
   trained = FALSE,
   skip = FALSE,
@@ -98,6 +100,13 @@ when \code{length(angles) >= 2L}.}
 \item{output_summary}{Name of list column storing per-injection summary
 tibbles (\code{mw_total}, \code{mn_total}, \code{mw_a}, \code{mw_b}, \code{weight_fraction_a},
 \code{total_mass_mg}). Default is \code{".conjugate_summary"}.}
+
+\item{elution_units}{Units of the chromatogram elution axis used to convert
+slice widths into mL for \code{total_mass_mg}: \code{"mL"} (default), \code{"uL"},
+\code{"min"}, or \code{"s"}.}
+
+\item{flow_rate}{Volumetric flow rate in mL/min. Required when
+\code{elution_units} is \code{"min"} or \code{"s"}.}
 
 \item{role}{Role for generated columns.}
 
