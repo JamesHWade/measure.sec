@@ -81,9 +81,16 @@
 #' of peak areas and need no tails. `mw_area` should agree with Mw from
 #' [step_sec_mw_averages()]; a difference points to a delay, broadening or
 #' baseline problem. `mz_area` weights slices by scattering, `form_factor_min`
-#' is the strongest size correction applied (1 means none), `measured_start`
+#' is the strongest size correction applied (1 means none), `mw_by_angle` gives Mw
+#' from each angle alone over the trusted slices when there are two angles, `measured_start`
 #' and `measured_end` bound the trusted slices, and `extrapolated_mass` and
 #' `extrapolated_iv` give the share of mass outside them.
+#'
+#' **Two angles.** Each angle should give the same molecular weight once the size
+#' correction is made. The step warns when they differ by more than 10%. The usual
+#' causes are detector constants from another date or gain setting, a baseline that
+#' does not fit one detector, and dust in the low-angle signal. Averages then
+#' depend on which angle dominates, so find the cause before using them.
 #'
 #' Run [step_sec_integration_window()] before this step, so that both use the
 #' same limits. Correct delays with [step_sec_detector_delay()], and unequal peak
@@ -354,7 +361,52 @@ bake.step_sec_triple_detection <- function(object, new_data, ...) {
     )
   }
   .sec_warn_tails(lapply(results[!no_viscosity], `[[`, "summary"))
+  .sec_warn_angles(lapply(results, `[[`, "summary"))
   tibble::as_tibble(new_data)
+}
+
+#' Warn when two angles give different molecular weights
+#' @noRd
+.sec_warn_angles <- function(summaries, limit = 0.1) {
+  spread <- vapply(
+    summaries,
+    function(x) {
+      mw <- x$mw_by_angle[[1L]]
+      if (is.null(mw)) {
+        return(0)
+      }
+      # A detector that gave no signal disagrees completely.
+      if (!all(is.finite(mw)) || any(mw <= 0)) {
+        return(Inf)
+      }
+      max(mw) / min(mw) - 1
+    },
+    0
+  )
+  high <- spread > limit
+  if (any(high)) {
+    count <- sum(high)
+    worst <- which.max(spread)
+    mw <- summaries[[worst]]$mw_by_angle[[1L]]
+    by <- if (is.finite(max(spread))) {
+      paste0(", by up to ", round(100 * max(spread)), "%")
+    } else {
+      ". One detector gave no usable signal"
+    }
+    values <- paste(
+      names(mw),
+      format(signif(mw, 3), big.mark = ",", scientific = FALSE, trim = TRUE)
+    )
+    cli::cli_warn(
+      c(
+        "The scattering angles disagree on molecular weight in {count} injection{?s}{by}.",
+        "x" = "Largest difference: {.val {values}} g/mol.",
+        "i" = "Check that the detector constants belong to this run and that each baseline fits."
+      ),
+      class = "measure_sec_angle_disagreement"
+    )
+  }
+  invisible(spread)
 }
 
 #' Warn when a result rests on extrapolated or missing slices

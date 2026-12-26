@@ -1,5 +1,10 @@
 # measure.sec 0.0.0.9000
 
+* `step_sec_triple_detection()` reports the molecular weight from each scattering
+  angle (`mw_by_angle` in the summary) and warns when they differ by more than
+  10%. `step_sec_viscometer()` warns when its two pressures cannot be in the same
+  unit.
+
 * `measure_branching_index()` counts branch points with the Zimm-Stockmayer
   relation. It used a linear shortcut that gave less than half the branch points
   at g = 0.7, and disagreed with `measure_branching_frequency()`. That function

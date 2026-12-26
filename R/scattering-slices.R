@@ -381,6 +381,26 @@
     sum(positive[used & mask]) / sum(positive[used])
   }
 
+  # Molecular weight from each angle alone, over the slices measured well. The
+  # size of each slice is the one found above, so any difference comes from the
+  # detectors and not from the correction for size.
+  by_angle <- NULL
+  if (length(rayleigh) > 1L && !is.null(iv) && any(mw_trusted)) {
+    seen <- used & mw_trusted & is.finite(rg)
+    seen_mass <- sum(concentration[seen] * width[seen])
+    by_angle <- vapply(
+      seq_along(rayleigh),
+      function(j) {
+        r <- rayleigh[[j]][seen]
+        r <- r / (1 - 2 * second_virial * r / optical_constant)
+        p <- .sec_form_factor(rg[seen], angle[[j]], solvent_ri, wavelength_cm)
+        sum(r / p * width[seen]) / optical_constant / seen_mass
+      },
+      0
+    )
+    names(by_angle) <- names(rayleigh)
+  }
+
   trusted_at <- location[mw_trusted]
   # Areas and sizes above use the trend either way. This only hides it.
   shown <- if (identical(tails, "fit")) rep(TRUE, n) else mw_trusted
@@ -402,6 +422,7 @@
         sum(reduced[read] * width[read]) /
           sum(concentration[read] * width[read])
       },
+      mw_by_angle = list(by_angle),
       form_factor_min = if (any(mw_trusted)) {
         min(vapply(solved$form, function(p) min(p[mw_trusted]), 0))
       } else {

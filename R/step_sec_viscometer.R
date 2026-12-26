@@ -15,6 +15,9 @@
 #' @param ip_col Name of the inlet pressure (IP) measure column. If `NULL`,
 #'   assumes a single-capillary viscometer where DP is directly proportional
 #'   to specific viscosity.
+#'   Both pressures must be in the same unit. The step warns when DP exceeds a
+#'   quarter of IP, which a dilute polymer cannot cause: some software exports DP
+#'   in Pa or mV and IP in kPa.
 #' @param output_col Name for the specific viscosity output column.
 #'   Default is `"specific_visc"`.
 #' @param viscometer_constant Instrument calibration constant. Default is 1.0.
@@ -205,6 +208,7 @@ bake.step_sec_viscometer <- function(object, new_data, ...) {
     })
   } else {
     # Differential viscometer: eta_sp = 4*DP / (IP - 2*DP)
+    .sec_warn_pressure_units(new_data[[dp_col]], new_data[[ip_col]])
     visc_list <- purrr::map2(
       new_data[[dp_col]],
       new_data[[ip_col]],
@@ -291,4 +295,32 @@ tidy.step_sec_viscometer <- function(x, ...) {
 #' @keywords internal
 required_pkgs.step_sec_viscometer <- function(x, ...) {
   c("measure.sec", "measure")
+}
+
+#' Warn when the two pressures cannot be in the same unit
+#'
+#' DP / IP = 0.25 is a specific viscosity of 2, far above a dilute sample.
+#' @noRd
+.sec_warn_pressure_units <- function(dp, ip) {
+  too_high <- vapply(
+    seq_along(dp),
+    function(i) {
+      if (is.null(dp[[i]]) || is.null(ip[[i]])) {
+        return(FALSE)
+      }
+      sum(dp[[i]]$value > 0.25 * abs(ip[[i]]$value), na.rm = TRUE) >= 3L
+    },
+    NA
+  )
+  if (any(too_high)) {
+    count <- sum(too_high)
+    cli::cli_warn(
+      c(
+        "Differential pressure is more than a quarter of inlet pressure in {count} injection{?s}.",
+        "i" = "Check that both pressures are in the same unit. Specific viscosity is wrong or missing otherwise."
+      ),
+      class = "measure_sec_pressure_units"
+    )
+  }
+  invisible(any(too_high))
 }

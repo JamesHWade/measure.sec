@@ -24,7 +24,10 @@ step_sec_viscometer(
 
 \item{ip_col}{Name of the inlet pressure (IP) measure column. If \code{NULL},
 assumes a single-capillary viscometer where DP is directly proportional
-to specific viscosity.}
+to specific viscosity.
+Both pressures must be in the same unit. The step warns when DP exceeds a
+quarter of IP, which a dilute polymer cannot cause: some software exports DP
+in Pa or mV and IP in kPa.}
 
 \item{output_col}{Name for the specific viscosity output column.
 Default is \code{"specific_visc"}.}
@@ -103,6 +106,7 @@ Other sec-detectors:
 \code{\link{step_sec_mals}()},
 \code{\link{step_sec_rals}()},
 \code{\link{step_sec_ri}()},
+\code{\link{step_sec_triple_detection}()},
 \code{\link{step_sec_uv}()}
 }
 \concept{sec-detectors}

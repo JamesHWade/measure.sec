@@ -252,5 +252,9 @@ c(
   depends on it.
 - An error in the standard's mass, dn/dc or molecular weight passes straight into
   every result. Check with a second standard.
-- These checks use simulated data. Confirm the method on your instrument with a
-  certified reference polymer.
+- With two angles, the step reports the molecular weight from each one and warns
+  when they differ by more than 10%. Find the cause before using the averages.
+- The data here are simulated. On a public OmniSEC run of a broad
+  hydroxyethylcellulose, calibrated on a pullulan measured eight months earlier,
+  Mw came out 13% below the reported value and the two angles differed by 13%.
+  Confirm the method on your instrument with a certified reference polymer.
