@@ -120,7 +120,10 @@ volume.
 
 **Auto-detection algorithm:**
 
-1.  Estimate detector noise from second differences of the trace
+1.  Estimate detector noise from the point-to-point scatter and from how
+    far the smoothed trace falls below zero. The second allows for
+    detectors that filter their output, whose neighbouring readings move
+    together
 
 2.  Find runs where the local mean exceeds `signal_threshold` and the
     noise
@@ -146,6 +149,11 @@ excluded from integration.
 Detection limits cut the ends of a broad distribution. In simulated
 traces with 1% noise, Mz was about 5% low at a dispersity of 4, while Mn
 and Mw stayed within 1%.
+
+Real detectors filter their signal, which costs more. With noise
+modelled on measured fluorescence, RI, UV and FID baselines at 1% of
+peak height, Mz was 4% to 8% low at a dispersity of 2, and Mn and Mw
+were typically within 1% to 2%.
 
 **Output format:** The `.integration_window` column contains a list of
 tibbles, one per row, each with columns:

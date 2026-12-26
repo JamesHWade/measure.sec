@@ -174,7 +174,9 @@ will be added containing a tibble with <code>start</code> and <code>end</code> f
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The integration window defines the x-axis region used for molecular weight
 calculations. For SEC/GPC, this typically corresponds to elution volume.</p>
-<p><strong>Auto-detection algorithm:</strong></p><ol><li><p>Estimate detector noise from second differences of the trace</p></li>
+<p><strong>Auto-detection algorithm:</strong></p><ol><li><p>Estimate detector noise from the point-to-point scatter and from how far
+the smoothed trace falls below zero. The second allows for detectors that
+filter their output, whose neighbouring readings move together</p></li>
 <li><p>Find runs where the local mean exceeds <code>signal_threshold</code> and the noise</p></li>
 <li><p>Keep each run with at least 2% of the largest run's area, so that a
 separated second population is included and baseline spikes are not</p></li>
@@ -191,6 +193,9 @@ integration.</p>
 <p>Detection limits cut the ends of a broad distribution. In simulated traces
 with 1% noise, Mz was about 5% low at a dispersity of 4, while Mn and Mw
 stayed within 1%.</p>
+<p>Real detectors filter their signal, which costs more. With noise modelled on
+measured fluorescence, RI, UV and FID baselines at 1% of peak height, Mz was 4%
+to 8% low at a dispersity of 2, and Mn and Mw were typically within 1% to 2%.</p>
 <p><strong>Output format:</strong>
 The <code>.integration_window</code> column contains a list of tibbles, one per row,
 each with columns:</p><ul><li><p><code>start</code>: Start of integration window</p></li>
