@@ -120,7 +120,9 @@
   dn_dc_in_concentration = FALSE,
   slice_rel_se = NULL,
   visc_rel_se = NULL,
+  visc_cal_phi = NULL,
   virial_gamma = NULL,
+  detector_gamma = NULL,
   size_beta = NULL,
   tail_info = NULL,
   iv_tail_info = NULL
@@ -152,7 +154,9 @@
     injection_mass_rel_error = injection_mass_rel_error,
     slice_rel_se = slice_rel_se,
     visc_rel_se = visc_rel_se,
+    visc_cal_phi = visc_cal_phi,
     virial_gamma = virial_gamma,
+    detector_gamma = detector_gamma,
     size_beta = size_beta,
     tail_info = tail_info,
     iv_tail_info = iv_tail_info
@@ -397,9 +401,22 @@
     dndc_in_c <- isTRUE(abs_meta$dn_dc_in_concentration) ||
       identical(abs_meta$dn_dc_sensitivity, 1)
 
+    visc_phi_list <- abs_meta$visc_cal_phi
+    visc_phi_ord <- if (
+      is.list(visc_phi_list) &&
+        length(visc_phi_list) >= row_index &&
+        is.numeric(visc_phi_list[[row_index]]) &&
+        length(visc_phi_list[[row_index]]) == n_r
+    ) {
+      vp <- visc_phi_list[[row_index]][ord_r]
+      ifelse(is.finite(vp) & vp > 0, vp, 1)
+    } else {
+      rep(1, n_r)
+    }
+
     g_ls <- colSums(M_grad * (gamma_ord * size_amp))
     g_c_total <- colSums(M_grad * size_amp + IV_grad)
-    g_visc <- colSums(IV_grad)
+    g_visc <- colSums(IV_grad * visc_phi_ord)
 
     if (
       is.list(cal_unc) &&
@@ -410,13 +427,59 @@
       comp <- cal_unc$components
       g_ri_cal <- if (dndc_in_c) -g_c_total else rep(0, 4L)
       g_v_cal <- if (isTRUE(cal_unc$has_viscometer)) g_visc else rep(0, 4L)
-      s_std_mw <- g_ls * (sens$mw %||% 1)
-      s_std_mass <- g_ls *
-        (sens$mass_ls %||% 1) +
-        g_ri_cal +
-        g_v_cal * (sens$mass_visc %||% 0)
-      s_std_dndc <- g_ls * 2 + g_ri_cal
-      s_std_iv <- g_ls * (sens$iv_ls %||% 0) + g_v_cal * (sens$iv_visc %||% 0)
+
+      det_gamma_list <- abs_meta$detector_gamma
+      det_mat <- if (
+        is.list(det_gamma_list) &&
+          length(det_gamma_list) >= row_index &&
+          is.matrix(det_gamma_list[[row_index]]) &&
+          nrow(det_gamma_list[[row_index]]) == n_r
+      ) {
+        det_gamma_list[[row_index]][ord_r, , drop = FALSE]
+      } else {
+        NULL
+      }
+
+      if (!is.null(det_mat) && ncol(det_mat) >= 1L) {
+        det_names <- colnames(det_mat)
+        n_det <- ncol(det_mat)
+        resolve_det_sens <- function(v, default_val) {
+          if (is.null(v)) {
+            return(rep(default_val, n_det))
+          }
+          if (length(v) == 1L) {
+            return(rep(unname(v), n_det))
+          }
+          if (!is.null(det_names) && all(det_names %in% names(v))) {
+            return(unname(v[det_names]))
+          }
+          unname(v[seq_len(n_det)])
+        }
+        smw_vec <- resolve_det_sens(sens$mw, 1)
+        smass_vec <- resolve_det_sens(sens$mass_ls, 1)
+        siv_vec <- resolve_det_sens(sens$iv_ls, 0)
+        s_std_mw <- rep(0, 4L)
+        s_std_mass <- g_ri_cal + g_v_cal * (sens$mass_visc %||% 0)
+        s_std_dndc <- g_ri_cal
+        s_std_iv <- g_v_cal * (sens$iv_visc %||% 0)
+        for (j in seq_len(n_det)) {
+          g_ls_j <- colSums(M_grad * (det_mat[, j] * size_amp))
+          s_std_mw <- s_std_mw + g_ls_j * smw_vec[j]
+          s_std_mass <- s_std_mass + g_ls_j * smass_vec[j]
+          s_std_dndc <- s_std_dndc + g_ls_j * 2
+          s_std_iv <- s_std_iv + g_ls_j * siv_vec[j]
+        }
+      } else {
+        s_std_mw <- g_ls * unname((sens$mw %||% 1)[1L])
+        s_std_mass <- g_ls *
+          unname((sens$mass_ls %||% 1)[1L]) +
+          g_ri_cal +
+          g_v_cal * (sens$mass_visc %||% 0)
+        s_std_dndc <- g_ls * 2 + g_ri_cal
+        s_std_iv <- g_ls *
+          unname((sens$iv_ls %||% 0)[1L]) +
+          g_v_cal * (sens$iv_visc %||% 0)
+      }
       cal_std_var <- (s_std_mw * (comp$standard_mw_rel_error %||% 0))^2 +
         (s_std_mass * (comp$standard_mass_rel_error %||% 0))^2 +
         (s_std_dndc * (comp$standard_dn_dc_rel_error %||% 0))^2 +

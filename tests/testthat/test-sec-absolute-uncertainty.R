@@ -470,4 +470,66 @@ test_that("triple detection propagates viscometer calibration uncertainty and fi
     recipes::bake(new_data = NULL)
 
   expect_gt(out_vnoise$mw_mw_uncertainty / out_vnoise$mw_mw, 0.001)
+
+  # Sample Solomon-Ciuta calibration sensitivity at u = 1 (~0.815)
+  sp_high <- rep(1.0, length(elution)) * exp(-0.5 * ((elution - 9.0) / 0.5)^2)
+  # Check at apex where u = 1.0 exactly:
+  u1 <- 1.0
+  expected_phi1 <- u1^2 / ((1 + u1) * 2 * (u1 - log1p(u1)))
+  slices_u1 <- .sec_scattering_slices(
+    location = elution,
+    concentration = conc_g_ml,
+    rayleigh = list(rals = r_sample),
+    angle = 90,
+    optical_constant = K,
+    specific_viscosity = sp_high,
+    window = c(8.0, 10.0),
+    solvent_ri = n0,
+    wavelength_cm = wl_cm,
+    single_point = TRUE
+  )
+  expect_equal(
+    slices_u1$visc_cal_phi[which.max(sp_high)],
+    expected_phi1,
+    tolerance = 1e-6
+  )
+
+  # Multi-angle calibration preserves per-detector sensitivities when subsetting
+  mw_big_std <- 1.2e6
+  iv_big_dl_g <- 3.5
+  rg_big <- .sec_flory_fox_rg(mw_big_std, iv_big_dl_g * 100, 0.7, 2.55e23)
+  df_mcal <- tibble::tibble(sample_id = "big_std")
+  df_mcal$ri <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, c_std * dn_dc)
+  ))
+  df_mcal$lals <- measure::new_measure_list(list(
+    measure::new_measure_tbl(
+      elution,
+      K * c_std * mw_big_std * .sec_form_factor(rg_big, 7, n0, wl_cm)
+    )
+  ))
+  df_mcal$rals <- measure::new_measure_list(list(
+    measure::new_measure_tbl(
+      elution,
+      K * c_std * mw_big_std * .sec_form_factor(rg_big, 90, n0, wl_cm)
+    )
+  ))
+  cal_multi <- measure_sec_detector_calibration(
+    df_mcal,
+    ri_col = "ri",
+    scattering_cols = c(lals = "lals", rals = "rals"),
+    angles = c(lals = 7, rals = 90),
+    injection_mass = inj_std,
+    mw = mw_big_std,
+    intrinsic_visc = iv_big_dl_g,
+    dn_dc = dn_dc,
+    laser_wavelength = wl_nm,
+    solvent_ri = n0,
+    standard_mw_rel_error = 0.02
+  )
+  expect_equal(names(cal_multi$uncertainty$sensitivities$mw), c("lals", "rals"))
+  expect_gt(
+    cal_multi$uncertainty$sensitivities$mw[["lals"]],
+    cal_multi$uncertainty$sensitivities$mw[["rals"]] + 0.1
+  )
 })

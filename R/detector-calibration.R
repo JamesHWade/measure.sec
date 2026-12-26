@@ -341,7 +341,6 @@ measure_sec_detector_calibration <- function(
   )
 
   sens_visc <- 1 / visc_phi
-  idx_primary <- which.max(ls_over_ri_by_detector)
 
   uncertainty <- list(
     ri_rel_error = sqrt(standard_mass_rel_error^2 + standard_dn_dc_rel_error^2),
@@ -353,9 +352,9 @@ measure_sec_detector_calibration <- function(
       sqrt(standard_iv_rel_error^2 + standard_mass_rel_error^2),
     has_viscometer = !is.null(visc_col),
     sensitivities = list(
-      mw = unname(sens_mw[[idx_primary]]),
-      mass_ls = unname(sens_mass_ls[[idx_primary]]),
-      iv_ls = unname(sens_iv[[idx_primary]]),
+      mw = sens_mw,
+      mass_ls = sens_mass_ls,
+      iv_ls = sens_iv,
       mass_visc = if (!is.null(visc_col)) sens_visc else 0,
       iv_visc = if (!is.null(visc_col)) sens_visc else 0
     ),

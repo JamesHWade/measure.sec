@@ -472,6 +472,16 @@
   sum_wp2_gamma <- rep(0, n)
   sum_wp2_beta <- rep(0, n)
   var_num <- rep(0, n)
+  det_names <- names(rayleigh)
+  if (is.null(det_names)) {
+    det_names <- paste0("ls_", seq_along(rayleigh))
+  }
+  wp2_gamma_mat <- matrix(
+    0,
+    nrow = n,
+    ncol = length(rayleigh),
+    dimnames = list(NULL, det_names)
+  )
   for (j in seq_along(rayleigh)) {
     p_j <- solved$form[[j]]
     r_sm_j <- pmax(smooth_r[[j]], 0)
@@ -494,6 +504,7 @@
     sum_wpe <- sum_wpe + w_j * p_j * excess_sm_j
     sum_wp2_gamma <- sum_wp2_gamma + wp2 * gamma_j
     sum_wp2_beta <- sum_wp2_beta + wp2 * beta_j
+    wp2_gamma_mat[, j] <- wp2 * gamma_j
     var_num <- var_num + (w_j * p_j * gamma_j^2 * noise_r[j])^2
   }
   valid_w <- is.finite(sum_wp2) & sum_wp2 > 0
@@ -502,6 +513,24 @@
     sum_wp2_gamma / sum_wp2,
     1
   )
+  detector_gamma <- matrix(
+    1 / length(rayleigh),
+    nrow = n,
+    ncol = length(rayleigh),
+    dimnames = list(NULL, det_names)
+  )
+  good_det <- mw_trusted & valid_w
+  if (any(good_det)) {
+    det_share <- wp2_gamma_mat[good_det, , drop = FALSE] / sum_wp2[good_det]
+    ok_row <- apply(det_share, 1L, function(row) all(is.finite(row)))
+    if (any(ok_row)) {
+      detector_gamma[which(good_det)[ok_row], ] <- det_share[
+        ok_row,
+        ,
+        drop = FALSE
+      ]
+    }
+  }
   size_beta <- ifelse(
     mw_trusted & valid_w & is.finite(sum_wp2_beta / sum_wp2),
     sum_wp2_beta / sum_wp2,
@@ -539,6 +568,18 @@
   } else {
     rep(0, n)
   }
+  visc_cal_phi <- if (!is.null(iv) && isTRUE(single_point)) {
+    u_val <- pmax(sp, 0)
+    red_val <- .sec_solomon_ciuta(u_val)
+    phi_raw <- ifelse(
+      is.finite(u_val) & u_val > 1e-8 & is.finite(red_val) & red_val > 0,
+      u_val^2 / ((1 + u_val) * red_val^2),
+      1
+    )
+    ifelse(is.finite(phi_raw) & phi_raw > 0, phi_raw, 1)
+  } else {
+    rep(1, n)
+  }
   iv_tail_info <- if (!is.null(iv_curve)) {
     list(
       trusted = iv_trusted,
@@ -557,7 +598,9 @@
     rh = hide(rh) * 1e7,
     scatter_rel_se = scatter_rel_se,
     visc_rel_se = visc_rel_se,
+    visc_cal_phi = visc_cal_phi,
     virial_gamma = virial_gamma,
+    detector_gamma = detector_gamma,
     size_beta = size_beta,
     tail_info = list(
       trusted = mw_trusted,

@@ -164,11 +164,35 @@ step_sec_triple_detection <- function(
       is.null(calibration_constant_rel_error) &&
         !is.null(cal_obj$uncertainty)
     ) {
-      calibration_uncertainty <- cal_obj$uncertainty
+      sel_det <- names(scattering_cols)
+      unc <- cal_obj$uncertainty
+      if (is.list(unc$sensitivities)) {
+        subset_named <- function(v) {
+          if (is.numeric(v) && all(sel_det %in% names(v))) {
+            v[sel_det]
+          } else {
+            v
+          }
+        }
+        unc$sensitivities$mw <- subset_named(unc$sensitivities$mw)
+        unc$sensitivities$mass_ls <- subset_named(unc$sensitivities$mass_ls)
+        unc$sensitivities$iv_ls <- subset_named(unc$sensitivities$iv_ls)
+      }
+      calibration_uncertainty <- unc
       calibration_constant_rel_error <- if (isTRUE(dn_dc_in_concentration)) {
-        cal_obj$uncertainty$ls_over_ri_rel_error %||% 0
+        by_det <- unc$ls_over_ri_rel_error_by_detector
+        if (is.numeric(by_det) && all(sel_det %in% names(by_det))) {
+          max(by_det[sel_det])
+        } else {
+          unc$ls_over_ri_rel_error %||% 0
+        }
       } else {
-        cal_obj$uncertainty$ls_rel_error %||% 0
+        by_det <- unc$ls_rel_error_by_detector
+        if (is.numeric(by_det) && all(sel_det %in% names(by_det))) {
+          max(by_det[sel_det])
+        } else {
+          unc$ls_rel_error %||% 0
+        }
       }
     }
   }
@@ -386,7 +410,9 @@ bake.step_sec_triple_detection <- function(object, new_data, ...) {
     dn_dc_in_concentration = object$dn_dc_in_concentration %||% TRUE,
     slice_rel_se = lapply(results, `[[`, "scatter_rel_se"),
     visc_rel_se = lapply(results, `[[`, "visc_rel_se"),
+    visc_cal_phi = lapply(results, `[[`, "visc_cal_phi"),
     virial_gamma = lapply(results, `[[`, "virial_gamma"),
+    detector_gamma = lapply(results, `[[`, "detector_gamma"),
     size_beta = lapply(results, `[[`, "size_beta"),
     tail_info = lapply(results, `[[`, "tail_info"),
     iv_tail_info = lapply(results, `[[`, "iv_tail_info")
