@@ -532,4 +532,33 @@ test_that("triple detection propagates viscometer calibration uncertainty and fi
     cal_multi$uncertainty$sensitivities$mw[["lals"]],
     cal_multi$uncertainty$sensitivities$mw[["rals"]] + 0.1
   )
+
+  # Filtered/correlated scattering noise uses .sec_effective_noise() for averaging
+  # so reported Mw uncertainty reflects slow correlated noise rather than shrinking
+  # artificially with oversampling.
+  set.seed(99)
+  el_dense <- seq(5, 13, by = 0.01)
+  c_dense <- 0.001 * exp(-0.5 * ((el_dense - 9.0) / 0.5)^2)
+  r_clean_d <- K * c_dense * 1e5
+  raw_w <- stats::rnorm(length(el_dense), 0, 0.03 * max(r_clean_d))
+  filt_noise <- as.numeric(stats::filter(raw_w, rep(1 / 15, 15), sides = 2))
+  filt_noise[is.na(filt_noise)] <- 0
+  r_filt <- r_clean_d + filt_noise
+  # Compare effective noise vs point-to-point reading SD on the filtered signal
+  expect_gt(.sec_effective_noise(r_filt), 1.5 * .sec_reading_sd(r_filt))
+  sl_filt <- .sec_scattering_slices(
+    location = el_dense,
+    concentration = c_dense,
+    rayleigh = list(rals = r_filt),
+    angle = 90,
+    optical_constant = K,
+    window = c(8.0, 10.0),
+    solvent_ri = n0,
+    wavelength_cm = wl_cm
+  )
+  pk_d <- which.max(c_dense)
+  expect_gt(
+    sl_filt$scatter_rel_se[pk_d],
+    1.5 * (.sec_reading_sd(r_filt) / r_clean_d[pk_d])
+  )
 })

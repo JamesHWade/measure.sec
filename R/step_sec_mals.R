@@ -665,9 +665,10 @@ bake.step_sec_mals <- function(object, new_data, ...) {
     attr(output, "sec_scattering_source") <- concentration_col
     if (!is.null(object$calibration_constant)) {
       slice_rel_se <- lapply(results, function(res) {
+        se_avg <- res$mw_se_avg %||% res$mw_se
         ifelse(
-          is.finite(res$mw_se) & is.finite(res$mw) & res$mw > 0,
-          res$mw_se / res$mw,
+          is.finite(se_avg) & is.finite(res$mw) & res$mw > 0,
+          se_avg / res$mw,
           0
         )
       })

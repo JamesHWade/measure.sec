@@ -264,6 +264,17 @@
     function(r) .sec_reading_sd(r[kept]),
     numeric(1)
   )
+  noise_r_avg <- vapply(
+    rayleigh_list,
+    function(r) .sec_effective_noise(r[kept]),
+    numeric(1)
+  )
+  corr_ratios <- ifelse(
+    is.finite(noise_r) & noise_r > 0 & is.finite(noise_r_avg),
+    pmax(1, noise_r_avg / noise_r),
+    1
+  )
+  noise_corr_scale <- max(corr_ratios, 1, na.rm = TRUE)
   max_c <- max(concentration[support], 0, na.rm = TRUE)
   c_ok <- support & concentration > min_signal * max_c & concentration > 0
 
@@ -417,6 +428,7 @@
     mw = mw_final,
     rg = rg_final,
     mw_se = ifelse(mw_trusted, mw_se, NA_real_),
+    mw_se_avg = ifelse(mw_trusted, mw_se * noise_corr_scale, NA_real_),
     rg_se = ifelse(mw_trusted & !iso_slice, rg_se, NA_real_),
     virial_gamma = virial_gamma,
     tail_info = list(

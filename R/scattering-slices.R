@@ -323,6 +323,7 @@
   smooth <- function(x) .sec_smooth_readings(ifelse(kept, x, NA), half)
   noise_c <- .sec_reading_sd(concentration[kept])
   noise_r <- vapply(rayleigh, function(r) .sec_reading_sd(r[kept]), 0)
+  noise_r_avg <- vapply(rayleigh, function(r) .sec_effective_noise(r[kept]), 0)
   smooth_c <- smooth(concentration)
   smooth_r <- lapply(rayleigh, smooth)
 
@@ -336,6 +337,7 @@
   iv_curve <- NULL
   iv_trusted <- rep(FALSE, n)
   noise_sp <- 0
+  noise_sp_avg <- 0
   smooth_sp <- NULL
   if (!is.null(specific_viscosity)) {
     sp <- specific_viscosity
@@ -345,6 +347,7 @@
       sp
     }
     noise_sp <- .sec_reading_sd(sp[kept])
+    noise_sp_avg <- .sec_effective_noise(sp[kept])
     smooth_sp <- smooth(sp)
     raw_iv <- reduced / concentration
     error_iv <- sqrt(
@@ -505,7 +508,7 @@
     sum_wp2_gamma <- sum_wp2_gamma + wp2 * gamma_j
     sum_wp2_beta <- sum_wp2_beta + wp2 * beta_j
     wp2_gamma_mat[, j] <- wp2 * gamma_j
-    var_num <- var_num + (w_j * p_j * gamma_j^2 * noise_r[j])^2
+    var_num <- var_num + (w_j * p_j * gamma_j^2 * noise_r_avg[j])^2
   }
   valid_w <- is.finite(sum_wp2) & sum_wp2 > 0
   virial_gamma <- ifelse(
@@ -548,7 +551,9 @@
     rel_se_r,
     NA_real_
   )
-  visc_rel_se <- if (!is.null(iv) && is.finite(noise_sp) && noise_sp > 0) {
+  visc_rel_se <- if (
+    !is.null(iv) && is.finite(noise_sp_avg) && noise_sp_avg > 0
+  ) {
     sp_pos <- pmax(smooth_sp, 0)
     dlog_dsp <- if (single_point) {
       red_sm <- .sec_solomon_ciuta(sp_pos)
@@ -562,7 +567,7 @@
     }
     ifelse(
       iv_trusted & is.finite(dlog_dsp) & dlog_dsp >= 0,
-      noise_sp * dlog_dsp,
+      noise_sp_avg * dlog_dsp,
       0
     )
   } else {
