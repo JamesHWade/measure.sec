@@ -514,20 +514,41 @@
     size_amp * sqrt(var_num) / (sum_wp2 * signal_sm),
     NA_real_
   )
-  rel_se_visc <- if (!is.null(iv) && is.finite(noise_sp) && noise_sp > 0) {
+  scatter_rel_se <- ifelse(
+    mw_trusted & is.finite(rel_se_r) & rel_se_r >= 0,
+    rel_se_r,
+    NA_real_
+  )
+  visc_rel_se <- if (!is.null(iv) && is.finite(noise_sp) && noise_sp > 0) {
+    sp_pos <- pmax(smooth_sp, 0)
+    dlog_dsp <- if (single_point) {
+      red_sm <- .sec_solomon_ciuta(sp_pos)
+      ifelse(
+        is.finite(sp_pos) & sp_pos > 0 & is.finite(red_sm) & red_sm > 0,
+        sp_pos / ((1 + sp_pos) * red_sm^2),
+        NA_real_
+      )
+    } else {
+      ifelse(is.finite(sp_pos) & sp_pos > 0, 1 / sp_pos, NA_real_)
+    }
     ifelse(
-      iv_trusted & is.finite(smooth_sp) & smooth_sp > 0,
-      abs(size_beta) * size_amp * noise_sp / smooth_sp,
+      iv_trusted & is.finite(dlog_dsp) & dlog_dsp >= 0,
+      noise_sp * dlog_dsp,
       0
     )
   } else {
     rep(0, n)
   }
-  scatter_rel_se <- ifelse(
-    mw_trusted & is.finite(rel_se_r) & rel_se_r >= 0,
-    sqrt(rel_se_r^2 + rel_se_visc^2),
-    NA_real_
-  )
+  iv_tail_info <- if (!is.null(iv_curve)) {
+    list(
+      trusted = iv_trusted,
+      filled = iv_curve$filled,
+      fill_weight = iv_curve$fill_weight,
+      eff_location = iv_curve$eff_location
+    )
+  } else {
+    NULL
+  }
 
   list(
     mw = hide(mw),
@@ -535,6 +556,7 @@
     rg = hide(rg) * 1e7,
     rh = hide(rh) * 1e7,
     scatter_rel_se = scatter_rel_se,
+    visc_rel_se = visc_rel_se,
     virial_gamma = virial_gamma,
     size_beta = size_beta,
     tail_info = list(
@@ -543,6 +565,7 @@
       fill_weight = mw_curve$fill_weight,
       eff_location = mw_curve$eff_location
     ),
+    iv_tail_info = iv_tail_info,
     summary = tibble::tibble(
       mw_area = area_mw,
       mz_area = sum((signal * mw * width)[used & is.finite(mw)]) /

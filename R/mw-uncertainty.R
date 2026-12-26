@@ -115,12 +115,15 @@
 .sec_absolute_uncertainty_meta <- function(
   dn_dc_rel_error = 0,
   calibration_constant_rel_error = 0,
+  calibration_uncertainty = NULL,
   injection_mass_rel_error = 0,
   dn_dc_in_concentration = FALSE,
   slice_rel_se = NULL,
+  visc_rel_se = NULL,
   virial_gamma = NULL,
   size_beta = NULL,
-  tail_info = NULL
+  tail_info = NULL,
+  iv_tail_info = NULL
 ) {
   dn_dc_rel_error <- .sec_validate_rel_error(dn_dc_rel_error, "dn_dc_rel_error")
   calibration_constant_rel_error <- .sec_validate_rel_error(
@@ -145,12 +148,82 @@
     dn_dc_sensitivity = dn_dc_sensitivity,
     dn_dc_in_concentration = isTRUE(dn_dc_in_concentration),
     calibration_constant_rel_error = calibration_constant_rel_error,
+    calibration_uncertainty = calibration_uncertainty,
     injection_mass_rel_error = injection_mass_rel_error,
     slice_rel_se = slice_rel_se,
+    visc_rel_se = visc_rel_se,
     virial_gamma = virial_gamma,
     size_beta = size_beta,
-    tail_info = tail_info
+    tail_info = tail_info,
+    iv_tail_info = iv_tail_info
   )
+}
+
+#' Pull back log-scale gradients on filled readings onto the trusted readings
+#' that generated the log-linear tail fit or interior linear interpolation in
+#' `.sec_fill_curve()`.
+#' @noRd
+.sec_pullback_filled_curve <- function(grad, x_ord, ord_r, ti) {
+  n_r <- length(x_ord)
+  if (
+    !is.list(ti) ||
+      length(ti$trusted) != n_r ||
+      length(ti$filled) != n_r ||
+      !any(ti$filled) ||
+      sum(ti$trusted) < 5L
+  ) {
+    return(grad)
+  }
+  tr_ord <- ti$trusted[ord_r]
+  fl_ord <- ti$filled[ord_r]
+  fw_ord <- if (length(ti$fill_weight) == n_r) {
+    ti$fill_weight[ord_r]
+  } else {
+    as.numeric(tr_ord)
+  }
+  eff_x_ord <- if (
+    is.numeric(ti$eff_location) && length(ti$eff_location) == n_r
+  ) {
+    ti$eff_location[ord_r]
+  } else {
+    x_ord
+  }
+  x_tr <- x_ord[tr_ord]
+  w_tr <- fw_ord[tr_ord]
+  ends_tr <- range(x_tr)
+  inside_fl <- fl_ord & x_ord > ends_tr[1] & x_ord < ends_tr[2]
+  outside_fl <- fl_ord & !inside_fl
+
+  if (any(outside_fl)) {
+    W_sum <- sum(w_tr)
+    centre <- sum(w_tr * x_tr) / W_sum
+    spread <- sum(w_tr * (x_tr - centre)^2)
+    if (is.finite(W_sum) && W_sum > 0 && is.finite(spread) && spread > 0) {
+      S0 <- colSums(grad[outside_fl, , drop = FALSE])
+      S1 <- colSums(
+        grad[outside_fl, , drop = FALSE] * (eff_x_ord[outside_fl] - centre)
+      )
+      grad[tr_ord, ] <- grad[tr_ord, ] +
+        outer(w_tr / W_sum, S0) +
+        outer(w_tr * (x_tr - centre) / spread, S1)
+      grad[outside_fl, ] <- 0
+    }
+  }
+  if (any(inside_fl)) {
+    tr_idx <- which(tr_ord)
+    for (j in which(inside_fl)) {
+      pos <- findInterval(x_ord[j], x_tr)
+      if (pos >= 1L && pos < length(tr_idx)) {
+        iL <- tr_idx[pos]
+        iR <- tr_idx[pos + 1L]
+        frac <- (x_ord[j] - x_ord[iL]) / (x_ord[iR] - x_ord[iL])
+        grad[iL, ] <- grad[iL, ] + (1 - frac) * grad[j, ]
+        grad[iR, ] <- grad[iR, ] + frac * grad[j, ]
+        grad[j, ] <- 0
+      }
+    }
+  }
+  grad
 }
 
 #' Standard uncertainties of Mn, Mw, Mz and dispersity
@@ -265,78 +338,18 @@
     )
 
     # Propagate fitted-tail sensitivities back to the trusted readings that
-    # generated the log-linear trend (using eff_location for clamped tails)
-    # or interior interpolation in .sec_fill_curve().
+    # generated the log-linear trend or interior interpolation in .sec_fill_curve().
     tail_list <- abs_meta$tail_info
     if (is.list(tail_list) && length(tail_list) >= row_index) {
-      ti <- tail_list[[row_index]]
-      if (
-        is.list(ti) &&
-          length(ti$trusted) == n_r &&
-          length(ti$filled) == n_r &&
-          any(ti$filled) &&
-          sum(ti$trusted) >= 5L
-      ) {
-        tr_ord <- ti$trusted[ord_r]
-        fl_ord <- ti$filled[ord_r]
-        fw_ord <- if (length(ti$fill_weight) == n_r) {
-          ti$fill_weight[ord_r]
-        } else {
-          as.numeric(tr_ord)
-        }
-        eff_x_ord <- if (
-          is.numeric(ti$eff_location) && length(ti$eff_location) == n_r
-        ) {
-          ti$eff_location[ord_r]
-        } else {
-          x_ord
-        }
-        x_tr <- x_ord[tr_ord]
-        w_tr <- fw_ord[tr_ord]
-        ends_tr <- range(x_tr)
-        inside_fl <- fl_ord & x_ord > ends_tr[1] & x_ord < ends_tr[2]
-        outside_fl <- fl_ord & !inside_fl
-
-        if (any(outside_fl)) {
-          W_sum <- sum(w_tr)
-          centre <- sum(w_tr * x_tr) / W_sum
-          spread <- sum(w_tr * (x_tr - centre)^2)
-          if (
-            is.finite(W_sum) && W_sum > 0 && is.finite(spread) && spread > 0
-          ) {
-            S0 <- colSums(M_grad[outside_fl, , drop = FALSE])
-            S1 <- colSums(
-              M_grad[outside_fl, , drop = FALSE] *
-                (eff_x_ord[outside_fl] - centre)
-            )
-            M_grad[tr_ord, ] <- M_grad[tr_ord, ] +
-              outer(w_tr / W_sum, S0) +
-              outer(w_tr * (x_tr - centre) / spread, S1)
-            M_grad[outside_fl, ] <- 0
-          }
-        }
-        if (any(inside_fl)) {
-          tr_idx <- which(tr_ord)
-          for (j in which(inside_fl)) {
-            pos <- findInterval(x_ord[j], x_tr)
-            if (pos >= 1L && pos < length(tr_idx)) {
-              iL <- tr_idx[pos]
-              iR <- tr_idx[pos + 1L]
-              frac <- (x_ord[j] - x_ord[iL]) / (x_ord[iR] - x_ord[iL])
-              M_grad[iL, ] <- M_grad[iL, ] + (1 - frac) * M_grad[j, ]
-              M_grad[iR, ] <- M_grad[iR, ] + frac * M_grad[j, ]
-              M_grad[j, ] <- 0
-            }
-          }
-        }
-      }
+      M_grad <- .sec_pullback_filled_curve(
+        M_grad,
+        x_ord,
+        ord_r,
+        tail_list[[row_index]]
+      )
     }
 
-    # Correlated systematic uncertainties (calibration constant, dn/dc, mass).
-    # With A2 = 0 (gamma = 1 everywhere), colSums(M_grad) = c(1, 1, 1, 0), so
-    # shared multiplicative error cancels exactly in dispersity. With A2 != 0,
-    # gamma_r = 1 + 2 * A2 * c_r * M_r varies across readings, propagating the
-    # exact virial-amplified sensitivity into Mn, Mw, Mz, and dispersity.
+    # Correlated systematic uncertainties (calibration constants, dn/dc, mass).
     gamma_list <- abs_meta$virial_gamma
     gamma_ord <- if (
       is.list(gamma_list) &&
@@ -362,23 +375,59 @@
       rep(0, n_r)
     }
     size_amp <- 1 / pmax(1 + beta_ord, 1e-6)
+
+    # Reading-level sensitivity to log(IV): d(ln M_r)/d(ln IV_r) = -beta_r / (1 + beta_r).
+    # Pull back any filled-IV readings onto the trusted IV readings before
+    # squaring viscometer and concentration detector errors.
+    IV_grad <- -M_grad * (beta_ord * size_amp)
+    iv_tail_list <- abs_meta$iv_tail_info
+    if (is.list(iv_tail_list) && length(iv_tail_list) >= row_index) {
+      IV_grad <- .sec_pullback_filled_curve(
+        IV_grad,
+        x_ord,
+        ord_r,
+        iv_tail_list[[row_index]]
+      )
+    }
+
     cal_err <- abs_meta$calibration_constant_rel_error %||% 0
+    cal_unc <- abs_meta$calibration_uncertainty
     dndc_err <- abs_meta$dn_dc_rel_error %||% 0
     mass_err <- abs_meta$injection_mass_rel_error %||% 0
     dndc_in_c <- isTRUE(abs_meta$dn_dc_in_concentration) ||
       identical(abs_meta$dn_dc_sensitivity, 1)
 
-    g_cal <- colSums(M_grad * (gamma_ord * size_amp))
-    g_dndc <- colSums(
-      M_grad *
-        if (dndc_in_c) {
-          (2 * gamma_ord - 1 + beta_ord) * size_amp
-        } else {
-          (2 * gamma_ord) * size_amp
-        }
-    )
-    g_mass <- colSums(M_grad * ((1 - beta_ord) * size_amp))
-    calibration_variance <- (g_cal * cal_err)^2 +
+    g_ls <- colSums(M_grad * (gamma_ord * size_amp))
+    g_c_total <- colSums(M_grad * size_amp + IV_grad)
+    g_visc <- colSums(IV_grad)
+
+    if (
+      is.list(cal_unc) &&
+        is.list(cal_unc$sensitivities) &&
+        is.list(cal_unc$components)
+    ) {
+      sens <- cal_unc$sensitivities
+      comp <- cal_unc$components
+      g_ri_cal <- if (dndc_in_c) -g_c_total else rep(0, 4L)
+      g_v_cal <- if (isTRUE(cal_unc$has_viscometer)) g_visc else rep(0, 4L)
+      s_std_mw <- g_ls * (sens$mw %||% 1)
+      s_std_mass <- g_ls *
+        (sens$mass_ls %||% 1) +
+        g_ri_cal +
+        g_v_cal * (sens$mass_visc %||% 0)
+      s_std_dndc <- g_ls * 2 + g_ri_cal
+      s_std_iv <- g_ls * (sens$iv_ls %||% 0) + g_v_cal * (sens$iv_visc %||% 0)
+      cal_std_var <- (s_std_mw * (comp$standard_mw_rel_error %||% 0))^2 +
+        (s_std_mass * (comp$standard_mass_rel_error %||% 0))^2 +
+        (s_std_dndc * (comp$standard_dn_dc_rel_error %||% 0))^2 +
+        (s_std_iv * (comp$standard_iv_rel_error %||% 0))^2
+    } else {
+      cal_std_var <- (g_ls * cal_err)^2
+    }
+
+    g_dndc <- if (dndc_in_c) 2 * g_ls - g_c_total else 2 * g_ls
+    g_mass <- g_c_total
+    calibration_variance <- cal_std_var +
       (g_dndc * dndc_err)^2 +
       (g_mass * mass_err)^2
 
@@ -395,13 +444,25 @@
       }
     }
 
-    # Concentration detector noise enters both slice weights (W_grad) and
-    # measured absolute slice molar masses M_r ~ 1/c_r (with size-solver
-    # coupling d ln M_r / d c_r = -((1 - beta_r) / (1 + beta_r)) / c_r).
+    # Per-reading random viscometer standard errors on trusted IV readings
+    # (aggregated through IV_grad for any filled-IV readings).
+    visc_se_list <- abs_meta$visc_rel_se
+    if (is.list(visc_se_list) && length(visc_se_list) >= row_index) {
+      vse_readings <- visc_se_list[[row_index]]
+      if (is.numeric(vse_readings) && length(vse_readings) == n_r) {
+        vse_ord <- vse_readings[ord_r]
+        vse_ord[!is.finite(vse_ord) | vse_ord < 0] <- 0
+        calibration_variance <- calibration_variance +
+          colSums((IV_grad * vse_ord)^2)
+      }
+    }
+
+    # Concentration detector noise enters slice weights (W_grad), direct
+    # M_r ~ 1/c_r (M_grad * size_amp), and IV_j = sp_j/c_j (IV_grad).
     if (!is.null(reading_signal) && length(reading_signal) == n_r) {
       c_ord <- reading_signal[ord_r]
       inv_c <- ifelse(is.finite(c_ord) & c_ord > 0, 1 / c_ord, 0)
-      C_grad <- W_grad - M_grad * ((1 - beta_ord) * size_amp * inv_c)
+      C_grad <- W_grad - (M_grad * size_amp + IV_grad) * inv_c
       noise_variance <- colSums(C_grad^2) * noise^2
     }
   } else {

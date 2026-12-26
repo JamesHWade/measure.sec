@@ -259,6 +259,7 @@ measure_sec_detector_calibration <- function(
       )
     }
   }
+  visc_phi <- 1
   if (!is.null(visc_col)) {
     expected <- intrinsic_visc * 100 * mass
     constant <- expected / target_area(visc_col, identity)
@@ -269,6 +270,24 @@ measure_sec_detector_calibration <- function(
       constant <- expected / target_area(visc_col, reduced)
     }
     constants["viscometer"] <- constant
+    if (is.finite(constant) && constant > 0) {
+      used_v <- volume >= limits[1] + raw_delays[[visc_col]] &
+        volume <= limits[2] + raw_delays[[visc_col]]
+      u_v <- constant * signals[[visc_col]][used_v]
+      w_v <- width[used_v]
+      f_v <- .sec_solomon_ciuta(u_v)
+      ok_v <- is.finite(u_v) & is.finite(f_v) & abs(f_v) > 0 & (1 + u_v) > 0
+      denom_v <- sum(f_v[ok_v] * w_v[ok_v])
+      if (is.finite(denom_v) && denom_v != 0) {
+        phi_val <- sum(
+          u_v[ok_v]^2 / ((1 + u_v[ok_v]) * f_v[ok_v]) * w_v[ok_v]
+        ) /
+          denom_v
+        if (is.finite(phi_val) && phi_val > 0) {
+          visc_phi <- phi_val
+        }
+      }
+    }
   }
   if (!all(is.finite(constants)) || any(constants[-1] <= 0)) {
     bad <- names(constants)[!is.finite(constants) | constants <= 0]
@@ -321,14 +340,24 @@ measure_sec_detector_calibration <- function(
       (sens_iv * standard_iv_rel_error)^2
   )
 
+  sens_visc <- 1 / visc_phi
+  idx_primary <- which.max(ls_over_ri_by_detector)
+
   uncertainty <- list(
     ri_rel_error = sqrt(standard_mass_rel_error^2 + standard_dn_dc_rel_error^2),
     ls_rel_error = max(ls_rel_by_detector),
     ls_over_ri_rel_error = max(ls_over_ri_by_detector),
     ls_rel_error_by_detector = ls_rel_by_detector,
     ls_over_ri_rel_error_by_detector = ls_over_ri_by_detector,
-    viscometer_rel_error = sqrt(
-      standard_iv_rel_error^2 + standard_mass_rel_error^2
+    viscometer_rel_error = sens_visc *
+      sqrt(standard_iv_rel_error^2 + standard_mass_rel_error^2),
+    has_viscometer = !is.null(visc_col),
+    sensitivities = list(
+      mw = unname(sens_mw[[idx_primary]]),
+      mass_ls = unname(sens_mass_ls[[idx_primary]]),
+      iv_ls = unname(sens_iv[[idx_primary]]),
+      mass_visc = if (!is.null(visc_col)) sens_visc else 0,
+      iv_visc = if (!is.null(visc_col)) sens_visc else 0
     ),
     components = list(
       standard_mw_rel_error = standard_mw_rel_error,

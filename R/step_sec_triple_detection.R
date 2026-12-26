@@ -156,6 +156,7 @@ step_sec_triple_detection <- function(
   viscosity_units <- rlang::arg_match(viscosity_units)
   .sec_validate_angles(scattering_cols, angles)
 
+  calibration_uncertainty <- NULL
   if (inherits(calibration_constants, "sec_detector_calibration")) {
     cal_obj <- calibration_constants
     calibration_constants <- cal_obj$constants
@@ -163,6 +164,7 @@ step_sec_triple_detection <- function(
       is.null(calibration_constant_rel_error) &&
         !is.null(cal_obj$uncertainty)
     ) {
+      calibration_uncertainty <- cal_obj$uncertainty
       calibration_constant_rel_error <- if (isTRUE(dn_dc_in_concentration)) {
         cal_obj$uncertainty$ls_over_ri_rel_error %||% 0
       } else {
@@ -256,6 +258,7 @@ step_sec_triple_detection <- function(
       concentration_unit_source = if (!is.null(concentration_unit)) "explicit",
       dn_dc_rel_error = dn_dc_rel_error,
       calibration_constant_rel_error = calibration_constant_rel_error,
+      calibration_uncertainty = calibration_uncertainty,
       injection_mass_rel_error = injection_mass_rel_error,
       dn_dc_in_concentration = isTRUE(dn_dc_in_concentration),
       role = role,
@@ -378,12 +381,15 @@ bake.step_sec_triple_detection <- function(object, new_data, ...) {
     dn_dc_rel_error = object$dn_dc_rel_error %||% 0,
     calibration_constant_rel_error = object$calibration_constant_rel_error %||%
       0,
+    calibration_uncertainty = object$calibration_uncertainty,
     injection_mass_rel_error = object$injection_mass_rel_error %||% 0,
     dn_dc_in_concentration = object$dn_dc_in_concentration %||% TRUE,
     slice_rel_se = lapply(results, `[[`, "scatter_rel_se"),
+    visc_rel_se = lapply(results, `[[`, "visc_rel_se"),
     virial_gamma = lapply(results, `[[`, "virial_gamma"),
     size_beta = lapply(results, `[[`, "size_beta"),
-    tail_info = lapply(results, `[[`, "tail_info")
+    tail_info = lapply(results, `[[`, "tail_info"),
+    iv_tail_info = lapply(results, `[[`, "iv_tail_info")
   )
   mw <- .sec_tag_mw_curve(
     curve("mw"),

@@ -345,3 +345,129 @@ test_that("detector calibration propagates standard virial correction into ls_ov
     tolerance = 1e-4
   )
 })
+
+test_that("triple detection propagates viscometer calibration uncertainty and filled-IV noise into MW uncertainty", {
+  elution <- seq(5, 13, by = 0.05)
+  dn_dc <- 0.185
+  n0 <- 1.407
+  wl_nm <- 658
+  wl_cm <- wl_nm * 1e-7
+  K <- .optical_constant(dn_dc, n0, wl_nm)
+
+  # Small calibration standard (negligible Rg) with 5% standard IV error only
+  peak_std <- exp(-0.5 * ((elution - 9.0) / 0.25)^2)
+  c_std <- 0.0005 * peak_std
+  inj_std <- sum(c_std * .sec_segment_widths(elution)) * 1000
+  mw_std <- 30000
+  iv_std_dl_g <- 0.15
+  sp_std <- iv_std_dl_g * 100 * c_std
+  df_std <- tibble::tibble(sample_id = "std")
+  df_std$ri <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, c_std * dn_dc)
+  ))
+  df_std$rals <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, K * c_std * mw_std)
+  ))
+  df_std$visc <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, sp_std)
+  ))
+  cal <- measure_sec_detector_calibration(
+    df_std,
+    ri_col = "ri",
+    scattering_cols = c(rals = "rals"),
+    visc_col = "visc",
+    angles = c(rals = 90),
+    injection_mass = inj_std,
+    mw = mw_std,
+    intrinsic_visc = iv_std_dl_g,
+    dn_dc = dn_dc,
+    laser_wavelength = wl_nm,
+    solvent_ri = n0,
+    standard_iv_rel_error = 0.05
+  )
+
+  # Large sample with q^2 * Rg^2 ~ 1 at 90 degrees
+  conc_g_ml <- 0.0003 * exp(-0.5 * ((elution - 9.0) / 0.5)^2)
+  true_mw <- rep(1.3e6, length(elution))
+  true_iv_ml_g <- rep(380, length(elution))
+  rg_cm <- .sec_flory_fox_rg(true_mw, true_iv_ml_g, 0.7, 2.55e23)
+  p90 <- .sec_form_factor(rg_cm, 90, n0, wl_cm)
+  r_sample <- K * conc_g_ml * true_mw * p90
+  sp_sample <- true_iv_ml_g * conc_g_ml
+
+  df_samp <- tibble::tibble(sample_id = "large")
+  df_samp$conc <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, conc_g_ml * 1000)
+  ))
+  df_samp$rals <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, r_sample / cal$constants[["rals"]])
+  ))
+  df_samp$visc <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, sp_sample / cal$constants[["viscometer"]])
+  ))
+
+  out <- recipes::recipe(~., data = df_samp) |>
+    step_sec_triple_detection(
+      concentration_col = "conc",
+      scattering_cols = c(rals = "rals"),
+      visc_col = "visc",
+      dn_dc = dn_dc,
+      calibration_constants = cal,
+      angles = c(rals = 90),
+      laser_wavelength = wl_nm,
+      solvent_ri = n0,
+      concentration_unit = "mg/mL",
+      dn_dc_in_concentration = TRUE,
+      output_mw = "mw_td"
+    ) |>
+    step_sec_mw_averages(
+      measures = "conc",
+      mw_col = "mw_td",
+      integration_range = c(8.0, 10.0),
+      include_uncertainty = TRUE
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+
+  # Expected sensitivity |beta / (1 + beta)| * 0.05 (~1.1% at q^2 Rg^2 ~ 1)
+  beta_val <- .sec_form_factor_dlog_dlog_mw(rg_cm[1], 90, n0, wl_cm)
+  expected_rel <- abs(beta_val / (1 + beta_val)) * 0.05
+  expect_gt(expected_rel, 0.008)
+  expect_equal(
+    out$mw_mw_uncertainty / out$mw_mw,
+    expected_rel,
+    tolerance = 0.08
+  )
+
+  # Filled-IV readings inside mw_trusted propagate trusted-IV viscometer noise
+  set.seed(77)
+  sp_noisy <- sp_sample +
+    stats::rnorm(length(elution), 0, 0.05 * max(sp_sample))
+  df_vnoise <- df_samp
+  df_vnoise$visc <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, sp_noisy)
+  ))
+  out_vnoise <- recipes::recipe(~., data = df_vnoise) |>
+    step_sec_triple_detection(
+      concentration_col = "conc",
+      scattering_cols = c(rals = "rals"),
+      visc_col = "visc",
+      dn_dc = dn_dc,
+      calibration_constants = c(rals = cal$constants[["rals"]], viscometer = 1),
+      angles = c(rals = 90),
+      laser_wavelength = wl_nm,
+      solvent_ri = n0,
+      concentration_unit = "mg/mL",
+      output_mw = "mw_td"
+    ) |>
+    step_sec_mw_averages(
+      measures = "conc",
+      mw_col = "mw_td",
+      integration_range = c(7.5, 10.5),
+      include_uncertainty = TRUE
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+
+  expect_gt(out_vnoise$mw_mw_uncertainty / out_vnoise$mw_mw, 0.001)
+})
