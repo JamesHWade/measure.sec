@@ -205,3 +205,62 @@ test_that("measure_sec_resolution respects width_type = 'half_height' for USP", 
   )
   expect_equal(rs_hh, 1.18 * 2 / 1.0, tolerance = 1e-10)
 })
+
+test_that("single-angle step_sec_mals honors second_virial and measure_sec_conformation handles constant MW", {
+  elution <- seq(5, 13, by = 0.05)
+  conc_g_ml <- 0.002 * exp(-0.5 * ((elution - 9.0) / 0.4)^2)
+  true_mw <- 1e5
+  a2 <- 2e-3
+  dn_dc <- 0.185
+  n0 <- 1.407
+  wl_cm <- 658e-7
+  K <- 4 * pi^2 * n0^2 * dn_dc^2 / (6.02214076e23 * wl_cm^4)
+  # R = K * c / (1/M + 2*A2*c)
+  rayleigh <- K * conc_g_ml / (1 / true_mw + 2 * a2 * conc_g_ml)
+
+  df <- tibble::tibble(sample_id = "s1")
+  df$conc <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, conc_g_ml * 1000)
+  ))
+  df$ls90 <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, rayleigh)
+  ))
+
+  run_a2 <- function(a2_val) {
+    recipes::recipe(~., data = df) |>
+      step_sec_mals(
+        mals_col = "ls90",
+        concentration_col = "conc",
+        concentration_unit = "mg/mL",
+        dn_dc = dn_dc,
+        wavelength = 658,
+        solvent_ri = n0,
+        angles = 90,
+        second_virial = a2_val,
+        calibration_constant = 1.0,
+        output_mw = "mw_mals"
+      ) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+  }
+
+  out_a2 <- run_a2(a2)
+  out_no_a2 <- run_a2(0)
+  mid <- which.min(abs(elution - 9.0))
+  expect_equal(out_a2$mw_mals[[1]]$value[mid], true_mw, tolerance = 0.01)
+  expect_lt(out_no_a2$mw_mals[[1]]$value[mid], 0.8 * true_mw)
+
+  # Constant-MW monodisperse slices -> NA conformation slope without error
+  df_const <- tibble::tibble(
+    sample_id = "mono",
+    mw_mals = measure::new_measure_list(list(
+      measure::new_measure_tbl(elution, rep(5e4, length(elution)))
+    )),
+    rg_mals = measure::new_measure_list(list(
+      measure::new_measure_tbl(elution, rep(20, length(elution)))
+    ))
+  )
+  conf_const <- measure_sec_conformation(df_const)
+  expect_true(is.na(conf_const$slope[1]))
+  expect_true(is.na(conf_const$regime[1]))
+})

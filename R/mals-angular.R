@@ -670,9 +670,35 @@ measure_sec_conformation <- function(
     lx <- log10(mw[ok])
     ly <- log10(rg[ok])
     w <- wt[ok]
+    if (!is.finite(stats::sd(lx)) || stats::sd(lx) <= 1e-12) {
+      return(tibble::tibble(
+        row = i,
+        slope = NA_real_,
+        slope_se = NA_real_,
+        ci_low = NA_real_,
+        ci_high = NA_real_,
+        intercept = NA_real_,
+        r_squared = NA_real_,
+        n_slices = sum(ok),
+        regime = NA_character_
+      ))
+    }
     fit <- stats::lm(ly ~ lx, weights = w)
     sm <- suppressWarnings(summary(fit))
     co <- sm$coefficients
+    if (!"lx" %in% rownames(co)) {
+      return(tibble::tibble(
+        row = i,
+        slope = NA_real_,
+        slope_se = NA_real_,
+        ci_low = NA_real_,
+        ci_high = NA_real_,
+        intercept = NA_real_,
+        r_squared = NA_real_,
+        n_slices = sum(ok),
+        regime = NA_character_
+      ))
+    }
     slope <- unname(co["lx", "Estimate"])
     se <- unname(co["lx", "Std. Error"])
     df <- fit$df.residual

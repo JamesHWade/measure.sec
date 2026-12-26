@@ -548,7 +548,8 @@ bake.step_sec_mals <- function(object, new_data, ...) {
       angle = angles,
       min_signal = min_signal,
       tails = object$tails %||% "fit",
-      detector = "Scattering"
+      detector = "Scattering",
+      second_virial = object$second_virial %||% 0
     )
     attr(output, "sec_scattering_basis") <- if (
       is.null(object$calibration_constant)
