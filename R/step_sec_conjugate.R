@@ -202,6 +202,18 @@ step_sec_conjugate <- function(
   if (inherits(normalization_factors, "sec_mals_normalization")) {
     normalization_factors <- normalization_factors$factors
   }
+  if (!is.null(normalization_factors)) {
+    if (
+      !is.numeric(normalization_factors) ||
+        length(normalization_factors) != length(angles) ||
+        !all(is.finite(normalization_factors)) ||
+        any(normalization_factors <= 0)
+    ) {
+      cli::cli_abort(
+        "{.arg normalization_factors} must provide one positive finite factor per angle matching {.arg mals_col}."
+      )
+    }
+  }
   if (
     !is.numeric(min_signal) ||
       length(min_signal) != 1L ||
