@@ -421,20 +421,21 @@
   # Areas and sizes above use the trend either way. This only hides it.
   shown <- if (identical(tails, "fit")) rep(TRUE, n) else mw_trusted
   hide <- function(x) ifelse(shown, x, NA_real_)
-  # Pure scattering-detector random relative SE per reading (concentration noise
-  # is propagated separately in .sec_mw_uncertainty() from the concentration trace).
-  scatter_rel_se <- ifelse(
-    mw_trusted & is.finite(precision) & precision > 0,
-    1 / precision,
-    NA_real_
-  )
-
   virial_gamma <- if (second_virial != 0) {
     g <- 1 + 2 * second_virial * concentration * solved$mw
     ifelse(mw_trusted & is.finite(g) & g > 0, g, 1)
   } else {
     rep(1, n)
   }
+
+  # Pure scattering-detector random relative SE per reading, scaled by virial
+  # amplification gamma = K / (K - 2 * A2 * R) = 1 + 2 * A2 * c * M
+  # (concentration noise is propagated separately in .sec_mw_uncertainty()).
+  scatter_rel_se <- ifelse(
+    mw_trusted & is.finite(precision) & precision > 0,
+    virial_gamma / precision,
+    NA_real_
+  )
 
   list(
     mw = hide(mw),
