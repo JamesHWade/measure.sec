@@ -91,19 +91,81 @@
   list(left = left, fraction = (location - readings[left]) / step)
 }
 
+#' Validate a non-negative relative uncertainty scalar
+#' @noRd
+.sec_validate_rel_error <- function(value, name) {
+  if (
+    !is.numeric(value) ||
+      length(value) != 1L ||
+      !is.finite(value) ||
+      value < 0
+  ) {
+    cli::cli_abort("{.arg {name}} must be a single non-negative finite number.")
+  }
+  as.numeric(value)
+}
+
+#' Build absolute light-scattering uncertainty metadata for a tagged MW curve
+#'
+#' When concentration comes from a calibrated RI detector sharing the same
+#' `dn/dc`, K * c scales linearly with `dn/dc` (sensitivity = -1). When
+#' concentration is independent of `dn/dc` (e.g. injected-mass normalization
+#' or UV), K * c scales with `(dn/dc)^2` (sensitivity = -2).
+#' @noRd
+.sec_absolute_uncertainty_meta <- function(
+  dn_dc_rel_error = 0,
+  calibration_constant_rel_error = 0,
+  injection_mass_rel_error = 0,
+  dn_dc_in_concentration = FALSE,
+  slice_rel_se = NULL
+) {
+  dn_dc_rel_error <- .sec_validate_rel_error(dn_dc_rel_error, "dn_dc_rel_error")
+  calibration_constant_rel_error <- .sec_validate_rel_error(
+    calibration_constant_rel_error,
+    "calibration_constant_rel_error"
+  )
+  injection_mass_rel_error <- .sec_validate_rel_error(
+    injection_mass_rel_error,
+    "injection_mass_rel_error"
+  )
+  dn_dc_sensitivity <- if (isTRUE(dn_dc_in_concentration)) 1 else 2
+
+  sys_rel <- sqrt(
+    calibration_constant_rel_error^2 +
+      (dn_dc_sensitivity * dn_dc_rel_error)^2 +
+      injection_mass_rel_error^2
+  )
+
+  list(
+    systematic_rel_error = sys_rel,
+    dn_dc_rel_error = dn_dc_rel_error,
+    dn_dc_sensitivity = dn_dc_sensitivity,
+    calibration_constant_rel_error = calibration_constant_rel_error,
+    injection_mass_rel_error = injection_mass_rel_error,
+    slice_rel_se = slice_rel_se
+  )
+}
+
 #' Standard uncertainties of Mn, Mw, Mz and dispersity
 #'
-#' First-order propagation of two independent sources: the calibration fit and
-#' white detector noise.
+#' First-order ISO GUM propagation combining:
+#' - Conventional calibration fit covariance (when present), OR
+#' - Absolute light-scattering systematic calibration errors (detector
+#'   constants, dn/dc with concentration coupling, injected mass — cancelling
+#'   in dispersity) plus per-slice random scattering/angular errors, AND
+#' - Concentration detector noise.
 #'
 #' @param slices Output of `.sec_mw_slices()`.
 #' @param readings Elution positions of the recorded detector signal.
 #' @param noise Standard deviation of the detector signal.
-#' @param model Output of `.sec_calibration_model()`, or `NULL`.
+#' @param model Output of `.sec_calibration_model()` or absolute-uncertainty
+#'   calibration metadata, or `NULL`.
 #' @param calibration_error Optional standard deviation of one standard in
 #'   log10(MW), which replaces the residual error of the fit.
 #' @param reading_mw Molecular weight at each reading when the curve holds
 #'   absolute values, or `NULL` when it holds log10 values.
+#' @param row_index Injection row index (used to select per-injection
+#'   `slice_rel_se` when present).
 #' @noRd
 .sec_mw_uncertainty <- function(
   slices,
@@ -111,7 +173,8 @@
   noise,
   model = NULL,
   calibration_error = NULL,
-  reading_mw = NULL
+  reading_mw = NULL,
+  row_index = 1L
 ) {
   valid <- is.finite(slices$mw) & slices$mw > 0
   mw <- slices$mw[valid]
@@ -157,37 +220,74 @@
   )
   noise_variance <- colSums(by_reading^2) * noise^2
 
-  covariance <- if (is.null(calibration_error)) {
-    model$covariance
-  } else if (!is.null(model$unscaled)) {
-    model$unscaled * calibration_error^2
-  }
-  if (is.null(covariance)) {
-    # Without a fit only a shift common to every slice can be described. It
-    # cancels in Mw/Mn, so it carries no information about dispersity.
-    shared <- log(10) * calibration_error
+  abs_meta <- if (is.list(model)) model$absolute_uncertainty else NULL
+
+  if (!is.null(abs_meta) && is.null(calibration_error)) {
+    # Correlated multiplicative shift moves all slices together, so it adds to
+    # Mn, Mw, Mz and cancels exactly in dispersity = Mw / Mn.
+    sys <- abs_meta$systematic_rel_error %||% 0
     calibration_variance <- c(
-      mn = shared^2,
-      mw = shared^2,
-      mz = shared^2,
-      dispersity = NA_real_
+      mn = sys^2,
+      mw = sys^2,
+      mz = sys^2,
+      dispersity = 0
     )
-  } else {
-    # Slices at a limit interpolate the recorded curve, so their error does too.
-    design <- .sec_calibration_design(model, sort(readings))
-    lower <- 1 - shares$fraction
-    upper <- shares$fraction
-    if (!is.null(reading_mw)) {
-      # Interpolating M and not log(M) weights each end by its share of M.
-      reading_mw <- reading_mw[order(readings)]
-      lower <- ifelse(lower == 0, 0, lower * reading_mw[shares$left] / mw)
-      upper <- ifelse(upper == 0, 0, upper * reading_mw[shares$left + 1L] / mw)
+
+    # Per-slice random scattering/angular fit standard errors (independent across
+    # slices, so they DO contribute to dispersity as well as Mn, Mw, Mz).
+    slice_se_list <- abs_meta$slice_rel_se
+    if (is.list(slice_se_list) && length(slice_se_list) >= row_index) {
+      se_readings <- slice_se_list[[row_index]]
+      if (is.numeric(se_readings) && length(se_readings) == length(readings)) {
+        se_ord <- se_readings[order(readings)]
+        se_ord[!is.finite(se_ord) | se_ord < 0] <- 0
+        # Propagate slice SE through linear interpolation shares
+        slice_se_at <- sqrt(
+          ((1 - shares$fraction) * se_ord[shares$left])^2 +
+            (shares$fraction * se_ord[shares$left + 1L])^2
+        )
+        bm_disp <- with_dispersity(by_mass)
+        calibration_variance <- calibration_variance +
+          colSums((bm_disp * slice_se_at)^2)
+      }
     }
-    design <- design[shares$left, , drop = FALSE] *
-      lower +
-      design[shares$left + 1L, , drop = FALSE] * upper
-    gradient <- log(10) * crossprod(design, with_dispersity(by_mass))
-    calibration_variance <- colSums(gradient * (covariance %*% gradient))
+  } else {
+    covariance <- if (is.null(calibration_error)) {
+      model$covariance
+    } else if (!is.null(model$unscaled)) {
+      model$unscaled * calibration_error^2
+    }
+    if (is.null(covariance)) {
+      # Without a fit only a shift common to every slice can be described. It
+      # cancels in Mw/Mn, so it carries no information about dispersity.
+      shared <- log(10) * calibration_error
+      calibration_variance <- c(
+        mn = shared^2,
+        mw = shared^2,
+        mz = shared^2,
+        dispersity = NA_real_
+      )
+    } else {
+      # Slices at a limit interpolate the recorded curve, so their error does too.
+      design <- .sec_calibration_design(model, sort(readings))
+      lower <- 1 - shares$fraction
+      upper <- shares$fraction
+      if (!is.null(reading_mw)) {
+        # Interpolating M and not log(M) weights each end by its share of M.
+        reading_mw <- reading_mw[order(readings)]
+        lower <- ifelse(lower == 0, 0, lower * reading_mw[shares$left] / mw)
+        upper <- ifelse(
+          upper == 0,
+          0,
+          upper * reading_mw[shares$left + 1L] / mw
+        )
+      }
+      design <- design[shares$left, , drop = FALSE] *
+        lower +
+        design[shares$left + 1L, , drop = FALSE] * upper
+      gradient <- log(10) * crossprod(design, with_dispersity(by_mass))
+      calibration_variance <- colSums(gradient * (covariance %*% gradient))
+    }
   }
 
   relative <- sqrt(pmax(calibration_variance, 0) + noise_variance)
@@ -195,4 +295,77 @@
     relative * c(mn, mw_average, mz, mw_average / mn),
     paste0(c("mn", "mw", "mz", "dispersity"), "_uncertainty")
   )
+}
+
+#' Build an ISO GUM Uncertainty Budget for Light-Scattering SEC Molar Mass
+#'
+#' Summarizes the relative contributions of `dn/dc` uncertainty (accounting for
+#' whether concentration shares `dn/dc`), detector calibration constant
+#' uncertainty, injected-mass uncertainty, and detector/angular random noise
+#' to the combined standard uncertainty of \eqn{M_w}.
+#'
+#' @param dn_dc_rel_error Relative standard uncertainty of `dn/dc` (e.g. `0.02`
+#'   for 2%). Default is `0`.
+#' @param calibration_constant_rel_error Relative standard uncertainty of the
+#'   scattering calibration constant. Default is `0`.
+#' @param injection_mass_rel_error Relative standard uncertainty of injected
+#'   mass (when concentration relies on injected mass). Default is `0`.
+#' @param random_mw_rel_error Relative standard uncertainty of \eqn{M_w} from
+#'   detector noise and slice angular fits. Default is `0`.
+#' @param dn_dc_in_concentration Logical. `TRUE` if concentration comes from a
+#'   calibrated RI detector sharing the same `dn/dc` (sensitivity = 1); `FALSE`
+#'   if concentration is independent of `dn/dc`, e.g., UV or injected-mass
+#'   normalization (sensitivity = 2).
+#'
+#' @return A tibble of class `sec_uncertainty_budget` with one row per source
+#'   plus a `"combined"` summary row, giving `source`, `relative_input_sd`,
+#'   `sensitivity`, `relative_mw_contribution`, `variance_share_pct`, and
+#'   `cancels_in_dispersity`.
+#'
+#' @family sec-qc
+#' @seealso [step_sec_mals()], [step_sec_triple_detection()],
+#'   [step_sec_mw_averages()]
+#' @export
+measure_sec_uncertainty_budget <- function(
+  dn_dc_rel_error = 0,
+  calibration_constant_rel_error = 0,
+  injection_mass_rel_error = 0,
+  random_mw_rel_error = 0,
+  dn_dc_in_concentration = FALSE
+) {
+  u_dndc <- .sec_validate_rel_error(dn_dc_rel_error, "dn_dc_rel_error")
+  u_cal <- .sec_validate_rel_error(
+    calibration_constant_rel_error,
+    "calibration_constant_rel_error"
+  )
+  u_mass <- .sec_validate_rel_error(
+    injection_mass_rel_error,
+    "injection_mass_rel_error"
+  )
+  u_rand <- .sec_validate_rel_error(random_mw_rel_error, "random_mw_rel_error")
+  s_dndc <- if (isTRUE(dn_dc_in_concentration)) 1 else 2
+
+  sources <- c(
+    "dn_dc",
+    "calibration_constant",
+    "injection_mass",
+    "detector_and_angular_noise"
+  )
+  inputs <- c(u_dndc, u_cal, u_mass, u_rand)
+  sens <- c(s_dndc, 1, 1, 1)
+  contrib <- inputs * sens
+  var_total <- sum(contrib^2)
+  shares <- if (var_total > 0) 100 * contrib^2 / var_total else rep(0, 4L)
+  cancels <- c(TRUE, TRUE, TRUE, FALSE)
+
+  out <- tibble::tibble(
+    source = c(sources, "combined"),
+    relative_input_sd = c(inputs, NA_real_),
+    sensitivity = c(sens, NA_real_),
+    relative_mw_contribution = c(contrib, sqrt(var_total)),
+    variance_share_pct = c(shares, if (var_total > 0) 100 else 0),
+    cancels_in_dispersity = c(cancels, NA)
+  )
+  class(out) <- c("sec_uncertainty_budget", class(out))
+  out
 }

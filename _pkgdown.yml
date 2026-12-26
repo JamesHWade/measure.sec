@@ -94,6 +94,7 @@ reference:
   - measure_sec_detector_calibration
   - measure_sec_mals_normalize
   - measure_sec_conformation
+  - measure_sec_uncertainty_budget
 
 - title: Signal Processing
   desc: Baseline correction and signal enhancement

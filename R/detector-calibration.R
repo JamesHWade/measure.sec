@@ -38,6 +38,15 @@
 #' @param flory_constant Flory constant, see [step_sec_triple_detection()].
 #' @param window Elution limits of the standard peak. Found automatically when
 #'   `NULL`. Leave out solvent peaks.
+#' @param standard_mw_rel_error Optional relative standard uncertainty of the
+#'   standard's certified `mw` (default `0`).
+#' @param standard_mass_rel_error Optional relative standard uncertainty of the
+#'   standard's `injection_mass` (default `0`). Cancels in the ratio of
+#'   scattering to RI constants when both detectors are calibrated together.
+#' @param standard_dn_dc_rel_error Optional relative standard uncertainty of the
+#'   standard's `dn_dc` (default `0`).
+#' @param standard_iv_rel_error Optional relative standard uncertainty of the
+#'   standard's `intrinsic_visc` (default `0`).
 #' @param elution_units,flow_rate Units of the elution axis and the flow rate in
 #'   mL/min, as in [step_sec_detector_delay()].
 #'
@@ -83,7 +92,11 @@ measure_sec_detector_calibration <- function(
   flory_constant = 2.55e23,
   window = NULL,
   elution_units = "mL",
-  flow_rate = NULL
+  flow_rate = NULL,
+  standard_mw_rel_error = 0,
+  standard_mass_rel_error = 0,
+  standard_dn_dc_rel_error = 0,
+  standard_iv_rel_error = 0
 ) {
   if (!is.data.frame(data) || nrow(data) != 1L) {
     cli::cli_abort("{.arg data} must be a data frame with one row.")
@@ -243,12 +256,43 @@ measure_sec_detector_calibration <- function(
       "i" = "Use a narrower standard, a tighter {.arg window} or a better baseline."
     ))
   }
+  .sec_validate_rel_error(standard_mw_rel_error, "standard_mw_rel_error")
+  .sec_validate_rel_error(standard_mass_rel_error, "standard_mass_rel_error")
+  .sec_validate_rel_error(standard_dn_dc_rel_error, "standard_dn_dc_rel_error")
+  .sec_validate_rel_error(standard_iv_rel_error, "standard_iv_rel_error")
+
+  # Propagate standard certificate & preparation errors to detector constants:
+  # k_RI ~ mass * dn_dc / A_RI
+  # k_LS ~ (dn_dc)^2 * mass * Mw / A_LS
+  # k_LS / k_RI ~ dn_dc * Mw * (A_RI / A_LS) -> standard mass cancels!
+  uncertainty <- list(
+    ri_rel_error = sqrt(standard_mass_rel_error^2 + standard_dn_dc_rel_error^2),
+    ls_rel_error = sqrt(
+      standard_mw_rel_error^2 +
+        standard_mass_rel_error^2 +
+        (2 * standard_dn_dc_rel_error)^2
+    ),
+    ls_over_ri_rel_error = sqrt(
+      standard_mw_rel_error^2 + standard_dn_dc_rel_error^2
+    ),
+    viscometer_rel_error = sqrt(
+      standard_iv_rel_error^2 + standard_mass_rel_error^2
+    ),
+    components = list(
+      standard_mw_rel_error = standard_mw_rel_error,
+      standard_mass_rel_error = standard_mass_rel_error,
+      standard_dn_dc_rel_error = standard_dn_dc_rel_error,
+      standard_iv_rel_error = standard_iv_rel_error
+    )
+  )
+
   structure(
     list(
       constants = constants,
       delay_volumes = delays,
       broadening = broadening,
       fit = fit,
+      uncertainty = uncertainty,
       standard = list(
         mw = mw,
         dispersity = dispersity,

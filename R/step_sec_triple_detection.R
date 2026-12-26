@@ -43,6 +43,19 @@
 #' @param viscosity_units `"dL/g"` or `"mL/g"`.
 #' @param concentration_unit Unit of the concentration curve, `"mg/mL"` or
 #'   `"g/mL"`. Needed only when the curve does not record it.
+#' @param dn_dc_rel_error Optional relative standard uncertainty of the sample's
+#'   `dn_dc`, propagated into [step_sec_mw_averages()] when
+#'   `include_uncertainty = TRUE`. Default is `0`.
+#' @param calibration_constant_rel_error Optional relative standard uncertainty
+#'   of the scattering/RI calibration constants. Automatically populated when a
+#'   [measure_sec_detector_calibration()] object with standard uncertainties is
+#'   supplied to `calibration_constants`. Default is `0`.
+#' @param injection_mass_rel_error Optional relative standard uncertainty of
+#'   injected mass (when concentration relies on injected mass rather than
+#'   calibrated RI). Default is `0`.
+#' @param dn_dc_in_concentration Logical. `TRUE` (default for triple detection
+#'   with calibrated RI) if `concentration_col` shares `dn_dc` (sensitivity 1);
+#'   `FALSE` if concentration is independent of `dn_dc` (sensitivity 2).
 #' @param role Not used by this step.
 #' @param trained Logical indicating if the step has been trained.
 #' @param skip Logical. Should the step be skipped when baking?
@@ -130,6 +143,10 @@ step_sec_triple_detection <- function(
   output_summary = ".triple_detection",
   viscosity_units = c("dL/g", "mL/g"),
   concentration_unit = NULL,
+  dn_dc_rel_error = 0,
+  calibration_constant_rel_error = NULL,
+  injection_mass_rel_error = 0,
+  dn_dc_in_concentration = TRUE,
   role = NA,
   trained = FALSE,
   skip = FALSE,
@@ -138,6 +155,28 @@ step_sec_triple_detection <- function(
   tails <- rlang::arg_match(tails)
   viscosity_units <- rlang::arg_match(viscosity_units)
   .sec_validate_angles(scattering_cols, angles)
+
+  if (inherits(calibration_constants, "sec_detector_calibration")) {
+    cal_obj <- calibration_constants
+    calibration_constants <- cal_obj$constants
+    if (
+      is.null(calibration_constant_rel_error) &&
+        !is.null(cal_obj$uncertainty)
+    ) {
+      calibration_constant_rel_error <- if (isTRUE(dn_dc_in_concentration)) {
+        cal_obj$uncertainty$ls_over_ri_rel_error %||% 0
+      } else {
+        cal_obj$uncertainty$ls_rel_error %||% 0
+      }
+    }
+  }
+  calibration_constant_rel_error <- calibration_constant_rel_error %||% 0
+  .sec_validate_rel_error(dn_dc_rel_error, "dn_dc_rel_error")
+  .sec_validate_rel_error(
+    calibration_constant_rel_error,
+    "calibration_constant_rel_error"
+  )
+  .sec_validate_rel_error(injection_mass_rel_error, "injection_mass_rel_error")
   if (
     !is.numeric(calibration_constants) ||
       !all(names(scattering_cols) %in% names(calibration_constants)) ||
@@ -215,6 +254,10 @@ step_sec_triple_detection <- function(
       viscosity_units = viscosity_units,
       concentration_unit = concentration_unit,
       concentration_unit_source = if (!is.null(concentration_unit)) "explicit",
+      dn_dc_rel_error = dn_dc_rel_error,
+      calibration_constant_rel_error = calibration_constant_rel_error,
+      injection_mass_rel_error = injection_mass_rel_error,
+      dn_dc_in_concentration = isTRUE(dn_dc_in_concentration),
       role = role,
       trained = trained,
       skip = skip,
@@ -331,10 +374,18 @@ bake.step_sec_triple_detection <- function(object, new_data, ...) {
     }))
   }
   viscosity_factor <- if (identical(object$viscosity_units, "dL/g")) 0.01 else 1
+  abs_meta <- .sec_absolute_uncertainty_meta(
+    dn_dc_rel_error = object$dn_dc_rel_error %||% 0,
+    calibration_constant_rel_error = object$calibration_constant_rel_error %||%
+      0,
+    injection_mass_rel_error = object$injection_mass_rel_error %||% 0,
+    dn_dc_in_concentration = object$dn_dc_in_concentration %||% TRUE
+  )
   mw <- .sec_tag_mw_curve(
     curve("mw"),
     source = concentration_col,
-    scale = "absolute"
+    scale = "absolute",
+    calibration = list(absolute_uncertainty = abs_meta)
   )
   attr(mw, "sec_scattering_basis") <- "calibrated_triple_detection"
   attr(mw, "sec_scattering_source") <- concentration_col
