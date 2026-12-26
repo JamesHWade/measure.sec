@@ -133,3 +133,49 @@ test_that("measure_sec_uncertainty_budget and detector calibration uncertainty p
     tolerance = 1e-12
   )
 })
+
+test_that("random scattering SE propagates in calibrated single-angle MALS and aggregates by reading at interpolated bounds", {
+  elution <- seq(5, 13, by = 0.05)
+  true_mw <- 10^(5.8 - 0.12 * elution)
+  conc_g_ml <- 0.001 * exp(-0.5 * ((elution - 9.0) / 0.45)^2)
+  dn_dc <- 0.185
+  n0 <- 1.407
+  wl_cm <- 658e-7
+  K <- 4 * pi^2 * n0^2 * dn_dc^2 / (6.02214076e23 * wl_cm^4)
+  r_clean <- K * conc_g_ml * true_mw
+  set.seed(42)
+  r_noisy <- r_clean + stats::rnorm(length(elution), 0, 0.02 * max(r_clean))
+
+  df <- tibble::tibble(sample_id = "s1")
+  df$conc <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, conc_g_ml * 1000)
+  ))
+  df$ls90 <- measure::new_measure_list(list(
+    measure::new_measure_tbl(elution, r_noisy)
+  ))
+
+  out <- recipes::recipe(~., data = df) |>
+    step_sec_mals(
+      mals_col = "ls90",
+      concentration_col = "conc",
+      concentration_unit = "mg/mL",
+      dn_dc = dn_dc,
+      wavelength = 658,
+      solvent_ri = n0,
+      angles = 90,
+      calibration_constant = 1.0,
+      output_mw = "mw_mals"
+    ) |>
+    step_sec_mw_averages(
+      measures = "conc",
+      mw_col = "mw_mals",
+      # Half-grid bounds force boundary interpolation across readings
+      integration_range = c(8.025, 9.975),
+      include_uncertainty = TRUE
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+
+  expect_gt(out$mw_mw_uncertainty, 0)
+  expect_gt(out$mw_dispersity_uncertainty, 0)
+})

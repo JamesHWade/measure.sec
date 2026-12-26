@@ -405,11 +405,20 @@
   # Areas and sizes above use the trend either way. This only hides it.
   shown <- if (identical(tails, "fit")) rep(TRUE, n) else mw_trusted
   hide <- function(x) ifelse(shown, x, NA_real_)
+  # Pure scattering-detector random relative SE per reading (concentration noise
+  # is propagated separately in .sec_mw_uncertainty() from the concentration trace).
+  scatter_rel_se <- ifelse(
+    mw_trusted & is.finite(precision) & precision > 0,
+    1 / precision,
+    NA_real_
+  )
+
   list(
     mw = hide(mw),
     iv = if (is.null(iv)) empty else ifelse(is.finite(sp), iv, NA_real_),
     rg = hide(rg) * 1e7,
     rh = hide(rh) * 1e7,
+    scatter_rel_se = scatter_rel_se,
     summary = tibble::tibble(
       mw_area = area_mw,
       mz_area = sum((signal * mw * width)[used & is.finite(mw)]) /
@@ -477,10 +486,12 @@
     )
   })
   .sec_warn_tails(lapply(results, `[[`, "summary"))
-  new_measure_list(lapply(seq_along(results), function(i) {
+  out <- new_measure_list(lapply(seq_along(results), function(i) {
     new_measure_tbl(
       location = new_data[[concentration_col]][[i]]$location,
       value = results[[i]]$mw
     )
   }))
+  attr(out, "sec_slice_rel_se") <- lapply(results, `[[`, "scatter_rel_se")
+  out
 }

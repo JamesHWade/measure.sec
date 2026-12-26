@@ -602,7 +602,8 @@ bake.step_sec_mals <- function(object, new_data, ...) {
         calibration_constant_rel_error = object$calibration_constant_rel_error %||%
           0,
         injection_mass_rel_error = object$injection_mass_rel_error %||% 0,
-        dn_dc_in_concentration = object$dn_dc_in_concentration %||% FALSE
+        dn_dc_in_concentration = object$dn_dc_in_concentration %||% FALSE,
+        slice_rel_se = attr(output, "sec_slice_rel_se", exact = TRUE)
       )
       output <- .sec_tag_mw_curve(
         output,

@@ -234,21 +234,40 @@
     )
 
     # Per-slice random scattering/angular fit standard errors (independent across
-    # slices, so they DO contribute to dispersity as well as Mn, Mw, Mz).
+    # original readings, so they DO contribute to dispersity as well as Mn, Mw, Mz).
+    # Propagate gradients back to the original readings and sum shared boundary
+    # contributions before squaring, weighting by reading-to-slice MW ratios.
     slice_se_list <- abs_meta$slice_rel_se
     if (is.list(slice_se_list) && length(slice_se_list) >= row_index) {
       se_readings <- slice_se_list[[row_index]]
       if (is.numeric(se_readings) && length(se_readings) == length(readings)) {
-        se_ord <- se_readings[order(readings)]
+        ord_r <- order(readings)
+        se_ord <- se_readings[ord_r]
         se_ord[!is.finite(se_ord) | se_ord < 0] <- 0
-        # Propagate slice SE through linear interpolation shares
-        slice_se_at <- sqrt(
-          ((1 - shares$fraction) * se_ord[shares$left])^2 +
-            (shares$fraction * se_ord[shares$left + 1L])^2
-        )
+        lower <- 1 - shares$fraction
+        upper <- shares$fraction
+        if (!is.null(reading_mw)) {
+          reading_mw_ord <- reading_mw[ord_r]
+          lower <- ifelse(
+            lower == 0 | !is.finite(reading_mw_ord[shares$left]),
+            0,
+            lower * reading_mw_ord[shares$left] / mw
+          )
+          upper <- ifelse(
+            upper == 0 | !is.finite(reading_mw_ord[shares$left + 1L]),
+            0,
+            upper * reading_mw_ord[shares$left + 1L] / mw
+          )
+        }
         bm_disp <- with_dispersity(by_mass)
-        calibration_variance <- calibration_variance +
-          colSums((bm_disp * slice_se_at)^2)
+        by_reading_se <- rowsum(
+          rbind(
+            bm_disp * lower * se_ord[shares$left],
+            bm_disp * upper * se_ord[shares$left + 1L]
+          ),
+          c(shares$left, shares$left + 1L)
+        )
+        calibration_variance <- calibration_variance + colSums(by_reading_se^2)
       }
     }
   } else {
