@@ -213,9 +213,10 @@ print.mh_parameters <- function(x, ...) {
 #' where epsilon ~ 0.5-1.5 depending on branching type.
 #'
 #' **Zimm-Stockmayer Model (random branching):**
-#' \deqn{g = \frac{6}{n_b} \left[ \frac{1}{2} + \frac{(2 + n_b)^{1/2} - 1 - n_b/2}{n_b} \right]}
+#' \deqn{g = \left[\left(1 + \frac{n_b}{7}\right)^{1/2} + \frac{4n_b}{9\pi}\right]^{-1/2}}
 #'
-#' where n_b is the number of branch points per molecule.
+#' where n_b is the average number of trifunctional branch points per molecule.
+#' `branches_per_molecule` solves this for n_b; it is 0 where g is 1 or more.
 #'
 #' @family sec-polymer
 #' @export
@@ -329,21 +330,9 @@ measure_branching_index <- function(
     result$iv_linear <- iv_linear
   }
 
-  # Estimate branch points using Zimm-Stockmayer for random branching
+  # Branch points of a randomly branched polymer with the same size ratio
   if ("g" %in% names(result)) {
-    g_vals <- result$g
-
-    # Solve Zimm-Stockmayer equation numerically for n_b
-    # g = ((1 + n_b/7)^0.5 + 4*n_b/9*pi)^(-0.5) (approximate form for trifunctional)
-    # For small n_b: g ~ 1 - 0.143*n_b (linear approximation)
-
-    # Simple inversion for small branching
-    result$branches_per_molecule <- ifelse(
-      g_vals < 1,
-      (1 - g_vals) / 0.143,
-      0
-    )
-    result$branches_per_molecule[result$branches_per_molecule < 0] <- 0
+    result$branches_per_molecule <- .sec_random_branch_points(result$g)
   }
 
   class(result) <- c("branching_index", "data.frame")
@@ -544,22 +533,7 @@ measure_branching_frequency <- function(
     architecture,
     "random" = {
       # Zimm-Stockmayer for random trifunctional branching
-      # Numerical inversion of the ZS equation
-      sapply(g, function(gi) {
-        if (is.na(gi) || gi >= 1) {
-          return(0)
-        }
-        # Use optimization to solve ZS equation
-        zs_func <- function(n_b) {
-          if (n_b < 0) {
-            return(Inf)
-          }
-          g_calc <- ((1 + n_b / 7)^0.5 + 4 * n_b / (9 * pi))^(-0.5)
-          (g_calc - gi)^2
-        }
-        result <- stats::optimize(zs_func, c(0, 100))
-        result$minimum
-      })
+      .sec_random_branch_points(g)
     },
     "star_3" = {
       # 3-arm star: g = (3*3 - 2) / 3^2 = 7/9 = 0.778
@@ -1462,4 +1436,16 @@ print.branching_model_comparison <- function(x, ...) {
   cat("Consider physical plausibility when selecting the final model.\n")
 
   invisible(x)
+}
+
+#' Average trifunctional branch points per molecule for a size ratio g
+#'
+#' Solves the Zimm-Stockmayer expression for random branching. With
+#' u = sqrt(1 + n/7) it is a quadratic, so no search range is needed.
+#' @noRd
+.sec_random_branch_points <- function(g) {
+  slope <- 28 / (9 * pi)
+  # u + slope * (u^2 - 1) = 1 / g^2
+  u <- (-1 + sqrt(1 + 4 * slope * (slope + 1 / g^2))) / (2 * slope)
+  ifelse(g >= 1, 0, 7 * (u^2 - 1))
 }

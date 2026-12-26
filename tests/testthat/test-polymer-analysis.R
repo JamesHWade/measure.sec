@@ -574,3 +574,18 @@ test_that("measure_branching_model_comparison handles NA in input data", {
 
   expect_s3_class(comparison, "branching_model_comparison")
 })
+
+test_that("branch points solve the Zimm-Stockmayer relation in both functions", {
+  points <- c(0, 0.5, 2, 10, 100, 1000)
+  g <- ((1 + points / 7)^0.5 + 4 * points / (9 * pi))^(-0.5)
+  expect_equal(measure_branching_frequency(g)$branches_per_molecule, points)
+
+  mw <- seq(1e5, 6e5, by = 1e5)
+  index <- measure_branching_index(
+    mw = mw,
+    rg = sqrt(g) * 20,
+    reference = data.frame(mw = mw, rg = 20),
+    method = "g"
+  )
+  expect_equal(index$branches_per_molecule, points)
+})
