@@ -603,7 +603,8 @@ bake.step_sec_mals <- function(object, new_data, ...) {
           0,
         injection_mass_rel_error = object$injection_mass_rel_error %||% 0,
         dn_dc_in_concentration = object$dn_dc_in_concentration %||% FALSE,
-        slice_rel_se = attr(output, "sec_slice_rel_se", exact = TRUE)
+        slice_rel_se = attr(output, "sec_slice_rel_se", exact = TRUE),
+        tail_info = attr(output, "sec_tail_info", exact = TRUE)
       )
       output <- .sec_tag_mw_curve(
         output,
@@ -675,7 +676,8 @@ bake.step_sec_mals <- function(object, new_data, ...) {
           0,
         injection_mass_rel_error = object$injection_mass_rel_error %||% 0,
         dn_dc_in_concentration = object$dn_dc_in_concentration %||% FALSE,
-        slice_rel_se = slice_rel_se
+        slice_rel_se = slice_rel_se,
+        tail_info = lapply(results, `[[`, "tail_info")
       )
       output <- .sec_tag_mw_curve(
         output,

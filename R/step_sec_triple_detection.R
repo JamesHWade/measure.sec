@@ -380,7 +380,8 @@ bake.step_sec_triple_detection <- function(object, new_data, ...) {
       0,
     injection_mass_rel_error = object$injection_mass_rel_error %||% 0,
     dn_dc_in_concentration = object$dn_dc_in_concentration %||% TRUE,
-    slice_rel_se = lapply(results, `[[`, "scatter_rel_se")
+    slice_rel_se = lapply(results, `[[`, "scatter_rel_se"),
+    tail_info = lapply(results, `[[`, "tail_info")
   )
   mw <- .sec_tag_mw_curve(
     curve("mw"),

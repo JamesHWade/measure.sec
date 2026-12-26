@@ -117,7 +117,8 @@
   calibration_constant_rel_error = 0,
   injection_mass_rel_error = 0,
   dn_dc_in_concentration = FALSE,
-  slice_rel_se = NULL
+  slice_rel_se = NULL,
+  tail_info = NULL
 ) {
   dn_dc_rel_error <- .sec_validate_rel_error(dn_dc_rel_error, "dn_dc_rel_error")
   calibration_constant_rel_error <- .sec_validate_rel_error(
@@ -142,7 +143,8 @@
     dn_dc_sensitivity = dn_dc_sensitivity,
     calibration_constant_rel_error = calibration_constant_rel_error,
     injection_mass_rel_error = injection_mass_rel_error,
-    slice_rel_se = slice_rel_se
+    slice_rel_se = slice_rel_se,
+    tail_info = tail_info
   )
 }
 
@@ -174,6 +176,7 @@
   model = NULL,
   calibration_error = NULL,
   reading_mw = NULL,
+  reading_signal = NULL,
   row_index = 1L
 ) {
   valid <- is.finite(slices$mw) & slices$mw > 0
@@ -208,17 +211,27 @@
   by_weight[weight == 0, ] <- 0
   with_dispersity <- function(x) cbind(x, dispersity = x[, "mw"] - x[, "mn"])
 
+  n_r <- length(readings)
+  ord_r <- order(readings)
+  x_ord <- readings[ord_r]
+  metric_names <- c("mn", "mw", "mz", "dispersity")
+
+  accumulate_readings <- function(left_mat, right_mat, left_idx) {
+    out <- matrix(0, nrow = n_r, ncol = 4L, dimnames = list(NULL, metric_names))
+    rs <- rowsum(rbind(left_mat, right_mat), c(left_idx, left_idx + 1L))
+    out[as.integer(rownames(rs)), ] <- rs
+    out
+  }
+
   # A boundary slice is interpolated between two readings, so its noise is
   # theirs. Collect every slice's effect on the reading it came from.
   shares <- .sec_reading_shares(slices$location[valid], readings)
-  by_reading <- rowsum(
-    rbind(
-      with_dispersity(by_weight) * width * (1 - shares$fraction),
-      with_dispersity(by_weight) * width * shares$fraction
-    ),
-    c(shares$left, shares$left + 1L)
+  W_grad <- accumulate_readings(
+    with_dispersity(by_weight) * width * (1 - shares$fraction),
+    with_dispersity(by_weight) * width * shares$fraction,
+    shares$left
   )
-  noise_variance <- colSums(by_reading^2) * noise^2
+  noise_variance <- colSums(W_grad^2) * noise^2
 
   abs_meta <- if (is.list(model)) model$absolute_uncertainty else NULL
 
@@ -233,42 +246,108 @@
       dispersity = 0
     )
 
-    # Per-slice random scattering/angular fit standard errors (independent across
-    # original readings, so they DO contribute to dispersity as well as Mn, Mw, Mz).
-    # Propagate gradients back to the original readings and sum shared boundary
-    # contributions before squaring, weighting by reading-to-slice MW ratios.
+    # Reading-level relative MW sensitivity d(ln avg) / d(ln M_r)
+    lower <- 1 - shares$fraction
+    upper <- shares$fraction
+    if (!is.null(reading_mw)) {
+      reading_mw_ord <- reading_mw[ord_r]
+      lower <- ifelse(
+        lower == 0 | !is.finite(reading_mw_ord[shares$left]),
+        0,
+        lower * reading_mw_ord[shares$left] / mw
+      )
+      upper <- ifelse(
+        upper == 0 | !is.finite(reading_mw_ord[shares$left + 1L]),
+        0,
+        upper * reading_mw_ord[shares$left + 1L] / mw
+      )
+    }
+    bm_disp <- with_dispersity(by_mass)
+    M_grad <- accumulate_readings(
+      bm_disp * lower,
+      bm_disp * upper,
+      shares$left
+    )
+
+    # Propagate fitted-tail sensitivities back to the trusted readings that
+    # generated the log-linear trend or interior interpolation in .sec_fill_curve().
+    tail_list <- abs_meta$tail_info
+    if (is.list(tail_list) && length(tail_list) >= row_index) {
+      ti <- tail_list[[row_index]]
+      if (
+        is.list(ti) &&
+          length(ti$trusted) == n_r &&
+          length(ti$filled) == n_r &&
+          any(ti$filled) &&
+          sum(ti$trusted) >= 5L
+      ) {
+        tr_ord <- ti$trusted[ord_r]
+        fl_ord <- ti$filled[ord_r]
+        fw_ord <- if (length(ti$fill_weight) == n_r) {
+          ti$fill_weight[ord_r]
+        } else {
+          as.numeric(tr_ord)
+        }
+        x_tr <- x_ord[tr_ord]
+        w_tr <- fw_ord[tr_ord]
+        ends_tr <- range(x_tr)
+        inside_fl <- fl_ord & x_ord > ends_tr[1] & x_ord < ends_tr[2]
+        outside_fl <- fl_ord & !inside_fl
+
+        if (any(outside_fl)) {
+          W_sum <- sum(w_tr)
+          centre <- sum(w_tr * x_tr) / W_sum
+          spread <- sum(w_tr * (x_tr - centre)^2)
+          if (
+            is.finite(W_sum) && W_sum > 0 && is.finite(spread) && spread > 0
+          ) {
+            S0 <- colSums(M_grad[outside_fl, , drop = FALSE])
+            S1 <- colSums(
+              M_grad[outside_fl, , drop = FALSE] * (x_ord[outside_fl] - centre)
+            )
+            M_grad[tr_ord, ] <- M_grad[tr_ord, ] +
+              outer(w_tr / W_sum, S0) +
+              outer(w_tr * (x_tr - centre) / spread, S1)
+            M_grad[outside_fl, ] <- 0
+          }
+        }
+        if (any(inside_fl)) {
+          tr_idx <- which(tr_ord)
+          for (j in which(inside_fl)) {
+            pos <- findInterval(x_ord[j], x_tr)
+            if (pos >= 1L && pos < length(tr_idx)) {
+              iL <- tr_idx[pos]
+              iR <- tr_idx[pos + 1L]
+              frac <- (x_ord[j] - x_ord[iL]) / (x_ord[iR] - x_ord[iL])
+              M_grad[iL, ] <- M_grad[iL, ] + (1 - frac) * M_grad[j, ]
+              M_grad[iR, ] <- M_grad[iR, ] + frac * M_grad[j, ]
+              M_grad[j, ] <- 0
+            }
+          }
+        }
+      }
+    }
+
+    # Per-reading random scattering/angular fit standard errors (independent
+    # across original readings, contributing to dispersity as well as Mn/Mw/Mz).
     slice_se_list <- abs_meta$slice_rel_se
     if (is.list(slice_se_list) && length(slice_se_list) >= row_index) {
       se_readings <- slice_se_list[[row_index]]
-      if (is.numeric(se_readings) && length(se_readings) == length(readings)) {
-        ord_r <- order(readings)
+      if (is.numeric(se_readings) && length(se_readings) == n_r) {
         se_ord <- se_readings[ord_r]
         se_ord[!is.finite(se_ord) | se_ord < 0] <- 0
-        lower <- 1 - shares$fraction
-        upper <- shares$fraction
-        if (!is.null(reading_mw)) {
-          reading_mw_ord <- reading_mw[ord_r]
-          lower <- ifelse(
-            lower == 0 | !is.finite(reading_mw_ord[shares$left]),
-            0,
-            lower * reading_mw_ord[shares$left] / mw
-          )
-          upper <- ifelse(
-            upper == 0 | !is.finite(reading_mw_ord[shares$left + 1L]),
-            0,
-            upper * reading_mw_ord[shares$left + 1L] / mw
-          )
-        }
-        bm_disp <- with_dispersity(by_mass)
-        by_reading_se <- rowsum(
-          rbind(
-            bm_disp * lower * se_ord[shares$left],
-            bm_disp * upper * se_ord[shares$left + 1L]
-          ),
-          c(shares$left, shares$left + 1L)
-        )
-        calibration_variance <- calibration_variance + colSums(by_reading_se^2)
+        calibration_variance <- calibration_variance +
+          colSums((M_grad * se_ord)^2)
       }
+    }
+
+    # Concentration detector noise enters both slice weights (W_grad) and
+    # measured absolute slice molar masses M_r ~ 1/c_r (d ln M_r / dc_r = -1/c_r).
+    if (!is.null(reading_signal) && length(reading_signal) == n_r) {
+      c_ord <- reading_signal[ord_r]
+      inv_c <- ifelse(is.finite(c_ord) & c_ord > 0, 1 / c_ord, 0)
+      C_grad <- W_grad - M_grad * inv_c
+      noise_variance <- colSums(C_grad^2) * noise^2
     }
   } else {
     covariance <- if (is.null(calibration_error)) {

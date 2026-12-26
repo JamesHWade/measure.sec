@@ -192,7 +192,14 @@
   if (any(inside)) {
     filled[inside] <- exp(stats::approx(x, y, location[inside])$y)
   }
-  list(value = filled, filled = missing)
+  fill_weight <- rep(0, length(value))
+  fill_weight[trusted] <- weight
+  list(
+    value = filled,
+    filled = missing,
+    trusted = trusted,
+    fill_weight = fill_weight
+  )
 }
 
 #' Keep trusted slices only in runs that hold a real share of the mass
@@ -419,6 +426,11 @@
     rg = hide(rg) * 1e7,
     rh = hide(rh) * 1e7,
     scatter_rel_se = scatter_rel_se,
+    tail_info = list(
+      trusted = mw_trusted,
+      filled = mw_curve$filled,
+      fill_weight = mw_curve$fill_weight
+    ),
     summary = tibble::tibble(
       mw_area = area_mw,
       mz_area = sum((signal * mw * width)[used & is.finite(mw)]) /
@@ -493,5 +505,6 @@
     )
   }))
   attr(out, "sec_slice_rel_se") <- lapply(results, `[[`, "scatter_rel_se")
+  attr(out, "sec_tail_info") <- lapply(results, `[[`, "tail_info")
   out
 }

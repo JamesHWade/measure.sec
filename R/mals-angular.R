@@ -411,6 +411,15 @@
     rg = rg_final,
     mw_se = ifelse(mw_trusted, mw_se, NA_real_),
     rg_se = ifelse(mw_trusted & !iso_slice, rg_se, NA_real_),
+    tail_info = list(
+      trusted = mw_trusted,
+      filled = if (identical(tails, "fit")) {
+        mw_curve$filled
+      } else {
+        rep(FALSE, n)
+      },
+      fill_weight = mw_curve$fill_weight
+    ),
     summary = tibble::tibble(
       formalism = formalism,
       fit_order = as.integer(fit_order),
