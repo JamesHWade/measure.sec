@@ -382,6 +382,7 @@ bake.step_sec_triple_detection <- function(object, new_data, ...) {
     dn_dc_in_concentration = object$dn_dc_in_concentration %||% TRUE,
     slice_rel_se = lapply(results, `[[`, "scatter_rel_se"),
     virial_gamma = lapply(results, `[[`, "virial_gamma"),
+    size_beta = lapply(results, `[[`, "size_beta"),
     tail_info = lapply(results, `[[`, "tail_info")
   )
   mw <- .sec_tag_mw_curve(

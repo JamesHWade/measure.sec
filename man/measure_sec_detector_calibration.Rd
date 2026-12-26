@@ -85,7 +85,8 @@ standard's certified \code{mw} (default \code{0}).}
 
 \item{standard_mass_rel_error}{Optional relative standard uncertainty of the
 standard's \code{injection_mass} (default \code{0}). Cancels in the ratio of
-scattering to RI constants when both detectors are calibrated together.}
+scattering to RI constants when \code{second_virial = 0}, and otherwise
+propagates through the nonlinear virial correction.}
 
 \item{standard_dn_dc_rel_error}{Optional relative standard uncertainty of the
 standard's \code{dn_dc} (default \code{0}).}

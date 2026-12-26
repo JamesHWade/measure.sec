@@ -119,6 +119,7 @@
   dn_dc_in_concentration = FALSE,
   slice_rel_se = NULL,
   virial_gamma = NULL,
+  size_beta = NULL,
   tail_info = NULL
 ) {
   dn_dc_rel_error <- .sec_validate_rel_error(dn_dc_rel_error, "dn_dc_rel_error")
@@ -147,6 +148,7 @@
     injection_mass_rel_error = injection_mass_rel_error,
     slice_rel_se = slice_rel_se,
     virial_gamma = virial_gamma,
+    size_beta = size_beta,
     tail_info = tail_info
   )
 }
@@ -347,17 +349,35 @@
     } else {
       rep(1, n_r)
     }
+    beta_list <- abs_meta$size_beta
+    beta_ord <- if (
+      is.list(beta_list) &&
+        length(beta_list) >= row_index &&
+        is.numeric(beta_list[[row_index]]) &&
+        length(beta_list[[row_index]]) == n_r
+    ) {
+      b <- beta_list[[row_index]][ord_r]
+      ifelse(is.finite(b) & b > -1 & b <= 0, b, 0)
+    } else {
+      rep(0, n_r)
+    }
+    size_amp <- 1 / pmax(1 + beta_ord, 1e-6)
     cal_err <- abs_meta$calibration_constant_rel_error %||% 0
     dndc_err <- abs_meta$dn_dc_rel_error %||% 0
     mass_err <- abs_meta$injection_mass_rel_error %||% 0
     dndc_in_c <- isTRUE(abs_meta$dn_dc_in_concentration) ||
       identical(abs_meta$dn_dc_sensitivity, 1)
 
-    g_cal <- colSums(M_grad * gamma_ord)
+    g_cal <- colSums(M_grad * (gamma_ord * size_amp))
     g_dndc <- colSums(
-      M_grad * if (dndc_in_c) (2 * gamma_ord - 1) else (2 * gamma_ord)
+      M_grad *
+        if (dndc_in_c) {
+          (2 * gamma_ord - 1 + beta_ord) * size_amp
+        } else {
+          (2 * gamma_ord) * size_amp
+        }
     )
-    g_mass <- colSums(M_grad)
+    g_mass <- colSums(M_grad * ((1 - beta_ord) * size_amp))
     calibration_variance <- (g_cal * cal_err)^2 +
       (g_dndc * dndc_err)^2 +
       (g_mass * mass_err)^2
@@ -376,11 +396,12 @@
     }
 
     # Concentration detector noise enters both slice weights (W_grad) and
-    # measured absolute slice molar masses M_r ~ 1/c_r (d ln M_r / dc_r = -1/c_r).
+    # measured absolute slice molar masses M_r ~ 1/c_r (with size-solver
+    # coupling d ln M_r / d c_r = -((1 - beta_r) / (1 + beta_r)) / c_r).
     if (!is.null(reading_signal) && length(reading_signal) == n_r) {
       c_ord <- reading_signal[ord_r]
       inv_c <- ifelse(is.finite(c_ord) & c_ord > 0, 1 / c_ord, 0)
-      C_grad <- W_grad - M_grad * inv_c
+      C_grad <- W_grad - M_grad * ((1 - beta_ord) * size_amp * inv_c)
       noise_variance <- colSums(C_grad^2) * noise^2
     }
   } else {

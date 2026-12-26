@@ -65,6 +65,42 @@
   ifelse(x < 1e-3, 1 - x / 3 + x^2 / 12, 2 * (exp(-x) - 1 + x) / x^2)
 }
 
+#' Log-derivative d(log P) / d(log M) of the Debye form factor at fixed IV
+#'
+#' Since Rg ~ (iv * M)^(1/3) and x = (q * Rg)^2 ~ M^(2/3),
+#' d(log P) / d(log M) = (2 / 3) * (x * P'(x) / P(x)), strictly in (-2/3, 0].
+#' @noRd
+.sec_form_factor_dlog_dlog_mw <- function(
+  rg,
+  angle,
+  solvent_ri,
+  wavelength_cm
+) {
+  q <- 4 * pi * solvent_ri / wavelength_cm * sin(angle * pi / 360)
+  x <- (q * rg)^2
+  out <- rep(0, length(x))
+  ok <- is.finite(x) & x > 0
+  if (!any(ok)) {
+    return(out)
+  }
+  xo <- x[ok]
+  small <- xo < 1e-3
+  dlog_dx <- numeric(length(xo))
+  if (any(small)) {
+    xs <- xo[small]
+    p_s <- 1 - xs / 3 + xs^2 / 12
+    dp_s <- -1 / 3 + xs / 6 - xs^2 / 20
+    dlog_dx[small] <- xs * dp_s / p_s
+  }
+  if (!all(small)) {
+    xl <- xo[!small]
+    ex <- exp(-xl)
+    dlog_dx[!small] <- xl * (1 - ex) / (ex - 1 + xl) - 2
+  }
+  out[ok] <- (2 / 3) * dlog_dx
+  out
+}
+
 #' Solve molar mass at each slice from one or more angles
 #'
 #' Finds the M that best explains all scattering readings, given that particles
@@ -299,6 +335,8 @@
   iv <- NULL
   iv_curve <- NULL
   iv_trusted <- rep(FALSE, n)
+  noise_sp <- 0
+  smooth_sp <- NULL
   if (!is.null(specific_viscosity)) {
     sp <- specific_viscosity
     reduced <- if (single_point) {
@@ -306,10 +344,11 @@
     } else {
       sp
     }
+    noise_sp <- .sec_reading_sd(sp[kept])
     smooth_sp <- smooth(sp)
     raw_iv <- reduced / concentration
     error_iv <- sqrt(
-      error_c^2 + (.sec_reading_sd(sp[kept]) / smooth_sp)^2
+      error_c^2 + (noise_sp / smooth_sp)^2
     )
     iv_trusted <- base &
       is.finite(raw_iv) &
@@ -421,19 +460,72 @@
   # Areas and sizes above use the trend either way. This only hides it.
   shown <- if (identical(tails, "fit")) rep(TRUE, n) else mw_trusted
   hide <- function(x) ifelse(shown, x, NA_real_)
-  virial_gamma <- if (second_virial != 0) {
-    g <- 1 + 2 * second_virial * concentration * solved$mw
-    ifelse(mw_trusted & is.finite(g) & g > 0, g, 1)
-  } else {
-    rep(1, n)
-  }
 
-  # Pure scattering-detector random relative SE per reading, scaled by virial
-  # amplification gamma = K / (K - 2 * A2 * R) = 1 + 2 * A2 * c * M
-  # (concentration noise is propagated separately in .sec_mw_uncertainty()).
+  # Propagate per-angle detector noise, virial amplification gamma_j =
+  # 1 / (1 - 2 * A2 * R_j / K), and iterative size-correction feedback
+  # 1 / (1 + d(log P) / d(log M)) through the weighted solver.
+  scale_r <- max(vapply(rayleigh, function(r) max(r, 0, na.rm = TRUE), 0))
+  noise_eff <- pmax(noise_r, 1e-6 * scale_r)
+  expected_ref <- smooth_r[[which.min(angle)]]
+  sum_wp2 <- rep(0, n)
+  sum_wpe <- rep(0, n)
+  sum_wp2_gamma <- rep(0, n)
+  sum_wp2_beta <- rep(0, n)
+  var_num <- rep(0, n)
+  for (j in seq_along(rayleigh)) {
+    p_j <- solved$form[[j]]
+    r_sm_j <- pmax(smooth_r[[j]], 0)
+    denom_j <- 1 - 2 * second_virial * r_sm_j / optical_constant
+    gamma_j <- if (second_virial != 0) {
+      ifelse(is.finite(denom_j) & denom_j > 0, 1 / denom_j, 1)
+    } else {
+      rep(1, n)
+    }
+    excess_sm_j <- r_sm_j * gamma_j
+    model_err_j <- 0.2 * (1 - p_j) * abs(expected_ref)
+    w_j <- 1 / (noise_eff[j]^2 + model_err_j^2)
+    beta_j <- if (!is.null(iv)) {
+      .sec_form_factor_dlog_dlog_mw(rg, angle[j], solvent_ri, wavelength_cm)
+    } else {
+      rep(0, n)
+    }
+    wp2 <- w_j * p_j^2
+    sum_wp2 <- sum_wp2 + wp2
+    sum_wpe <- sum_wpe + w_j * p_j * excess_sm_j
+    sum_wp2_gamma <- sum_wp2_gamma + wp2 * gamma_j
+    sum_wp2_beta <- sum_wp2_beta + wp2 * beta_j
+    var_num <- var_num + (w_j * p_j * gamma_j^2 * noise_r[j])^2
+  }
+  valid_w <- is.finite(sum_wp2) & sum_wp2 > 0
+  virial_gamma <- ifelse(
+    mw_trusted & valid_w & is.finite(sum_wp2_gamma / sum_wp2),
+    sum_wp2_gamma / sum_wp2,
+    1
+  )
+  size_beta <- ifelse(
+    mw_trusted & valid_w & is.finite(sum_wp2_beta / sum_wp2),
+    sum_wp2_beta / sum_wp2,
+    0
+  )
+  size_amp <- 1 / pmax(1 + size_beta, 1e-6)
+  signal_sm <- ifelse(valid_w, sum_wpe / sum_wp2, NA_real_)
+  rel_se_r <- ifelse(
+    valid_w & is.finite(signal_sm) & signal_sm > 0,
+    size_amp * sqrt(var_num) / (sum_wp2 * signal_sm),
+    NA_real_
+  )
+  rel_se_visc <- if (!is.null(iv) && is.finite(noise_sp) && noise_sp > 0) {
+    ifelse(
+      iv_trusted & is.finite(smooth_sp) & smooth_sp > 0,
+      abs(size_beta) * size_amp * noise_sp / smooth_sp,
+      0
+    )
+  } else {
+    rep(0, n)
+  }
   scatter_rel_se <- ifelse(
-    mw_trusted & is.finite(precision) & precision > 0,
-    virial_gamma / precision,
+    mw_trusted & is.finite(rel_se_r) & rel_se_r >= 0,
+    sqrt(rel_se_r^2 + rel_se_visc^2),
     NA_real_
   )
 
@@ -444,6 +536,7 @@
     rh = hide(rh) * 1e7,
     scatter_rel_se = scatter_rel_se,
     virial_gamma = virial_gamma,
+    size_beta = size_beta,
     tail_info = list(
       trusted = mw_trusted,
       filled = mw_curve$filled,
