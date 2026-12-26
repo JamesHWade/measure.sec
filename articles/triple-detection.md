@@ -17,6 +17,12 @@ detectors. The current
 step returns a single-angle estimate; absolute values require a
 calibrated detector and concentration with declared units.
 
+For a refractive index detector, light scattering and a viscometer on
+one instrument, start with [Calibrated triple
+detection](https://jameshwade.github.io/measure.sec/articles/calibrated-triple-detection.md).
+It derives detector constants and delays from a standard and corrects
+90-degree scattering for molecular size.
+
 For a runnable delay correction using the package’s raw example data,
 see the [Tutorial: triple detection from raw
 data](https://jameshwade.github.io/measure.sec/articles/tutorial-triple-detection.md).

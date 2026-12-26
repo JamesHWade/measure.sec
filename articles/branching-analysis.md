@@ -110,7 +110,7 @@ print(g_result)
 #> MW Range: 100000 - 100000
 #> g (Rg ratio): 0.627 - 0.627 (mean: 0.627)
 #> 
-#> Estimated branches/molecule: 2.6 - 2.6
+#> Estimated branches/molecule: 7.7 - 7.7
 #> 
 #> # A tibble: 1 × 2
 #>       mw     g

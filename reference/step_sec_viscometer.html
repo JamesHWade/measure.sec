@@ -25,6 +25,7 @@ at each elution point."><meta property="og:image" content="https://jameshwade.gi
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-guides" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Guides</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-guides"><li><h6 class="dropdown-header" data-toc-skip>How-to Guides</h6></li>
     <li><a class="dropdown-item" href="../articles/detector-qualification.html">Detector Units and Clipping</a></li>
+    <li><a class="dropdown-item" href="../articles/calibrated-triple-detection.html">Calibrated Triple Detection</a></li>
     <li><a class="dropdown-item" href="../articles/triple-detection.html">Multi-Detector SEC</a></li>
     <li><a class="dropdown-item" href="../articles/mals-detection.html">MALS Detection</a></li>
     <li><a class="dropdown-item" href="../articles/lals-rals-detection.html">LALS/RALS Detection</a></li>
@@ -94,7 +95,10 @@ at each elution point.</p>
 <dt id="arg-ip-col">ip_col<a class="anchor" aria-label="anchor" href="#arg-ip-col"></a></dt>
 <dd><p>Name of the inlet pressure (IP) measure column. If <code>NULL</code>,
 assumes a single-capillary viscometer where DP is directly proportional
-to specific viscosity.</p></dd>
+to specific viscosity.
+Both pressures must be in the same unit. The step warns when DP exceeds a
+quarter of IP, which a dilute polymer cannot cause: some software exports DP
+in Pa or mV and IP in kPa.</p></dd>
 
 
 <dt id="arg-output-col">output_col<a class="anchor" aria-label="anchor" href="#arg-output-col"></a></dt>
@@ -165,6 +169,7 @@ this step.</p>
 <code><a href="step_sec_mals.html">step_sec_mals()</a></code>,
 <code><a href="step_sec_rals.html">step_sec_rals()</a></code>,
 <code><a href="step_sec_ri.html">step_sec_ri()</a></code>,
+<code><a href="step_sec_triple_detection.html">step_sec_triple_detection()</a></code>,
 <code><a href="step_sec_uv.html">step_sec_uv()</a></code></p></div>
     </div>
 

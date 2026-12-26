@@ -43,6 +43,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-guides">
 <li><h6 class="dropdown-header" data-toc-skip>How-to Guides</h6></li>
     <li><a class="dropdown-item" href="../articles/detector-qualification.html">Detector Units and Clipping</a></li>
+    <li><a class="dropdown-item" href="../articles/calibrated-triple-detection.html">Calibrated Triple Detection</a></li>
     <li><a class="dropdown-item" href="../articles/triple-detection.html">Multi-Detector SEC</a></li>
     <li><a class="dropdown-item" href="../articles/mals-detection.html">MALS Detection</a></li>
     <li><a class="dropdown-item" href="../articles/lals-rals-detection.html">LALS/RALS Detection</a></li>
@@ -163,7 +164,7 @@ calculation.</p>
 <span><span class="va">target_mw</span> <span class="op">&lt;-</span> <span class="fl">66430</span> <span class="co"># g/mol</span></span>
 <span><span class="va">lambda_cm</span> <span class="op">&lt;-</span> <span class="fl">670e-7</span></span>
 <span><span class="va">optical_constant</span> <span class="op">&lt;-</span> <span class="fl">4</span> <span class="op">*</span> <span class="va">pi</span><span class="op">^</span><span class="fl">2</span> <span class="op">*</span> <span class="fl">1.333</span><span class="op">^</span><span class="fl">2</span> <span class="op">*</span> <span class="va">dn_dc</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span></span>
-<span>  <span class="op">(</span><span class="fl">6.022e23</span> <span class="op">*</span> <span class="va">lambda_cm</span><span class="op">^</span><span class="fl">4</span><span class="op">)</span></span>
+<span>  <span class="op">(</span><span class="fl">6.02214076e23</span> <span class="op">*</span> <span class="va">lambda_cm</span><span class="op">^</span><span class="fl">4</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">channel</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">values</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/new_measure_list.html" class="external-link">new_measure_list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://jameshwade.github.io/measure/reference/new_measure_tbl.html" class="external-link">new_measure_tbl</a></span><span class="op">(</span><span class="va">time_min</span>, <span class="va">values</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
@@ -373,7 +374,7 @@ MW</li>
 <span><span class="co"># from nm to cm, and dn/dc is in mL/g (= cm^3/g).</span></span>
 <span><span class="va">lambda_cm</span> <span class="op">&lt;-</span> <span class="va">wavelength</span> <span class="op">*</span> <span class="fl">1e-7</span></span>
 <span><span class="va">K</span> <span class="op">&lt;-</span> <span class="fl">4</span> <span class="op">*</span> <span class="va">pi</span><span class="op">^</span><span class="fl">2</span> <span class="op">*</span> <span class="va">solvent_ri</span><span class="op">^</span><span class="fl">2</span> <span class="op">*</span> <span class="va">dn_dc_bsa</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span></span>
-<span>  <span class="op">(</span><span class="fl">6.022e23</span> <span class="op">*</span> <span class="va">lambda_cm</span><span class="op">^</span><span class="fl">4</span><span class="op">)</span></span>
+<span>  <span class="op">(</span><span class="fl">6.02214076e23</span> <span class="op">*</span> <span class="va">lambda_cm</span><span class="op">^</span><span class="fl">4</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># For a measured raw_signal of 0.5, solve the API equation for the constant.</span></span>
 <span><span class="va">raw_signal</span> <span class="op">&lt;-</span> <span class="fl">0.5</span></span>

@@ -23,7 +23,8 @@ step_sec_rals(
   trained = FALSE,
   skip = FALSE,
   id = recipes::rand_id("sec_rals"),
-  concentration_unit = NULL
+  concentration_unit = NULL,
+  tails = c("fit", "none")
 )
 ```
 
@@ -105,6 +106,15 @@ step_sec_rals(
   tag, baked curves must retain it. An explicit unit permits untagged
   baked curves, but any recorded tag must agree.
 
+- tails:
+
+  What to do with slices too noisy to give a molecular weight. `"fit"`
+  continues the straight-line trend of log(M) against elution from the
+  trusted slices, so that
+  [`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
+  can use the whole peak. `"none"` leaves them missing. The step warns
+  when more than 10% of the mass depends on the trend.
+
 ## Value
 
 An updated recipe with the new step added.
@@ -130,6 +140,7 @@ Other sec-detectors:
 [`step_sec_lals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_lals.md),
 [`step_sec_mals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mals.md),
 [`step_sec_ri()`](https://jameshwade.github.io/measure.sec/reference/step_sec_ri.md),
+[`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md),
 [`step_sec_uv()`](https://jameshwade.github.io/measure.sec/reference/step_sec_uv.md),
 [`step_sec_viscometer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_viscometer.md)
 

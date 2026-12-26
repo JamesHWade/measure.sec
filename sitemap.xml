@@ -4,6 +4,7 @@
 <url><loc>https://jameshwade.github.io/measure.sec/LICENSE-text.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/LICENSE.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/articles/branching-analysis.html</loc></url>
+<url><loc>https://jameshwade.github.io/measure.sec/articles/calibrated-triple-detection.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/articles/calibration-management.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/articles/copolymer-analysis.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/articles/detector-qualification.html</loc></url>
@@ -45,6 +46,7 @@
 <url><loc>https://jameshwade.github.io/measure.sec/reference/measure_sec_asymmetry.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/measure_sec_column_performance.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/measure_sec_compare.html</loc></url>
+<url><loc>https://jameshwade.github.io/measure.sec/reference/measure_sec_detector_calibration.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/measure_sec_plate_count.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/measure_sec_recovery.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/measure_sec_report.html</loc></url>
@@ -82,6 +84,7 @@
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_concentration.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_conventional_cal.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_dad.html</loc></url>
+<url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_detector_broadening.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_detector_delay.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_dls.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_exclude_regions.html</loc></url>
@@ -100,6 +103,7 @@
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_protein.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_rals.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_ri.html</loc></url>
+<url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_universal_cal.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_uv.html</loc></url>
 <url><loc>https://jameshwade.github.io/measure.sec/reference/step_sec_uv_ri_ratio.html</loc></url>

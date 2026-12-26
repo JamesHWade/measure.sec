@@ -39,12 +39,18 @@ Recipe steps for SEC detector signal processing
   : Low-Angle Light Scattering Processing for SEC
 - [`step_sec_rals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_rals.md)
   : Right-Angle Light Scattering Processing for SEC
+- [`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md)
+  : Triple detection: molecular weight, viscosity and size at each slice
 - [`step_sec_dls()`](https://jameshwade.github.io/measure.sec/reference/step_sec_dls.md)
   : Dynamic Light Scattering Processing for SEC
 - [`step_sec_viscometer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_viscometer.md)
   : Differential Viscometer Processing for SEC
 - [`step_sec_detector_delay()`](https://jameshwade.github.io/measure.sec/reference/step_sec_detector_delay.md)
   : Correct Inter-Detector Elution Delays
+- [`step_sec_detector_broadening()`](https://jameshwade.github.io/measure.sec/reference/step_sec_detector_broadening.md)
+  : Match peak broadening between detectors
+- [`measure_sec_detector_calibration()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_detector_calibration.md)
+  : Calibrate SEC detectors with a narrow standard
 
 ## Signal Processing
 

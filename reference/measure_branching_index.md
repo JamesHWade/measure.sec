@@ -94,11 +94,12 @@ The relationship between g and g' depends on polymer architecture:
 
 where epsilon ~ 0.5-1.5 depending on branching type.
 
-**Zimm-Stockmayer Model (random branching):** \$\$g = \frac{6}{n_b}
-\left\[ \frac{1}{2} + \frac{(2 + n_b)^{1/2} - 1 - n_b/2}{n_b}
-\right\]\$\$
+**Zimm-Stockmayer Model (random branching):** \$\$g = \left\[\left(1 +
+\frac{n_b}{7}\right)^{1/2} + \frac{4n_b}{9\pi}\right\]^{-1/2}\$\$
 
-where n_b is the number of branch points per molecule.
+where n_b is the average number of trifunctional branch points per
+molecule. `branches_per_molecule` solves this for n_b; it is 0 where g
+is 1 or more.
 
 ## See also
 

@@ -536,6 +536,12 @@ prepped_multi <- prep(rec_multi)
 #> ℹ 3335 of 20010 signal points (16.7%) were set to zero.
 #> ℹ Column "ri": maximum negative share of absolute sampled signal area was 3.4%
 #>   in row 1.
+#> Warning: Light scattering gave no molecular weight for 1 injection.
+#> ℹ No slice had enough scattering and concentration signal together. Check
+#>   delays, baselines and calibration.
+#> Warning: In 1 injection the molecular weight of up to 18% of the mass is extrapolated.
+#> ✖ Signals there are too weak. Mn and Mz depend on the extrapolation most.
+#> ℹ Inject more, or average repeat runs.
 result_multi <- bake(prepped_multi, new_data = NULL)
 
 # View multi-detector results
@@ -788,7 +794,7 @@ print(g)
 #> MW Range: 100000 - 500000
 #> g (Rg ratio): 0.610 - 0.694 (mean: 0.666)
 #> 
-#> Estimated branches/molecule: 2.1 - 2.7
+#> Estimated branches/molecule: 5.3 - 8.5
 #> 
 #> # A tibble: 3 × 2
 #>       mw     g
@@ -896,6 +902,12 @@ prepped_complete <- prep(rec_complete)
 #> ℹ 3335 of 20010 signal points (16.7%) were set to zero.
 #> ℹ Column "ri": maximum negative share of absolute sampled signal area was 3.4%
 #>   in row 1.
+#> Warning: Light scattering gave no molecular weight for 1 injection.
+#> ℹ No slice had enough scattering and concentration signal together. Check
+#>   delays, baselines and calibration.
+#> Warning: In 1 injection the molecular weight of up to 18% of the mass is extrapolated.
+#> ✖ Signals there are too weak. Mn and Mz depend on the extrapolation most.
+#> ℹ Inject more, or average repeat runs.
 result_complete <- bake(prepped_complete, new_data = NULL)
 
 # View processed results

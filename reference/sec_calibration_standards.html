@@ -23,6 +23,7 @@ weights, retention data and Mark-Houwink parameters for calibration examples."><
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-guides" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Guides</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-guides"><li><h6 class="dropdown-header" data-toc-skip>How-to Guides</h6></li>
     <li><a class="dropdown-item" href="../articles/detector-qualification.html">Detector Units and Clipping</a></li>
+    <li><a class="dropdown-item" href="../articles/calibrated-triple-detection.html">Calibrated Triple Detection</a></li>
     <li><a class="dropdown-item" href="../articles/triple-detection.html">Multi-Detector SEC</a></li>
     <li><a class="dropdown-item" href="../articles/mals-detection.html">MALS Detection</a></li>
     <li><a class="dropdown-item" href="../articles/lals-rals-detection.html">LALS/RALS Detection</a></li>
@@ -107,13 +108,13 @@ weights, retention data and Mark-Houwink parameters for calibration examples.</p
 <dd><p>Numeric. Peak retention volume in mL</p></dd>
 
 <dt>k_value</dt>
-<dd><p>Numeric. Mark-Houwink K constant in mL/g</p></dd>
+<dd><p>Numeric. Mark-Houwink K constant in dL/g</p></dd>
 
 <dt>a_value</dt>
 <dd><p>Numeric. Mark-Houwink exponent (alpha)</p></dd>
 
 <dt>intrinsic_viscosity</dt>
-<dd><p>Numeric. Intrinsic viscosity in mL/g</p></dd>
+<dd><p>Numeric. Intrinsic viscosity in dL/g</p></dd>
 
 <dt>log_hydrodynamic_vol</dt>
 <dd><p>Numeric. log10(M * [eta]) for universal calibration</p></dd>
@@ -148,8 +149,8 @@ calibration. Use certificate values for a real standard; these synthetic
 values do not qualify a calibration or instrument.</p>
 <p><strong>Polymer Types:</strong></p><ul><li><p>16 polystyrene standards (162 Da to 3,150,000 Da)</p></li>
 <li><p>10 PMMA standards (602 Da to 1,190,000 Da)</p></li>
-</ul><p><strong>Mark-Houwink Parameters (THF, 35°C):</strong></p><ul><li><p>Polystyrene: K = 0.000141 mL/g, a = 0.700</p></li>
-<li><p>PMMA: K = 0.000128 mL/g, a = 0.690</p></li>
+</ul><p><strong>Mark-Houwink Parameters (THF, 35°C):</strong></p><ul><li><p>Polystyrene: K = 0.000141 dL/g, a = 0.700</p></li>
+<li><p>PMMA: K = 0.000128 dL/g, a = 0.690</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -170,6 +171,7 @@ values do not qualify a calibration or instrument.</p>
 <code><a href="sec_triple_detect.html">sec_triple_detect</a></code></p>
 <p>Other sec-calibration:
 <code><a href="load_sec_calibration.html">load_sec_calibration()</a></code>,
+<code><a href="measure_sec_detector_calibration.html">measure_sec_detector_calibration()</a></code>,
 <code><a href="save_sec_calibration.html">save_sec_calibration()</a></code>,
 <code><a href="sec_pmma_standards.html">sec_pmma_standards</a></code>,
 <code><a href="sec_ps_standards.html">sec_ps_standards</a></code>,

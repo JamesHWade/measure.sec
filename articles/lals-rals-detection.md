@@ -74,7 +74,7 @@ dn_dc <- 0.185 # mL/g
 target_mw <- 66430 # g/mol
 lambda_cm <- 670e-7
 optical_constant <- 4 * pi^2 * 1.333^2 * dn_dc^2 /
-  (6.022e23 * lambda_cm^4)
+  (6.02214076e23 * lambda_cm^4)
 
 channel <- function(values) {
   new_measure_list(list(new_measure_tbl(time_min, values)))
@@ -263,7 +263,7 @@ wavelength <- 670
 # from nm to cm, and dn/dc is in mL/g (= cm^3/g).
 lambda_cm <- wavelength * 1e-7
 K <- 4 * pi^2 * solvent_ri^2 * dn_dc_bsa^2 /
-  (6.022e23 * lambda_cm^4)
+  (6.02214076e23 * lambda_cm^4)
 
 # For a measured raw_signal of 0.5, solve the API equation for the constant.
 raw_signal <- 0.5

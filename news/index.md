@@ -2,6 +2,51 @@
 
 ## measure.sec 0.0.0.9000
 
+- [`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md)
+  reports the molecular weight from each scattering angle (`mw_by_angle`
+  in the summary) and warns when they differ by more than 10%.
+  [`step_sec_viscometer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_viscometer.md)
+  warns when its two pressures cannot be in the same unit.
+
+- [`measure_branching_index()`](https://jameshwade.github.io/measure.sec/reference/measure_branching_index.md)
+  counts branch points with the Zimm-Stockmayer relation. It used a
+  linear shortcut that gave less than half the branch points at g = 0.7,
+  and disagreed with
+  [`measure_branching_frequency()`](https://jameshwade.github.io/measure.sec/reference/measure_branching_frequency.md).
+  That function no longer stops counting at 100 branch points.
+
+- New
+  [`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md)
+  combines a concentration curve, light scattering at one or two angles
+  and a viscometer. It returns molecular weight, intrinsic viscosity,
+  radius of gyration and hydrodynamic radius at each slice. Viscosity
+  corrects 90-degree scattering for molecular size; without that, Mw was
+  18% low at 500,000 g/mol and 45% low at 2 million in simulated
+  samples.
+
+- New
+  [`measure_sec_detector_calibration()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_detector_calibration.md)
+  derives detector constants, delay volumes and unequal peak broadening
+  from one narrow standard. New
+  [`step_sec_detector_broadening()`](https://jameshwade.github.io/measure.sec/reference/step_sec_detector_broadening.md)
+  applies the last.
+
+- [`step_sec_lals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_lals.md),
+  [`step_sec_rals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_rals.md)
+  and
+  [`step_sec_mals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mals.md)
+  now give a molecular weight across the whole integration window. They
+  used to leave weak slices missing, and
+  [`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
+  then stopped with an error. Weak slices follow the trend of the
+  trusted ones; set `tails = "none"` to leave them missing. The steps
+  warn when more than 10% of the mass depends on the trend.
+
+- The Mark-Houwink constants and intrinsic viscosities of the bundled
+  standards are in dL/g. The documentation said mL/g.
+  [`plot_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/plot_sec_conformation.md)
+  now labels viscosity with the unit of the data instead of always mL/g.
+
 - SEC windows and uncertainties now allow for detectors that filter
   their output. Neighbouring readings of such a detector move together,
   so their differences understate the noise: by 3 to 200 times in the

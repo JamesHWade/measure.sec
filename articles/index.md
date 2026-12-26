@@ -17,6 +17,8 @@ Task-oriented guides for specific applications
 
 - [Qualify SEC detector units, delays and clipped
   signal](https://jameshwade.github.io/measure.sec/articles/detector-qualification.md):
+- [Calibrated triple detection: RI, light scattering and
+  viscometer](https://jameshwade.github.io/measure.sec/articles/calibrated-triple-detection.md):
 - [Multi-Detector SEC: Detector Integration and
   Workflows](https://jameshwade.github.io/measure.sec/articles/triple-detection.md):
 - [Multi-Angle Light Scattering (MALS) for Absolute Molecular

@@ -190,6 +190,9 @@ prepped_mals <- prep(rec_mals)
 #> ℹ 2222 of 14007 signal points (15.9%) were set to zero.
 #> ℹ Column "ri": maximum negative share of absolute sampled signal area was 2% in
 #>   row 4.
+#> Warning: In 2 injections the molecular weight of up to 28% of the mass is extrapolated.
+#> ✖ Signals there are too weak. Mn and Mz depend on the extrapolation most.
+#> ℹ Inject more, or average repeat runs.
 result_mals <- bake(prepped_mals, new_data = NULL)
 
 # View results

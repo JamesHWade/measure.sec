@@ -29,6 +29,9 @@ required_pkgs(x, ...)
 # S3 method for class 'step_sec_dad'
 required_pkgs(x, ...)
 
+# S3 method for class 'step_sec_detector_broadening'
+required_pkgs(x, ...)
+
 # S3 method for class 'step_sec_detector_delay'
 required_pkgs(x, ...)
 
@@ -81,6 +84,9 @@ required_pkgs(x, ...)
 required_pkgs(x, ...)
 
 # S3 method for class 'step_sec_ri'
+required_pkgs(x, ...)
+
+# S3 method for class 'step_sec_triple_detection'
 required_pkgs(x, ...)
 
 # S3 method for class 'step_sec_universal_cal'

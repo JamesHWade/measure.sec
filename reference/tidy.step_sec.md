@@ -30,6 +30,9 @@ tidy(x, ...)
 # S3 method for class 'step_sec_dad'
 tidy(x, ...)
 
+# S3 method for class 'step_sec_detector_broadening'
+tidy(x, ...)
+
 # S3 method for class 'step_sec_detector_delay'
 tidy(x, ...)
 
@@ -82,6 +85,9 @@ tidy(x, ...)
 tidy(x, ...)
 
 # S3 method for class 'step_sec_ri'
+tidy(x, ...)
+
+# S3 method for class 'step_sec_triple_detection'
 tidy(x, ...)
 
 # S3 method for class 'step_sec_universal_cal'

@@ -53,7 +53,7 @@ A tibble with 16 rows and 12 columns:
 
 - k_value:
 
-  Numeric. Mark-Houwink K constant (0.000141 mL/g)
+  Numeric. Mark-Houwink K constant (0.000141 dL/g)
 
 - a_value:
 
@@ -116,6 +116,7 @@ Other sec-data:
 
 Other sec-calibration:
 [`load_sec_calibration()`](https://jameshwade.github.io/measure.sec/reference/load_sec_calibration.md),
+[`measure_sec_detector_calibration()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_detector_calibration.md),
 [`save_sec_calibration()`](https://jameshwade.github.io/measure.sec/reference/save_sec_calibration.md),
 [`sec_calibration_standards`](https://jameshwade.github.io/measure.sec/reference/sec_calibration_standards.md),
 [`sec_pmma_standards`](https://jameshwade.github.io/measure.sec/reference/sec_pmma_standards.md),

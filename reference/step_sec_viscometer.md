@@ -35,7 +35,9 @@ step_sec_viscometer(
 
   Name of the inlet pressure (IP) measure column. If `NULL`, assumes a
   single-capillary viscometer where DP is directly proportional to
-  specific viscosity.
+  specific viscosity. Both pressures must be in the same unit. The step
+  warns when DP exceeds a quarter of IP, which a dilute polymer cannot
+  cause: some software exports DP in Pa or mV and IP in kPa.
 
 - output_col:
 
@@ -118,6 +120,7 @@ Other sec-detectors:
 [`step_sec_mals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mals.md),
 [`step_sec_rals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_rals.md),
 [`step_sec_ri()`](https://jameshwade.github.io/measure.sec/reference/step_sec_ri.md),
+[`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md),
 [`step_sec_uv()`](https://jameshwade.github.io/measure.sec/reference/step_sec_uv.md)
 
 ## Examples

@@ -43,6 +43,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-guides">
 <li><h6 class="dropdown-header" data-toc-skip>How-to Guides</h6></li>
     <li><a class="dropdown-item" href="../articles/detector-qualification.html">Detector Units and Clipping</a></li>
+    <li><a class="dropdown-item" href="../articles/calibrated-triple-detection.html">Calibrated Triple Detection</a></li>
     <li><a class="dropdown-item" href="../articles/triple-detection.html">Multi-Detector SEC</a></li>
     <li><a class="dropdown-item" href="../articles/mals-detection.html">MALS Detection</a></li>
     <li><a class="dropdown-item" href="../articles/lals-rals-detection.html">LALS/RALS Detection</a></li>
@@ -645,6 +646,12 @@ values for real samples.</p>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> 3335 of 20010 signal points (16.7%) were set to zero.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Column <span style="color: #0000BB;">"ri"</span>: maximum negative share of absolute sampled signal area was 3.4%</span></span>
 <span><span class="co">#&gt;   in row 1.</span></span>
+<span><span class="co">#&gt; Warning: Light scattering gave no molecular weight for 1 injection.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> No slice had enough scattering and concentration signal together. Check</span></span>
+<span><span class="co">#&gt;   delays, baselines and calibration.</span></span>
+<span><span class="co">#&gt; Warning: In 1 injection the molecular weight of up to 18% of the mass is extrapolated.</span></span>
+<span><span class="co">#&gt; <span style="color: #BB0000;">✖</span> Signals there are too weak. Mn and Mz depend on the extrapolation most.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Inject more, or average repeat runs.</span></span>
 <span><span class="va">result_multi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span><span class="va">prepped_multi</span>, new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># View multi-detector results</span></span>
@@ -885,7 +892,7 @@ conclusion about a polymer.</p>
 <span><span class="co">#&gt; MW Range: 100000 - 500000</span></span>
 <span><span class="co">#&gt; g (Rg ratio): 0.610 - 0.694 (mean: 0.666)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Estimated branches/molecule: 2.1 - 2.7</span></span>
+<span><span class="co">#&gt; Estimated branches/molecule: 5.3 - 8.5</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 3 × 2</span></span></span>
 <span><span class="co">#&gt;       mw     g</span></span>
@@ -989,6 +996,12 @@ conclusion about a polymer.</p>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> 3335 of 20010 signal points (16.7%) were set to zero.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Column <span style="color: #0000BB;">"ri"</span>: maximum negative share of absolute sampled signal area was 3.4%</span></span>
 <span><span class="co">#&gt;   in row 1.</span></span>
+<span><span class="co">#&gt; Warning: Light scattering gave no molecular weight for 1 injection.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> No slice had enough scattering and concentration signal together. Check</span></span>
+<span><span class="co">#&gt;   delays, baselines and calibration.</span></span>
+<span><span class="co">#&gt; Warning: In 1 injection the molecular weight of up to 18% of the mass is extrapolated.</span></span>
+<span><span class="co">#&gt; <span style="color: #BB0000;">✖</span> Signals there are too weak. Mn and Mz depend on the extrapolation most.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Inject more, or average repeat runs.</span></span>
 <span><span class="va">result_complete</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span><span class="va">prepped_complete</span>, new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># View processed results</span></span>

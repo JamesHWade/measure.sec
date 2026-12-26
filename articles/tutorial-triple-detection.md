@@ -19,7 +19,12 @@ Conventional calibration maps elution against molecular-weight
 standards. Triple detection adds scattering alongside
 concentration-related RI and UV signals. Absolute molecular-weight
 estimates require a suitable instrument calibration constant and
-concentration with declared units. The “triple” refers to:
+concentration with declared units. “Triple detection” usually means a
+concentration detector, light scattering and a viscometer; see
+[Calibrated triple
+detection](https://jameshwade.github.io/measure.sec/articles/calibrated-triple-detection.md).
+The bundled example used here has a UV detector in place of the
+viscometer:
 
 1.  **RI detector** → concentration
 2.  **UV detector** → chromophore content (optional)

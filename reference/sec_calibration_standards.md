@@ -69,7 +69,7 @@ A tibble with 26 rows and 19 columns:
 
 - k_value:
 
-  Numeric. Mark-Houwink K constant in mL/g
+  Numeric. Mark-Houwink K constant in dL/g
 
 - a_value:
 
@@ -77,7 +77,7 @@ A tibble with 26 rows and 19 columns:
 
 - intrinsic_viscosity:
 
-  Numeric. Intrinsic viscosity in mL/g
+  Numeric. Intrinsic viscosity in dL/g
 
 - log_hydrodynamic_vol:
 
@@ -123,9 +123,9 @@ instrument.
 
 **Mark-Houwink Parameters (THF, 35°C):**
 
-- Polystyrene: K = 0.000141 mL/g, a = 0.700
+- Polystyrene: K = 0.000141 dL/g, a = 0.700
 
-- PMMA: K = 0.000128 mL/g, a = 0.690
+- PMMA: K = 0.000128 dL/g, a = 0.690
 
 ## See also
 
@@ -152,6 +152,7 @@ Other sec-data:
 
 Other sec-calibration:
 [`load_sec_calibration()`](https://jameshwade.github.io/measure.sec/reference/load_sec_calibration.md),
+[`measure_sec_detector_calibration()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_detector_calibration.md),
 [`save_sec_calibration()`](https://jameshwade.github.io/measure.sec/reference/save_sec_calibration.md),
 [`sec_pmma_standards`](https://jameshwade.github.io/measure.sec/reference/sec_pmma_standards.md),
 [`sec_ps_standards`](https://jameshwade.github.io/measure.sec/reference/sec_ps_standards.md),
