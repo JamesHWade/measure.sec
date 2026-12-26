@@ -406,11 +406,19 @@
 
   trusted_at <- location[mw_trusted]
 
+  virial_gamma <- if (second_virial != 0) {
+    g <- 1 + 2 * second_virial * concentration * mw_raw
+    ifelse(mw_trusted & is.finite(g) & g > 0, g, 1)
+  } else {
+    rep(1, n)
+  }
+
   list(
     mw = mw_final,
     rg = rg_final,
     mw_se = ifelse(mw_trusted, mw_se, NA_real_),
     rg_se = ifelse(mw_trusted & !iso_slice, rg_se, NA_real_),
+    virial_gamma = virial_gamma,
     tail_info = list(
       trusted = mw_trusted,
       filled = if (identical(tails, "fit")) {
@@ -418,7 +426,8 @@
       } else {
         rep(FALSE, n)
       },
-      fill_weight = mw_curve$fill_weight
+      fill_weight = mw_curve$fill_weight,
+      eff_location = mw_curve$eff_location
     ),
     summary = tibble::tibble(
       formalism = formalism,

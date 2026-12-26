@@ -189,6 +189,14 @@
   limits <- range(mean_y + slope * (ends - centre)) + c(-1, 1) * log(reach)
   line <- mean_y + slope * (location[outside] - centre)
   filled[outside] <- exp(pmin(pmax(line, limits[1]), limits[2]))
+  eff_location <- location
+  if (any(outside)) {
+    lo_end <- if (slope >= 0) ends[1] else ends[2]
+    hi_end <- if (slope >= 0) ends[2] else ends[1]
+    out_idx <- which(outside)
+    eff_location[out_idx[line < limits[1]]] <- lo_end
+    eff_location[out_idx[line > limits[2]]] <- hi_end
+  }
   if (any(inside)) {
     filled[inside] <- exp(stats::approx(x, y, location[inside])$y)
   }
@@ -198,7 +206,8 @@
     value = filled,
     filled = missing,
     trusted = trusted,
-    fill_weight = fill_weight
+    fill_weight = fill_weight,
+    eff_location = eff_location
   )
 }
 
@@ -420,16 +429,25 @@
     NA_real_
   )
 
+  virial_gamma <- if (second_virial != 0) {
+    g <- 1 + 2 * second_virial * concentration * solved$mw
+    ifelse(mw_trusted & is.finite(g) & g > 0, g, 1)
+  } else {
+    rep(1, n)
+  }
+
   list(
     mw = hide(mw),
     iv = if (is.null(iv)) empty else ifelse(is.finite(sp), iv, NA_real_),
     rg = hide(rg) * 1e7,
     rh = hide(rh) * 1e7,
     scatter_rel_se = scatter_rel_se,
+    virial_gamma = virial_gamma,
     tail_info = list(
       trusted = mw_trusted,
       filled = mw_curve$filled,
-      fill_weight = mw_curve$fill_weight
+      fill_weight = mw_curve$fill_weight,
+      eff_location = mw_curve$eff_location
     ),
     summary = tibble::tibble(
       mw_area = area_mw,
@@ -505,6 +523,7 @@
     )
   }))
   attr(out, "sec_slice_rel_se") <- lapply(results, `[[`, "scatter_rel_se")
+  attr(out, "sec_virial_gamma") <- lapply(results, `[[`, "virial_gamma")
   attr(out, "sec_tail_info") <- lapply(results, `[[`, "tail_info")
   out
 }

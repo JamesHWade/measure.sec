@@ -118,6 +118,7 @@
   injection_mass_rel_error = 0,
   dn_dc_in_concentration = FALSE,
   slice_rel_se = NULL,
+  virial_gamma = NULL,
   tail_info = NULL
 ) {
   dn_dc_rel_error <- .sec_validate_rel_error(dn_dc_rel_error, "dn_dc_rel_error")
@@ -141,9 +142,11 @@
     systematic_rel_error = sys_rel,
     dn_dc_rel_error = dn_dc_rel_error,
     dn_dc_sensitivity = dn_dc_sensitivity,
+    dn_dc_in_concentration = isTRUE(dn_dc_in_concentration),
     calibration_constant_rel_error = calibration_constant_rel_error,
     injection_mass_rel_error = injection_mass_rel_error,
     slice_rel_se = slice_rel_se,
+    virial_gamma = virial_gamma,
     tail_info = tail_info
   )
 }
@@ -236,16 +239,6 @@
   abs_meta <- if (is.list(model)) model$absolute_uncertainty else NULL
 
   if (!is.null(abs_meta) && is.null(calibration_error)) {
-    # Correlated multiplicative shift moves all slices together, so it adds to
-    # Mn, Mw, Mz and cancels exactly in dispersity = Mw / Mn.
-    sys <- abs_meta$systematic_rel_error %||% 0
-    calibration_variance <- c(
-      mn = sys^2,
-      mw = sys^2,
-      mz = sys^2,
-      dispersity = 0
-    )
-
     # Reading-level relative MW sensitivity d(ln avg) / d(ln M_r)
     lower <- 1 - shares$fraction
     upper <- shares$fraction
@@ -270,7 +263,8 @@
     )
 
     # Propagate fitted-tail sensitivities back to the trusted readings that
-    # generated the log-linear trend or interior interpolation in .sec_fill_curve().
+    # generated the log-linear trend (using eff_location for clamped tails)
+    # or interior interpolation in .sec_fill_curve().
     tail_list <- abs_meta$tail_info
     if (is.list(tail_list) && length(tail_list) >= row_index) {
       ti <- tail_list[[row_index]]
@@ -288,6 +282,13 @@
         } else {
           as.numeric(tr_ord)
         }
+        eff_x_ord <- if (
+          is.numeric(ti$eff_location) && length(ti$eff_location) == n_r
+        ) {
+          ti$eff_location[ord_r]
+        } else {
+          x_ord
+        }
         x_tr <- x_ord[tr_ord]
         w_tr <- fw_ord[tr_ord]
         ends_tr <- range(x_tr)
@@ -303,7 +304,8 @@
           ) {
             S0 <- colSums(M_grad[outside_fl, , drop = FALSE])
             S1 <- colSums(
-              M_grad[outside_fl, , drop = FALSE] * (x_ord[outside_fl] - centre)
+              M_grad[outside_fl, , drop = FALSE] *
+                (eff_x_ord[outside_fl] - centre)
             )
             M_grad[tr_ord, ] <- M_grad[tr_ord, ] +
               outer(w_tr / W_sum, S0) +
@@ -327,6 +329,38 @@
         }
       }
     }
+
+    # Correlated systematic uncertainties (calibration constant, dn/dc, mass).
+    # With A2 = 0 (gamma = 1 everywhere), colSums(M_grad) = c(1, 1, 1, 0), so
+    # shared multiplicative error cancels exactly in dispersity. With A2 != 0,
+    # gamma_r = 1 + 2 * A2 * c_r * M_r varies across readings, propagating the
+    # exact virial-amplified sensitivity into Mn, Mw, Mz, and dispersity.
+    gamma_list <- abs_meta$virial_gamma
+    gamma_ord <- if (
+      is.list(gamma_list) &&
+        length(gamma_list) >= row_index &&
+        is.numeric(gamma_list[[row_index]]) &&
+        length(gamma_list[[row_index]]) == n_r
+    ) {
+      g <- gamma_list[[row_index]][ord_r]
+      ifelse(is.finite(g) & g > 0, g, 1)
+    } else {
+      rep(1, n_r)
+    }
+    cal_err <- abs_meta$calibration_constant_rel_error %||% 0
+    dndc_err <- abs_meta$dn_dc_rel_error %||% 0
+    mass_err <- abs_meta$injection_mass_rel_error %||% 0
+    dndc_in_c <- isTRUE(abs_meta$dn_dc_in_concentration) ||
+      identical(abs_meta$dn_dc_sensitivity, 1)
+
+    g_cal <- colSums(M_grad * gamma_ord)
+    g_dndc <- colSums(
+      M_grad * if (dndc_in_c) (2 * gamma_ord - 1) else (2 * gamma_ord)
+    )
+    g_mass <- colSums(M_grad)
+    calibration_variance <- (g_cal * cal_err)^2 +
+      (g_dndc * dndc_err)^2 +
+      (g_mass * mass_err)^2
 
     # Per-reading random scattering/angular fit standard errors (independent
     # across original readings, contributing to dispersity as well as Mn/Mw/Mz).
