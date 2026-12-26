@@ -375,7 +375,7 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
     R_mat <- do.call(cbind, rayleigh_list)
     noise_r <- vapply(
       rayleigh_list,
-      function(r) .sec_reading_sd(r),
+      function(r) .sec_reading_sd(r[kept]),
       numeric(1)
     )
 
@@ -409,9 +409,10 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
     mw_a_list[[i]] <- new_measure_tbl(location = loc, value = mw_a)
     mw_b_list[[i]] <- new_measure_tbl(location = loc, value = mw_b)
     frac_a_list[[i]] <- new_measure_tbl(location = loc, value = w_a)
+    conc_clean <- ifelse(is.finite(c_tot), ifelse(valid_c, c_tot, 0), NA_real_)
     conc_list[[i]] <- new_measure_tbl(
       location = loc,
-      value = ifelse(valid_c, c_tot, 0)
+      value = conc_clean
     )
     rg_list[[i]] <- new_measure_tbl(location = loc, value = rg_nm)
 
@@ -440,6 +441,12 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
       locations <- vector("list", nrow(intervals))
       for (j in seq_len(nrow(intervals))) {
         bounds <- intervals[j, ]
+        if (!all(is.finite(c_tot[loc >= bounds[1L] & loc <= bounds[2L]]))) {
+          cli::cli_abort(c(
+            "Row {i} has missing or non-finite UV/RI concentration readings inside the integration support.",
+            "i" = "Interpolate missing detector readings or exclude the affected region with {.fn step_sec_exclude_regions} before {.fn step_sec_conjugate}."
+          ))
+        }
         pts <- sort(unique(c(
           bounds[1L],
           loc[loc > bounds[1L] & loc < bounds[2L]],
@@ -456,7 +463,7 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
         use.names = FALSE
       ) *
         vol_factor
-      sel_c <- .sec_interpolate_linear(loc, ifelse(valid_c, c_tot, 0), sel_loc)
+      sel_c <- .sec_interpolate_linear(loc, conc_clean, sel_loc)
       sel_mw <- .sec_interpolate_linear(loc, mw_tot, sel_loc)
       sel_wa <- .sec_interpolate_linear(loc, w_a, sel_loc)
       sel_mwa <- .sec_interpolate_linear(loc, mw_a, sel_loc)

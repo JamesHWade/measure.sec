@@ -253,4 +253,92 @@ test_that("step_sec_conjugate converts time axes to volume and respects integrat
     2.0,
     tolerance = 1e-10
   )
+
+  # Missing UV reading inside integration support must be rejected rather than zeroed
+  uv_miss <- c_flat * ext_a
+  uv_miss[3] <- NA_real_
+  df_miss <- tibble::tibble(
+    sample_id = "missing_uv",
+    uv = measure::new_measure_list(list(
+      measure::new_measure_tbl(loc_flat, uv_miss)
+    )),
+    ri = df_flat$ri,
+    mals = df_flat$mals
+  )
+  expect_error(
+    recipes::recipe(~., data = df_miss) |>
+      step_sec_conjugate(
+        uv_col = "uv",
+        ri_col = "ri",
+        mals_col = "mals",
+        dn_dc_a = dn_dc_a,
+        dn_dc_b = dn_dc_b,
+        ext_a = ext_a,
+        ext_b = ext_b,
+        wavelength = 658,
+        solvent_ri = n0,
+        calibration_constant = 1.0
+      ) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL),
+    "missing or non-finite"
+  )
+
+  # Excluded detector artifacts must not inflate multi-angle noise estimates
+  loc_art <- seq(0, 20, by = 0.1)
+  c_art <- 0.001 * exp(-0.5 * ((loc_art - 8) / 0.5)^2)
+  k_art <- k_const(dn_dc_a)
+  r_base <- k_art * c_art * 80000
+  r_spike <- r_base
+  r_spike[loc_art >= 14 & loc_art <= 18] <- -0.05 # large excluded negative artifact
+  df_art <- tibble::tibble(
+    sample_id = "artifact",
+    uv = measure::new_measure_list(list(
+      measure::new_measure_tbl(loc_art, c_art * ext_a)
+    )),
+    ri = measure::new_measure_list(list(
+      measure::new_measure_tbl(loc_art, c_art * dn_dc_a)
+    )),
+    ls45 = measure::new_measure_list(list(
+      measure::new_measure_tbl(loc_art, r_spike)
+    )),
+    ls90 = measure::new_measure_list(list(
+      measure::new_measure_tbl(loc_art, r_base)
+    )),
+    ls135 = measure::new_measure_list(list(
+      measure::new_measure_tbl(loc_art, r_base * 0.99)
+    ))
+  )
+  df_clean <- df_art
+  df_clean$ls45 <- measure::new_measure_list(list(
+    measure::new_measure_tbl(loc_art, r_base)
+  ))
+  run_art <- function(d) {
+    recipes::recipe(~., data = d) |>
+      step_sec_exclude_regions(
+        regions = data.frame(start = 13.5, end = 18.5),
+        purpose = "integration"
+      ) |>
+      step_sec_conjugate(
+        uv_col = "uv",
+        ri_col = "ri",
+        mals_col = c("ls45", "ls90", "ls135"),
+        angles = c(45, 90, 135),
+        fit_order = 1L,
+        dn_dc_a = dn_dc_a,
+        dn_dc_b = dn_dc_b,
+        ext_a = ext_a,
+        ext_b = ext_b,
+        wavelength = 658,
+        solvent_ri = n0,
+        calibration_constant = 1.0
+      ) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+  }
+  expect_equal(
+    run_art(df_art)$.conjugate_summary[[1]]$mw_total,
+    run_art(df_clean)$.conjugate_summary[[1]]$mw_total,
+    tolerance = 1e-10
+  )
 })
