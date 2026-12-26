@@ -175,6 +175,21 @@ step_sec_conjugate <- function(
     cli::cli_abort("Radius of gyration (Rg) requires at least 2 angles.")
   }
   if (
+    !is.numeric(fit_order) ||
+      length(fit_order) != 1L ||
+      !is.finite(fit_order) ||
+      fit_order != floor(fit_order) ||
+      !(as.integer(fit_order) %in% c(1L, 2L))
+  ) {
+    cli::cli_abort("{.arg fit_order} must be 1 or 2.")
+  }
+  fit_order <- as.integer(fit_order)
+  if (length(angles) >= 2L && length(angles) < fit_order + 1L) {
+    cli::cli_abort(
+      "{.arg fit_order} = {fit_order} requires at least {fit_order + 1L} detection angles."
+    )
+  }
+  if (
     !is.numeric(calibration_constant) ||
       !(length(calibration_constant) %in% c(1L, length(angles))) ||
       !all(is.finite(calibration_constant)) ||
@@ -304,7 +319,15 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
     c_b <- (object$dn_dc_a * uv_norm - dn * object$ext_a) / det_mat
     c_tot <- c_a + c_b
 
-    max_c <- max(c_tot, 0, na.rm = TRUE)
+    metadata <- .sec_row_integration_metadata(new_data, i)
+    kept <- .sec_outside_regions(loc, metadata$excluded_regions)
+    in_window <- if (is.null(metadata$integration_range)) {
+      rep(TRUE, n_pts)
+    } else {
+      loc >= metadata$integration_range[1] &
+        loc <= metadata$integration_range[2]
+    }
+    max_c <- max(c_tot[is.finite(c_tot) & kept & in_window], 0, na.rm = TRUE)
     valid_c <- is.finite(c_tot) & c_tot > object$min_signal * max_c & c_tot > 0
 
     w_a <- rep(NA_real_, n_pts)
@@ -375,41 +398,77 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
     )
     rg_list[[i]] <- new_measure_tbl(location = loc, value = rg_nm)
 
-    ord <- order(loc)
-    seg_w <- rep(0, n_pts)
-    seg_w[ord] <- .sec_segment_widths(loc[ord])
     vol_factor <- .sec_elution_volume_factor(
       object$elution_units %||% "mL",
       object$flow_rate
     )
-    metadata <- .sec_row_integration_metadata(new_data, i)
-    kept <- .sec_outside_regions(loc, metadata$excluded_regions)
-    in_window <- if (is.null(metadata$integration_range)) {
-      rep(TRUE, n_pts)
+    int_range <- .sec_validate_integration_range(metadata$integration_range)
+    excl_reg <- .sec_validate_excluded_regions(metadata$excluded_regions)
+    hull <- range(loc[is.finite(loc)])
+    low <- max(hull[1], int_range[1] %||% hull[1])
+    high <- min(hull[2], int_range[2] %||% hull[2])
+    intervals <- if (low <= high) {
+      .sec_support_intervals(low, high, excl_reg)
     } else {
-      loc >= metadata$integration_range[1] &
-        loc <= metadata$integration_range[2]
+      matrix(numeric(), ncol = 2)
     }
-    used <- valid_c & kept & in_window & is.finite(mw_tot) & mw_tot > 0
-    mass_w <- c_tot[used] * seg_w[used] * vol_factor
-    sum_m <- sum(mass_w)
+
+    sum_m <- 0
+    if (nrow(intervals) > 0L) {
+      descending <- length(loc) > 1L && loc[1L] > loc[length(loc)]
+      if (descending) {
+        intervals <- intervals[rev(seq_len(nrow(intervals))), , drop = FALSE]
+      }
+      locations <- vector("list", nrow(intervals))
+      for (j in seq_len(nrow(intervals))) {
+        bounds <- intervals[j, ]
+        pts <- sort(unique(c(
+          bounds[1L],
+          loc[loc > bounds[1L] & loc < bounds[2L]],
+          bounds[2L]
+        )))
+        if (descending) {
+          pts <- rev(pts)
+        }
+        locations[[j]] <- pts
+      }
+      sel_loc <- unlist(locations, use.names = FALSE)
+      sel_widths <- unlist(
+        lapply(locations, .sec_segment_widths),
+        use.names = FALSE
+      ) *
+        vol_factor
+      sel_c <- .sec_interpolate_linear(loc, ifelse(valid_c, c_tot, 0), sel_loc)
+      sel_mw <- .sec_interpolate_linear(loc, mw_tot, sel_loc)
+      sel_wa <- .sec_interpolate_linear(loc, w_a, sel_loc)
+      sel_mwa <- .sec_interpolate_linear(loc, mw_a, sel_loc)
+      sel_mwb <- .sec_interpolate_linear(loc, mw_b, sel_loc)
+
+      used <- is.finite(sel_c) &
+        sel_c > 0 &
+        is.finite(sel_mw) &
+        sel_mw > 0 &
+        is.finite(sel_wa)
+      mass_w <- sel_c[used] * sel_widths[used]
+      sum_m <- sum(mass_w)
+    }
     summary_list[[i]] <- if (sum_m > 0) {
-      wt_a <- sum(mass_w * w_a[used]) / sum_m
-      mw_t_avg <- sum(mass_w * mw_tot[used]) / sum_m
-      mn_t_avg <- sum_m / sum(mass_w / mw_tot[used])
-      mass_a <- mass_w * w_a[used]
-      mass_b <- mass_w * w_b[used]
+      wt_a <- sum(mass_w * sel_wa[used]) / sum_m
+      mw_t_avg <- sum(mass_w * sel_mw[used]) / sum_m
+      mn_t_avg <- sum_m / sum(mass_w / sel_mw[used])
+      mass_a <- mass_w * sel_wa[used]
+      mass_b <- mass_w * (1 - sel_wa[used])
       tibble::tibble(
         mw_total = mw_t_avg,
         mn_total = mn_t_avg,
         dispersity = mw_t_avg / mn_t_avg,
         mw_a = if (sum(mass_a) > 0) {
-          sum(mass_a * mw_a[used]) / sum(mass_a)
+          sum(mass_a * sel_mwa[used]) / sum(mass_a)
         } else {
           NA_real_
         },
         mw_b = if (sum(mass_b) > 0) {
-          sum(mass_b * mw_b[used]) / sum(mass_b)
+          sum(mass_b * sel_mwb[used]) / sum(mass_b)
         } else {
           NA_real_
         },

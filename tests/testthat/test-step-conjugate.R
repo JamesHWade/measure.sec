@@ -200,4 +200,57 @@ test_that("step_sec_conjugate converts time axes to volume and respects integrat
     expected_mass_mg,
     tolerance = 0.02
   )
+
+  # fit_order = 2 with only 2 angles is rejected upfront
+  expect_error(
+    step_sec_conjugate(
+      recipes::recipe(~., data = df),
+      mals_col = c("mals", "mals"),
+      angles = c(45, 90),
+      fit_order = 2L,
+      dn_dc_a = dn_dc_a,
+      dn_dc_b = dn_dc_b,
+      ext_a = ext_a,
+      ext_b = ext_b
+    ),
+    "at least 3"
+  )
+
+  # Clipped window through constant concentration integrates exact window width
+  loc_flat <- 0:4
+  c_flat <- rep(0.001, length(loc_flat))
+  df_flat <- tibble::tibble(
+    sample_id = "flat",
+    uv = measure::new_measure_list(list(
+      measure::new_measure_tbl(loc_flat, ext_a * c_flat)
+    )),
+    ri = measure::new_measure_list(list(
+      measure::new_measure_tbl(loc_flat, dn_dc_a * c_flat)
+    )),
+    mals = measure::new_measure_list(list(
+      measure::new_measure_tbl(loc_flat, k_const(dn_dc_a) * c_flat * 50000)
+    ))
+  )
+  out_flat <- recipes::recipe(~., data = df_flat) |>
+    step_sec_integration_window(start = 1, end = 3) |>
+    step_sec_conjugate(
+      uv_col = "uv",
+      ri_col = "ri",
+      mals_col = "mals",
+      dn_dc_a = dn_dc_a,
+      dn_dc_b = dn_dc_b,
+      ext_a = ext_a,
+      ext_b = ext_b,
+      wavelength = 658,
+      solvent_ri = n0,
+      calibration_constant = 1.0
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+  # Window [1, 3] (width = 2 mL) at 1 mg/mL -> exact 2.0 mg (not 3.0 mg!)
+  expect_equal(
+    out_flat$.conjugate_summary[[1]]$total_mass_mg,
+    2.0,
+    tolerance = 1e-10
+  )
 })
