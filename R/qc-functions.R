@@ -489,14 +489,17 @@ measure_sec_suitability <- function(
     )
   }
   replicated <- "replicate" %in% names(peaks)
-  ids <- if (replicated) peaks$replicate else rep(1L, nrow(peaks))
-  named <- "name" %in%
-    names(peaks) &&
-    !anyNA(peaks$name) &&
-    all(nzchar(trimws(peaks$name))) &&
-    !anyNA(ids) &&
-    all(nzchar(trimws(ids)))
-  injections <- unique(ids)
+  ids <- if (replicated) {
+    as.character(peaks$replicate)
+  } else {
+    rep("1", nrow(peaks))
+  }
+  ids[!nzchar(trimws(ids))] <- NA_character_
+  injections <- unique(ids[!is.na(ids)])
+  peak_names <- as.character(
+    peaks[["name"]] %||% rep(NA_character_, nrow(peaks))
+  )
+  peak_names[!nzchar(trimws(peak_names))] <- NA_character_
 
   if (!is.null(reference_peaks)) {
     if (
@@ -514,12 +517,13 @@ measure_sec_suitability <- function(
       limit,
       paste("Need one of each peak per injection for", pair)
     )
-    if (named) {
+    reference <- peak_names %in% reference_peaks
+    if (any(reference) && length(injections)) {
       rs <- vapply(
         injections,
         function(id) {
-          rows <- which(ids == id & peaks$name %in% reference_peaks)
-          if (length(rows) != 2L || anyDuplicated(peaks$name[rows])) {
+          rows <- which(ids == id & reference)
+          if (length(rows) != 2L || anyDuplicated(peak_names[rows])) {
             return(NA_real_)
           }
           measure_sec_resolution(
@@ -533,16 +537,17 @@ measure_sec_suitability <- function(
         numeric(1)
       )
       observed <- rs[is.finite(rs)]
-      if (
-        any(observed < criteria$resolution_min) ||
-          length(observed) == length(rs)
-      ) {
+      unavailable <- injections[!is.finite(rs)]
+      if (anyNA(ids[reference])) {
+        unavailable <- c(unavailable, "unknown injection")
+      }
+      if (any(observed < criteria$resolution_min) || !length(unavailable)) {
         results$resolution <- list(
           value = min(observed),
           criterion = limit,
           passed = min(observed) >= criteria$resolution_min,
           peaks = pair,
-          incomplete_injections = injections[!is.finite(rs)]
+          incomplete_injections = unavailable
         )
       }
     }
@@ -614,11 +619,9 @@ measure_sec_suitability <- function(
   }
 
   if (replicated) {
-    groups <- if (named) {
-      split(seq_len(nrow(peaks)), as.character(peaks$name))
-    } else {
-      list()
-    }
+    # Split drops missing labels. They prevent a precision pass but do not
+    # erase a measured failure for a different, identified peak.
+    groups <- split(seq_len(nrow(peaks)), peak_names)
     precision <- function(values, maximum) {
       limit <- paste0("<= ", maximum, "%")
       if (length(injections) < 2L || !length(groups)) {
@@ -633,7 +636,8 @@ measure_sec_suitability <- function(
         function(i) {
           x <- values[i]
           if (
-            length(i) != length(injections) ||
+            anyNA(ids[i]) ||
+              length(i) != length(injections) ||
               anyDuplicated(ids[i]) ||
               !all(is.finite(x)) ||
               any(x < 0) ||
@@ -646,7 +650,11 @@ measure_sec_suitability <- function(
         numeric(1)
       )
       observed <- rsd[is.finite(rsd)]
-      if (!any(observed > maximum) && length(observed) < length(rsd)) {
+      unavailable <- names(rsd)[!is.finite(rsd)]
+      if (anyNA(peak_names)) {
+        unavailable <- c(unavailable, "unnamed peak")
+      }
+      if (!any(observed > maximum) && length(unavailable)) {
         return(incomplete(
           limit,
           "Need one finite non-negative value per peak and injection and positive means"
@@ -656,7 +664,7 @@ measure_sec_suitability <- function(
         value = round(max(observed), 2),
         criterion = limit,
         passed = max(observed) <= maximum,
-        incomplete_peaks = names(rsd)[!is.finite(rsd)]
+        incomplete_peaks = unavailable
       )
     }
     results$retention_rsd <- precision(

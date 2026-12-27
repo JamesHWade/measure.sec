@@ -273,3 +273,30 @@ test_that("a missing reference does not hide failures in other injections or pea
   expect_equal(s$results$area_rsd$value, 113.14)
   expect_output(print(s), "area rsd.*113.14.*incomplete.*FAIL")
 })
+
+test_that("unrelated unnamed peaks cannot mask a measured decision", {
+  peaks <- data.frame(
+    name = c("A", "B", NA),
+    retention = c(10, 10.1, 12),
+    width = 0.2
+  )
+  assess <- function(p) {
+    measure_sec_suitability(peaks = p, reference_peaks = c("A", "B"))
+  }
+  bad <- assess(peaks)
+  expect_equal(bad$results$resolution$value, 0.295)
+  expect_equal(bad$status, "FAILED")
+  peaks$retention[2] <- 11
+  expect_true(assess(peaks)$passed)
+
+  repeated <- rbind(
+    transform(peaks, replicate = 1, area = c(10, 50, 5)),
+    transform(peaks, replicate = 2, area = c(90, 50, 5))
+  )
+  result <- assess(repeated)
+  expect_true(result$results$resolution$passed)
+  expect_equal(result$results$area_rsd$value, 113.14)
+  expect_equal(result$status, "FAILED")
+  repeated$area[4] <- 10
+  expect_equal(assess(repeated)$status, "INCOMPLETE")
+})
