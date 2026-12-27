@@ -30,6 +30,11 @@
 #'   `.integration_window` when present, otherwise the full measured range.
 #' @param output_cols Character vector of metrics to calculate. Default
 #'   includes all: `c("mn", "mw", "mz", "mp", "dispersity")`.
+#' @param include_budget With `include_uncertainty = TRUE`, keep unrounded
+#'   standard uncertainties and add a prefixed `uncertainty_budget` list column.
+#'   Each absolute-detector budget reports relative Mw contributions and
+#'   whether systematic sensitivities cancel in dispersity. A composite source
+#'   has no single sensitivity. Rows without absolute propagation contain NULL.
 #' @param include_uncertainty Logical. If `TRUE`, adds the standard uncertainty
 #'   of Mn, Mw, Mz and dispersity. Default is `FALSE`.
 #' @param calibration_error Standard deviation of one calibration standard in
@@ -80,8 +85,8 @@
 #' With `include_uncertainty = TRUE` the step reports standard uncertainties
 #' (one standard deviation) from two sources:
 #'
-#' - The calibration fit. Its covariance is carried through each average, so an
-#'   error shared by neighbouring slices cancels in dispersity as it should.
+#' - The calibration fit or absolute detector model. Only an error that scales
+#'   Mn and Mw equally cancels in dispersity. Sensitivities can vary by slice.
 #' - White detector noise, estimated from the trace. Smoothing before this step
 #'   makes the estimate too small.
 #'
@@ -138,8 +143,19 @@ step_sec_mw_averages <- function(
   skip = FALSE,
   id = recipes::rand_id("sec_mw_averages"),
   mw_col = NULL,
-  mw_scale = NULL
+  mw_scale = NULL,
+  include_budget = FALSE
 ) {
+  if (
+    !is.logical(include_budget) ||
+      length(include_budget) != 1L ||
+      is.na(include_budget) ||
+      (include_budget && !isTRUE(include_uncertainty))
+  ) {
+    cli::cli_abort(
+      "Set {.arg include_budget} to TRUE only with {.arg include_uncertainty} enabled."
+    )
+  }
   valid_cols <- c("mn", "mw", "mz", "mp", "dispersity")
   if (!all(output_cols %in% valid_cols)) {
     invalid <- setdiff(output_cols, valid_cols)
@@ -173,6 +189,7 @@ step_sec_mw_averages <- function(
       integration_range = integration_range,
       output_cols = output_cols,
       include_uncertainty = include_uncertainty,
+      include_budget = include_budget,
       calibration_error = calibration_error,
       mw_col = mw_col,
       mw_scale = mw_scale,
@@ -191,6 +208,7 @@ step_sec_mw_averages_new <- function(
   integration_range,
   output_cols,
   include_uncertainty,
+  include_budget,
   calibration_error,
   mw_col,
   mw_scale,
@@ -207,6 +225,7 @@ step_sec_mw_averages_new <- function(
     integration_range = integration_range,
     output_cols = output_cols,
     include_uncertainty = include_uncertainty,
+    include_budget = include_budget,
     calibration_error = calibration_error,
     mw_col = mw_col,
     mw_scale = mw_scale,
@@ -248,6 +267,7 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
     integration_range = x$integration_range,
     output_cols = x$output_cols,
     include_uncertainty = x$include_uncertainty,
+    include_budget = isTRUE(x$include_budget),
     calibration_error = x$calibration_error,
     mw_col = resolved$mw_col,
     mw_scale = resolved$mw_scale,
@@ -273,7 +293,8 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
   mw_scale = NULL,
   excluded_regions = NULL,
   calibration_model = NULL,
-  row_index = 1L
+  row_index = 1L,
+  include_budget = FALSE
 ) {
   # Build full list of output column names (including uncertainties if requested)
   all_output_cols <- output_cols
@@ -368,9 +389,15 @@ prep.step_sec_mw_averages <- function(x, training, info = NULL, ...) {
       calibration_error = calibration_error,
       reading_mw = if (identical(mw_scale, "absolute")) mw_measure$value,
       reading_signal = value,
-      row_index = row_index
+      row_index = row_index,
+      include_budget = include_budget
     )
-    result[names(uncertainty)] <- signif(uncertainty, 2)
+    if (include_budget) {
+      result[names(uncertainty)] <- uncertainty
+      attr(result, "budget") <- attr(uncertainty, "budget")
+    } else {
+      result[names(uncertainty)] <- signif(uncertainty, 2)
+    }
   }
 
   result
@@ -423,7 +450,8 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
       mw_scale = object$mw_scale,
       excluded_regions = metadata$excluded_regions,
       calibration_model = calibration_model,
-      row_index = i
+      row_index = i,
+      include_budget = isTRUE(object$include_budget)
     )
   })
 
@@ -437,6 +465,10 @@ bake.step_sec_mw_averages <- function(object, new_data, ...) {
   # Convert to data frame
   result_df <- do.call(rbind, all_results)
   result_df <- tibble::as_tibble(result_df)
+
+  if (isTRUE(object$include_budget)) {
+    result_df$uncertainty_budget <- lapply(all_results, attr, "budget")
+  }
 
   # Add prefix to column names
   names(result_df) <- paste0(prefix, names(result_df))

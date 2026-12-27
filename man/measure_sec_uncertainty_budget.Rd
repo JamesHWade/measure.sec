@@ -2,7 +2,7 @@
 % Please edit documentation in R/mw-uncertainty.R
 \name{measure_sec_uncertainty_budget}
 \alias{measure_sec_uncertainty_budget}
-\title{Build an ISO GUM Uncertainty Budget for Light-Scattering SEC Molar Mass}
+\title{Plan an Approximate Uncertainty Budget for Light-Scattering SEC Molar Mass}
 \usage{
 measure_sec_uncertainty_budget(
   dn_dc_rel_error = 0,
@@ -37,6 +37,12 @@ plus a \code{"combined"} summary row, giving \code{source}, \code{relative_input
 \code{cancels_in_dispersity}.
 }
 \description{
+This planning approximation assumes constant sensitivities and common
+multiplicative calibration errors. For a fitted trace with slice-dependent
+sensitivities and measured noise use \code{\link[=step_sec_mw_averages]{step_sec_mw_averages()}} with
+\code{include_budget = TRUE} and \code{include_uncertainty = TRUE}.
+}
+\details{
 Summarizes the relative contributions of \code{dn/dc} uncertainty (accounting for
 whether concentration shares \code{dn/dc}), detector calibration constant
 uncertainty, injected-mass uncertainty, and detector/angular random noise
