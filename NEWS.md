@@ -1,5 +1,9 @@
 # measure.sec 0.0.0.9000
 
+* `step_sec_flow_marker()` now works with the steps that follow it. It used to
+  drop the measure column class, so a later `step_sec_conventional_cal()` or
+  `step_sec_baseline()` stopped with an error.
+
 * `step_sec_triple_detection()` reports the molecular weight from each scattering
   angle (`mw_by_angle` in the summary) and warns when they differ by more than
   10%. `step_sec_viscometer()` warns when its two pressures cannot be in the same

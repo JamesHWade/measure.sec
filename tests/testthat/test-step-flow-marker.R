@@ -304,3 +304,46 @@ test_that("print method works for trained and untrained steps", {
   rec_trained <- recipes::prep(rec_untrained)
   expect_output(print(rec_trained$steps[[1]]), "flow marker")
 })
+
+# -- Use with later steps ------------------------------------------------------
+
+test_that("step_sec_flow_marker keeps measure columns usable by later steps", {
+  test_data <- create_multi_sample_flow_data()
+  test_data$uv <- test_data$ri
+
+  corrected <- recipes::recipe(~., data = test_data) |>
+    step_sec_flow_marker(marker_range = c(18, 20), target_volume = 19) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+
+  expect_s3_class(corrected$ri, "measure_list")
+  expect_s3_class(corrected$uv, "measure_list")
+  expect_equal(measure::find_measure_cols(corrected), c("ri", "uv"))
+})
+
+test_that("calibration after step_sec_flow_marker uses the corrected volumes", {
+  test_data <- create_flow_marker_data(flow_marker_position = 19.1)
+  # A line, so the expected molecular weights can be written down directly
+  log_mw_at <- function(volume) 9 - 0.3 * volume
+  standards <- data.frame(retention = seq(8, 22, by = 2))
+  standards$log_mw <- log_mw_at(standards$retention)
+
+  result <- recipes::recipe(~., data = test_data) |>
+    step_sec_flow_marker(marker_range = c(18, 20), target_volume = 19) |>
+    step_sec_conventional_cal(
+      standards = standards,
+      fit_type = "linear",
+      extrapolation = "none"
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL) |>
+    suppressWarnings()
+
+  volume <- test_data$ri[[1]]$location - 0.1
+  inside <- volume >= 8.1 & volume <= 21.8
+  expect_equal(
+    unname(result$mw[[1]]$value[inside]),
+    log_mw_at(volume[inside]),
+    tolerance = 1e-6
+  )
+})

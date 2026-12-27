@@ -338,15 +338,17 @@ bake.step_sec_flow_marker <- function(object, new_data, ...) {
 
   # Apply correction to all measure columns
   for (col in measures) {
-    new_data[[col]] <- purrr::map2(
-      new_data[[col]],
-      corrections,
-      function(m, corr) {
-        new_measure_tbl(
-          location = m$location - corr,
-          value = m$value
-        )
-      }
+    new_data[[col]] <- new_measure_list(
+      purrr::map2(
+        new_data[[col]],
+        corrections,
+        function(m, corr) {
+          new_measure_tbl(
+            location = m$location - corr,
+            value = m$value
+          )
+        }
+      )
     )
   }
 
