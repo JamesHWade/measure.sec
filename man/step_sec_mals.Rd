@@ -144,6 +144,11 @@ radius of gyration (\eqn{R_g}) via Zimm, Debye, or Berry angular
 extrapolation.
 }
 \details{
+Use unique scattering columns. Unnamed angles and per-detector factors follow
+column order. Named vectors must identify every detector exactly once.
+A normalization object must also match each detector's angle. Use an unnamed
+scalar for a calibration constant shared by all detectors.
+
 Calibrated light scattering determines absolute molar mass without polymer
 standards using the Rayleigh-Gans-Debye relation:
 

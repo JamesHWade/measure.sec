@@ -12,6 +12,11 @@
 #' radius of gyration (\eqn{R_g}) via Zimm, Debye, or Berry angular
 #' extrapolation.
 #'
+#' Use unique scattering columns. Unnamed angles and per-detector factors follow
+#' column order. Named vectors must identify every detector exactly once.
+#' A normalization object must also match each detector's angle. Use an unnamed
+#' scalar for a calibration constant shared by all detectors.
+#'
 #' @param recipe A recipe object.
 #' @param mals_col Character vector of light-scattering measure column names:
 #'   one column for single-angle approximation, or two or more aligned columns
@@ -226,21 +231,7 @@ step_sec_mals <- function(
     cli::cli_abort("{.arg second_virial} must be a single finite number.")
   }
 
-  if (inherits(normalization_factors, "sec_mals_normalization")) {
-    normalization_factors <- normalization_factors$factors
-  }
-  if (!is.null(normalization_factors)) {
-    if (
-      !is.numeric(normalization_factors) ||
-        length(normalization_factors) != length(angles) ||
-        !all(is.finite(normalization_factors)) ||
-        any(normalization_factors <= 0)
-    ) {
-      cli::cli_abort(
-        "{.arg normalization_factors} must provide one positive finite factor per angle."
-      )
-    }
-  }
+  .sec_validate_mals_factors(normalization_factors, angles)
 
   if (
     !is.numeric(min_signal) ||
@@ -548,23 +539,15 @@ bake.step_sec_mals <- function(object, new_data, ...) {
     cli::cli_abort("Each dn/dc value must be nonzero and finite.")
   }
 
-  # Default calibration constant if not provided
-  cal_constants <- if (is.null(calibration_constant)) {
-    rep(1.0, length(angles))
-  } else if (length(calibration_constant) == 1L) {
-    rep(calibration_constant, length(angles))
-  } else {
-    calibration_constant
-  }
-  norm_factors <- object$normalization_factors %||% rep(1.0, length(angles))
-  if (!is.null(names(norm_factors)) && all(mals_col %in% names(norm_factors))) {
-    norm_factors <- unname(norm_factors[mals_col])
-  }
-  if (
-    !is.null(names(cal_constants)) && all(mals_col %in% names(cal_constants))
-  ) {
-    cal_constants <- unname(cal_constants[mals_col])
-  }
+  detectors <- .sec_detector_settings(
+    mals_col,
+    angles,
+    calibration_constant,
+    object$normalization_factors
+  )
+  angles <- detectors$angles
+  cal_constants <- detectors$calibration
+  norm_factors <- detectors$normalization
 
   optical_constants <- vapply(
     dn_dc_values,

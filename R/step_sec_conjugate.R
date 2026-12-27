@@ -15,6 +15,11 @@
 #' (for example PEGylated proteins, glycoproteins, antibody-drug conjugates,
 #' membrane protein-detergent complexes, and styrene-acrylate copolymers).
 #'
+#' Use unique scattering columns. Unnamed angles and per-detector factors follow
+#' column order. Named vectors must identify every detector exactly once.
+#' A normalization object must also match each detector's angle. Use an unnamed
+#' scalar for a calibration constant shared by all detectors.
+#'
 #' @param recipe A recipe object.
 #' @param uv_col Name of the baseline-corrected UV absorbance measure column.
 #' @param ri_col Name of the baseline-corrected differential RI measure column.
@@ -199,21 +204,8 @@ step_sec_conjugate <- function(
       "{.arg calibration_constant} must be a positive finite scalar or vector matching {.arg angles}."
     )
   }
-  if (inherits(normalization_factors, "sec_mals_normalization")) {
-    normalization_factors <- normalization_factors$factors
-  }
-  if (!is.null(normalization_factors)) {
-    if (
-      !is.numeric(normalization_factors) ||
-        length(normalization_factors) != length(angles) ||
-        !all(is.finite(normalization_factors)) ||
-        any(normalization_factors <= 0)
-    ) {
-      cli::cli_abort(
-        "{.arg normalization_factors} must provide one positive finite factor per angle matching {.arg mals_col}."
-      )
-    }
-  }
+  .sec_validate_mals_factors(normalization_factors, angles)
+
   if (
     !is.numeric(min_signal) ||
       length(min_signal) != 1L ||
@@ -293,20 +285,15 @@ bake.step_sec_conjugate <- function(object, new_data, ...) {
   angles <- object$angles
   n_ang <- length(angles)
 
-  cal_const <- if (length(object$calibration_constant) == 1L) {
-    rep(object$calibration_constant, n_ang)
-  } else {
-    object$calibration_constant
-  }
-  if (
-    !is.null(names(cal_const)) && all(object$mals_col %in% names(cal_const))
-  ) {
-    cal_const <- unname(cal_const[object$mals_col])
-  }
-  norm_fac <- object$normalization_factors %||% rep(1.0, n_ang)
-  if (!is.null(names(norm_fac)) && all(object$mals_col %in% names(norm_fac))) {
-    norm_fac <- unname(norm_fac[object$mals_col])
-  }
+  detectors <- .sec_detector_settings(
+    object$mals_col,
+    angles,
+    object$calibration_constant,
+    object$normalization_factors
+  )
+  angles <- detectors$angles
+  cal_const <- detectors$calibration
+  norm_fac <- detectors$normalization
 
   det_mat <- object$dn_dc_a * object$ext_b - object$dn_dc_b * object$ext_a
   lambda_cm <- object$wavelength * 1e-7
