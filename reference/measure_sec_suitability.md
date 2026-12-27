@@ -13,7 +13,8 @@ measure_sec_suitability(
   reference_peaks = NULL,
   injected_mass = NULL,
   criteria = NULL,
-  column_length = NULL
+  column_length = NULL,
+  detected_mass = NULL
 )
 ```
 
@@ -30,25 +31,30 @@ measure_sec_suitability(
 
   - `retention`: Peak retention time
 
-  - `width`: Peak width (at half height unless specified)
+  - `width`: Peak width at half height
 
-  - `area`: Peak area (for recovery calculation)
+  - `area`: Peak area, required for replicate area precision
 
-  - `height`: Peak height (optional, for asymmetry from raw data
+  - `name`: Peak identity for resolution and replicate checks
+
+  - `replicate`: Injection ID. Supplying this column requests retention
+    and area RSD for every peak across all injections.
 
 - reference_peaks:
 
-  Character vector of peak names to use for resolution calculation
-  (e.g., c("dimer", "monomer")).
+  Two distinct peak names. Reports the lowest resolution across
+  injections. Each peak must occur exactly once in each injection.
 
-- injected_mass:
+- injected_mass, detected_mass:
 
-  Injected mass for recovery calculation (optional).
+  Injected and independently measured recovered mass in the same units
+  (for example, mg). Supplying either requests recovery. Normalized peak
+  areas cannot replace measured mass.
 
 - criteria:
 
-  A list of acceptance criteria. Default uses common biopharmaceutical
-  criteria.
+  Named numeric limits overriding the defaults. Omitted limits keep
+  their default values.
 
 - column_length:
 
@@ -60,7 +66,12 @@ A list of class `sec_suitability` containing:
 
 - results:
 
-  Data frame of calculated metrics and pass/fail status
+  Metrics with limits and decisions. Missing evidence gives an
+  incomplete result and prevents an overall pass.
+
+- status:
+
+  PASSED, FAILED or INCOMPLETE. A known failure takes precedence.
 
 - passed:
 
@@ -128,7 +139,8 @@ peaks <- data.frame(
 sst <- measure_sec_suitability(
   peaks = peaks,
   reference_peaks = c("dimer", "monomer"),
-  injected_mass = 0.200,
+  injected_mass = 0.200, # mg
+  detected_mass = 0.195, # mg from an independent calibration
   column_length = 30
 )
 

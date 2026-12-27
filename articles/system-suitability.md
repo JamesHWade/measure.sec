@@ -147,11 +147,16 @@ acceptance.
 ## Calculating suitability from an integration table
 
 [`measure_sec_suitability()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_suitability.md)
-accepts a peak table with retention times and widths. If named reference
-peaks are supplied, it calculates resolution; it also calculates plate
-count from the selected main peak. Tailing, recovery, and replicate RSD
-are reported when the corresponding input columns or arguments are
-present.
+accepts a peak table with retention times and widths at half height. It
+reports the lowest resolution across injections for the requested pair.
+Each name must occur once per injection. A missing or ambiguous pair
+makes the check incomplete. Plate count uses the selected main peak.
+
+Supply injected and independently measured detected masses in the same
+units to request recovery. For example, 0.195 mg recovered from a 0.200
+mg injection gives 97.5% recovery. Relative peak areas cannot establish
+recovered mass. A missing mass prevents a pass. A known failure takes
+precedence over an incomplete check in the overall decision.
 
 The function’s current defaults are resolution at least 1.5, plate count
 at least 5,000, tailing factor from 0.8 to 1.5, recovery from 95% to
@@ -164,6 +169,8 @@ definitions and calculation conventions before using the output.
 # Replace these objects with the integration table and criteria for your method.
 sst <- measure_sec_suitability(
   peaks = integration_peak_table,
+  injected_mass = 0.200, # mg
+  detected_mass = 0.195, # mg from an independent calibration
   reference_peaks = critical_peak_names,
   criteria = method_criteria
 )
@@ -178,8 +185,10 @@ can calculate retention-time and peak-area RSD when the peak table
 includes a `replicate` column and named peaks. The synthetic column-age
 dataset has no replicate injections, so those RSD values cannot be
 calculated from it. Pass replicate-level integration results when
-evaluating precision; keep missing results as missing rather than
-replacing them with zero.
+evaluating precision. Each named peak needs one observation per
+injection and at least two distinct injections. The highest RSD among
+peaks determines each decision. Missing areas, duplicate observations
+and zero means prevent a pass.
 
 ``` r
 

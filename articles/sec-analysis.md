@@ -732,11 +732,11 @@ print(sst)
 #> SEC System Suitability Test
 #> ================================================== 
 #> 
-#> Overall Status: FAILED
+#> Overall Status: FAILED 
 #> 
 #> Results:
 #> -------------------------------------------------- 
-#> resolution          : 4.615385 (>= 1.5) [PASS]
+#> resolution          : 2.723077 (>= 1.5) [PASS]
 #> plate count         : 4522.0 (>= 5000) [FAIL] 
 #> --------------------------------------------------
 ```

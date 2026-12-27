@@ -224,10 +224,16 @@ comparison, not to claim method acceptance.
 <h2 id="calculating-suitability-from-an-integration-table">Calculating suitability from an integration table<a class="anchor" aria-label="anchor" href="#calculating-suitability-from-an-integration-table"></a>
 </h2>
 <p><code><a href="../reference/measure_sec_suitability.html">measure_sec_suitability()</a></code> accepts a peak table with
-retention times and widths. If named reference peaks are supplied, it
-calculates resolution; it also calculates plate count from the selected
-main peak. Tailing, recovery, and replicate RSD are reported when the
-corresponding input columns or arguments are present.</p>
+retention times and widths at half height. It reports the lowest
+resolution across injections for the requested pair. Each name must
+occur once per injection. A missing or ambiguous pair makes the check
+incomplete. Plate count uses the selected main peak.</p>
+<p>Supply injected and independently measured detected masses in the
+same units to request recovery. For example, 0.195 mg recovered from a
+0.200 mg injection gives 97.5% recovery. Relative peak areas cannot
+establish recovered mass. A missing mass prevents a pass. A known
+failure takes precedence over an incomplete check in the overall
+decision.</p>
 <p>The function’s current defaults are resolution at least 1.5, plate
 count at least 5,000, tailing factor from 0.8 to 1.5, recovery from 95%
 to 105%, retention-time RSD at most 1%, and area RSD at most 2%. These
@@ -238,6 +244,8 @@ output.</p>
 <code class="sourceCode R"><span><span class="co"># Replace these objects with the integration table and criteria for your method.</span></span>
 <span><span class="va">sst</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/measure_sec_suitability.html">measure_sec_suitability</a></span><span class="op">(</span></span>
 <span>  peaks <span class="op">=</span> <span class="va">integration_peak_table</span>,</span>
+<span>  injected_mass <span class="op">=</span> <span class="fl">0.200</span>, <span class="co"># mg</span></span>
+<span>  detected_mass <span class="op">=</span> <span class="fl">0.195</span>, <span class="co"># mg from an independent calibration</span></span>
 <span>  reference_peaks <span class="op">=</span> <span class="va">critical_peak_names</span>,</span>
 <span>  criteria <span class="op">=</span> <span class="va">method_criteria</span></span>
 <span><span class="op">)</span></span>
@@ -251,8 +259,10 @@ output.</p>
 and peak-area RSD when the peak table includes a <code>replicate</code>
 column and named peaks. The synthetic column-age dataset has no
 replicate injections, so those RSD values cannot be calculated from it.
-Pass replicate-level integration results when evaluating precision; keep
-missing results as missing rather than replacing them with zero.</p>
+Pass replicate-level integration results when evaluating precision. Each
+named peak needs one observation per injection and at least two distinct
+injections. The highest RSD among peaks determines each decision.
+Missing areas, duplicate observations and zero means prevent a pass.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># The table must contain actual repeated injections with peak-level values.</span></span>
 <span><span class="va">precision_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/measure_sec_suitability.html">measure_sec_suitability</a></span><span class="op">(</span></span>
