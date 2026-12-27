@@ -162,3 +162,162 @@ test_that("measure_sec_suitability requires valid peaks data", {
     "Missing"
   )
 })
+
+test_that("recovery requires independent mass evidence even with normalized areas", {
+  p <- data.frame(retention = 10, width = 0.2, area = 100)
+  recovery <- function(injected, detected = NULL) {
+    measure_sec_suitability(
+      peaks = p,
+      injected_mass = injected,
+      detected_mass = detected
+    )
+  }
+  expect_true(recovery(0.2, 0.2)$passed)
+  expect_equal(recovery(20, 0.2)$results$recovery$value, 1)
+  expect_false(recovery(20, 0.2)$passed)
+  for (s in list(recovery(0.2), recovery(NULL, 0.2))) {
+    expect_false(s$passed)
+    expect_true(is.na(s$results$recovery$value))
+    expect_output(print(s), "INCOMPLETE")
+    expect_output(summary(s), "INCOMPLETE")
+  }
+  for (bad in list(Inf, NA_real_, numeric(), 1:2, -1)) {
+    expect_error(recovery(bad, 0.2), "positive")
+    expect_error(recovery(0.2, bad), "non-negative")
+  }
+  expect_error(recovery(0, 0.2), "positive")
+  expect_equal(recovery(0.2, 0)$results$recovery$value, 0)
+})
+
+test_that("resolution is paired within injections, and area precision is required", {
+  p <- data.frame(
+    name = c("A", "B", "B", "A"),
+    replicate = c(1, 1, 2, 2),
+    retention = c(10, 10.6, 10.59, 10.01),
+    width = 0.2,
+    area = c(10, 90, 90, 10)
+  )
+  assess <- function(tbl, pair = c("A", "B")) {
+    measure_sec_suitability(peaks = tbl, reference_peaks = pair)
+  }
+  good <- assess(p)
+  expect_true(good$passed)
+  expect_equal(
+    good$results$resolution$value,
+    measure_sec_resolution(10.01, 10.59, 0.2, 0.2, width_type = "half_height")
+  )
+  expect_equal(good$results$area_rsd$value, 0)
+  expect_output(print(good), "PASSED")
+  expect_output(summary(good), "PASSED")
+  close <- p
+  close$retention[3] <- 10.4
+  expect_false(assess(close)$results$resolution$passed)
+  for (tbl in list(p[-1, ], rbind(p, p[1, ]), p[setdiff(names(p), "name")])) {
+    expect_false(assess(tbl)$passed)
+    expect_true(is.na(assess(tbl)$results$resolution$value))
+  }
+  expect_false(assess(p, c("A", "absent"))$passed)
+  expect_error(assess(p, c("A", "A")), "distinct")
+  p <- p[c(1, 4), ]
+  p$area <- c(10, 90)
+  bad <- assess(p, NULL)
+  expect_equal(bad$results$area_rsd$value, 113.14)
+  expect_false(bad$passed)
+  expect_false(
+    measure_sec_suitability(
+      peaks = p,
+      criteria = list(plate_count_min = 1000)
+    )$passed
+  )
+  expect_error(
+    measure_sec_suitability(
+      peaks = p,
+      criteria = list(area_rsd_max = NA_real_)
+    ),
+    "finite"
+  )
+  expect_output(print(bad), "area rsd.*FAIL")
+  expect_output(summary(bad), "FAILED")
+  for (tbl in list(
+    p[1, ],
+    transform(p, area = 0),
+    transform(p, area = c(NA, 10)),
+    transform(p, area = NULL),
+    transform(p, replicate = 1)
+  )) {
+    incomplete <- assess(tbl, NULL)
+    expect_false(incomplete$passed)
+    expect_true(is.na(incomplete$results$area_rsd$value))
+    expect_output(print(incomplete), "INCOMPLETE")
+  }
+})
+
+test_that("a missing reference does not hide failures in other injections or peaks", {
+  p <- data.frame(
+    name = c("A", "B", "A"),
+    replicate = c(1, 1, 2),
+    retention = c(10, 10.1, 10),
+    width = 0.2,
+    area = c(10, 90, 10)
+  )
+  s <- measure_sec_suitability(peaks = p, reference_peaks = c("A", "B"))
+  expect_equal(s$status, "FAILED")
+  expect_false(s$results$resolution$passed)
+  expect_equal(s$results$resolution$value, 0.295)
+  expect_output(print(s), "resolution.*0.295.*incomplete.*FAIL")
+  expect_output(summary(s), "Overall: FAILED")
+  p$area[3] <- 90
+  s <- measure_sec_suitability(peaks = p)
+  expect_equal(s$status, "FAILED")
+  expect_false(s$results$area_rsd$passed)
+  expect_equal(s$results$area_rsd$value, 113.14)
+  expect_output(print(s), "area rsd.*113.14.*incomplete.*FAIL")
+})
+
+test_that("unrelated unnamed peaks cannot mask a measured decision", {
+  peaks <- data.frame(
+    name = c("A", "B", NA),
+    retention = c(10, 10.1, 12),
+    width = 0.2
+  )
+  assess <- function(p) {
+    measure_sec_suitability(peaks = p, reference_peaks = c("A", "B"))
+  }
+  bad <- assess(peaks)
+  expect_equal(bad$results$resolution$value, 0.295)
+  expect_equal(bad$status, "FAILED")
+  peaks$retention[2] <- 11
+  expect_true(assess(peaks)$passed)
+
+  repeated <- rbind(
+    transform(peaks, replicate = 1, area = c(10, 50, 5)),
+    transform(peaks, replicate = 2, area = c(90, 50, 5))
+  )
+  result <- assess(repeated)
+  expect_true(result$results$resolution$passed)
+  expect_equal(result$results$area_rsd$value, 113.14)
+  expect_equal(result$status, "FAILED")
+  repeated$area[4] <- 10
+  expect_equal(assess(repeated)$status, "INCOMPLETE")
+})
+
+test_that("a missing area does not change the main peak used for plate count and tailing", {
+  peaks <- data.frame(
+    retention = c(8, 10, 12),
+    width = c(0.2, 0.5, 0.2),
+    area = c(5, 90, NA_real_),
+    leading = 0.1,
+    tailing = c(0.1, 0.3, 0.1)
+  )
+  for (unavailable in c(NA_real_, NaN, Inf, -Inf)) {
+    peaks$area[3] <- unavailable
+    result <- measure_sec_suitability(peaks = peaks)
+    expect_equal(result$status, "FAILED")
+    expect_equal(result$results$plate_count$value, 2216)
+    expect_equal(result$results$tailing_factor$value, 2)
+  }
+  peaks$area <- NA_real_
+  fallback <- measure_sec_suitability(peaks = peaks)
+  expect_equal(fallback$results$plate_count$value, 8864)
+  expect_equal(fallback$results$tailing_factor$value, 1)
+})
