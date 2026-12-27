@@ -553,10 +553,11 @@ measure_sec_suitability <- function(
     }
   }
 
-  # Plate count (use largest peak or first peak)
+  # Use the largest measured area for both plate count and tailing.
   areas <- peaks[["area"]]
-  main_peak_idx <- if (is.numeric(areas) && all(is.finite(areas))) {
-    which.max(areas)
+  usable <- if (is.numeric(areas)) which(is.finite(areas)) else integer()
+  main_peak_idx <- if (length(usable) > 0L) {
+    usable[which.max(areas[usable])]
   } else {
     1L
   }

@@ -300,3 +300,24 @@ test_that("unrelated unnamed peaks cannot mask a measured decision", {
   repeated$area[4] <- 10
   expect_equal(assess(repeated)$status, "INCOMPLETE")
 })
+
+test_that("a missing area does not change the main peak used for plate count and tailing", {
+  peaks <- data.frame(
+    retention = c(8, 10, 12),
+    width = c(0.2, 0.5, 0.2),
+    area = c(5, 90, NA_real_),
+    leading = 0.1,
+    tailing = c(0.1, 0.3, 0.1)
+  )
+  for (unavailable in c(NA_real_, NaN, Inf, -Inf)) {
+    peaks$area[3] <- unavailable
+    result <- measure_sec_suitability(peaks = peaks)
+    expect_equal(result$status, "FAILED")
+    expect_equal(result$results$plate_count$value, 2216)
+    expect_equal(result$results$tailing_factor$value, 2)
+  }
+  peaks$area <- NA_real_
+  fallback <- measure_sec_suitability(peaks = peaks)
+  expect_equal(fallback$results$plate_count$value, 8864)
+  expect_equal(fallback$results$tailing_factor$value, 1)
+})
