@@ -532,12 +532,17 @@ measure_sec_suitability <- function(
         },
         numeric(1)
       )
-      if (all(is.finite(rs))) {
+      observed <- rs[is.finite(rs)]
+      if (
+        any(observed < criteria$resolution_min) ||
+          length(observed) == length(rs)
+      ) {
         results$resolution <- list(
-          value = min(rs),
+          value = min(observed),
           criterion = limit,
-          passed = min(rs) >= criteria$resolution_min,
-          peaks = pair
+          passed = min(observed) >= criteria$resolution_min,
+          peaks = pair,
+          incomplete_injections = injections[!is.finite(rs)]
         )
       }
     }
@@ -614,39 +619,44 @@ measure_sec_suitability <- function(
     } else {
       list()
     }
-    complete <- length(injections) >= 2L &&
-      length(groups) > 0L &&
-      all(vapply(
-        groups,
-        function(i) length(i) == length(injections) && !anyDuplicated(ids[i]),
-        logical(1)
-      ))
     precision <- function(values, maximum) {
       limit <- paste0("<= ", maximum, "%")
-      if (!complete) {
-        return(incomplete(
-          limit,
-          "Need each named peak once per injection in at least two injections"
-        ))
+      if (length(injections) < 2L || !length(groups)) {
+        return(incomplete(limit, "Need named peaks in at least two injections"))
       }
-      if (!is.numeric(values) || !all(is.finite(values)) || any(values < 0)) {
-        return(incomplete(
-          limit,
-          "Need finite non-negative values for every peak"
-        ))
+      if (!is.numeric(values)) {
+        return(incomplete(limit, "Need numeric values for every peak"))
       }
+
       rsd <- vapply(
         groups,
-        function(i) 100 * stats::sd(values[i]) / mean(values[i]),
+        function(i) {
+          x <- values[i]
+          if (
+            length(i) != length(injections) ||
+              anyDuplicated(ids[i]) ||
+              !all(is.finite(x)) ||
+              any(x < 0) ||
+              mean(x) <= 0
+          ) {
+            return(NA_real_)
+          }
+          100 * stats::sd(x) / mean(x)
+        },
         numeric(1)
       )
-      if (!all(is.finite(rsd))) {
-        return(incomplete(limit, "Need a positive mean for every peak"))
+      observed <- rsd[is.finite(rsd)]
+      if (!any(observed > maximum) && length(observed) < length(rsd)) {
+        return(incomplete(
+          limit,
+          "Need one finite non-negative value per peak and injection and positive means"
+        ))
       }
       list(
-        value = round(max(rsd), 2),
+        value = round(max(observed), 2),
         criterion = limit,
-        passed = max(rsd) <= maximum
+        passed = max(observed) <= maximum,
+        incomplete_peaks = names(rsd)[!is.finite(rsd)]
       )
     }
     results$retention_rsd <- precision(
@@ -669,12 +679,27 @@ measure_sec_suitability <- function(
   for (metric in names(results)) {
     r <- results[[metric]]
     status <- statuses[[metric]]
+    detail <- r$reason %||% format(r$value, nsmall = 1)
+    if (length(r$incomplete_injections)) {
+      detail <- paste(
+        detail,
+        "incomplete injections",
+        paste(r$incomplete_injections, collapse = ", ")
+      )
+    }
+    if (length(r$incomplete_peaks)) {
+      detail <- paste(
+        detail,
+        "incomplete peaks",
+        paste(r$incomplete_peaks, collapse = ", ")
+      )
+    }
     summary_lines <- c(
       summary_lines,
       sprintf(
         "%-20s: %s (%s) [%s]",
         gsub("_", " ", metric, fixed = TRUE),
-        r$reason %||% format(r$value, nsmall = 1),
+        detail,
         r$criterion,
         status
       )

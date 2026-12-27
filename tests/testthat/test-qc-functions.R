@@ -251,3 +251,25 @@ test_that("resolution is paired within injections, and area precision is require
     expect_output(print(incomplete), "INCOMPLETE")
   }
 })
+
+test_that("a missing reference does not hide failures in other injections or peaks", {
+  p <- data.frame(
+    name = c("A", "B", "A"),
+    replicate = c(1, 1, 2),
+    retention = c(10, 10.1, 10),
+    width = 0.2,
+    area = c(10, 90, 10)
+  )
+  s <- measure_sec_suitability(peaks = p, reference_peaks = c("A", "B"))
+  expect_equal(s$status, "FAILED")
+  expect_false(s$results$resolution$passed)
+  expect_equal(s$results$resolution$value, 0.295)
+  expect_output(print(s), "resolution.*0.295.*incomplete.*FAIL")
+  expect_output(summary(s), "Overall: FAILED")
+  p$area[3] <- 90
+  s <- measure_sec_suitability(peaks = p)
+  expect_equal(s$status, "FAILED")
+  expect_false(s$results$area_rsd$passed)
+  expect_equal(s$results$area_rsd$value, 113.14)
+  expect_output(print(s), "area rsd.*113.14.*incomplete.*FAIL")
+})
