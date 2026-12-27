@@ -513,6 +513,7 @@ measure_sec_mals_normalize <- function(
       "{.arg angles} must contain distinct finite angles in (0, 180) matching {.arg mals_cols}."
     )
   }
+  angles <- .sec_detector_order(angles, mals_cols)
   ref_idx <- which(abs(angles - reference_angle) < 1e-6)
   if (length(ref_idx) != 1L) {
     cli::cli_abort(
@@ -787,4 +788,72 @@ measure_sec_conformation <- function(
   out <- dplyr::bind_rows(rows)
   class(out) <- c("sec_conformation", class(out))
   out
+}
+
+# Unnamed vectors follow detector order. A named vector must describe a bijection.
+.sec_detector_order <- function(values, columns, require_names = FALSE) {
+  if (
+    !is.character(columns) ||
+      anyNA(columns) ||
+      !all(nzchar(trimws(columns))) ||
+      anyDuplicated(columns)
+  ) {
+    cli::cli_abort("MALS detector columns must have unique, nonempty names.")
+  }
+  ids <- names(values)
+  if (is.null(ids) && !require_names) {
+    return(values)
+  }
+  if (is.null(ids) || anyDuplicated(ids) || !setequal(ids, columns)) {
+    cli::cli_abort(
+      "Named values must match every MALS detector column exactly once."
+    )
+  }
+  unname(values[columns])
+}
+
+.sec_detector_settings <- function(
+  columns,
+  angles,
+  calibration,
+  normalization
+) {
+  angles <- .sec_detector_order(angles, columns)
+  if (inherits(normalization, "sec_mals_normalization")) {
+    recorded <- .sec_detector_order(normalization$angles, columns, TRUE)
+    if (!is.numeric(recorded) || !isTRUE(all(recorded == angles))) {
+      cli::cli_abort(
+        "Normalization angles must agree with the fitted detector angles."
+      )
+    }
+    normalization <- .sec_detector_order(normalization$factors, columns, TRUE)
+  }
+  calibration <- .sec_detector_order(calibration %||% 1, columns)
+  list(
+    angles = angles,
+    calibration = rep_len(calibration, length(columns)),
+    normalization = .sec_detector_order(
+      normalization %||% rep(1, length(columns)),
+      columns
+    )
+  )
+}
+
+.sec_validate_mals_factors <- function(normalization_factors, angles) {
+  factors <- if (inherits(normalization_factors, "sec_mals_normalization")) {
+    normalization_factors$factors
+  } else {
+    normalization_factors
+  }
+  if (
+    !is.null(normalization_factors) &&
+      (!is.numeric(factors) ||
+        length(factors) != length(angles) ||
+        !all(is.finite(factors)) ||
+        any(factors <= 0))
+  ) {
+    cli::cli_abort(
+      "{.arg normalization_factors} must provide one positive finite factor per angle."
+    )
+  }
 }

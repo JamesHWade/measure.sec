@@ -130,6 +130,11 @@ copolymers whose \code{dn/dc} and extinction coefficient vary across elution
 membrane protein-detergent complexes, and styrene-acrylate copolymers).
 }
 \details{
+Use unique scattering columns. Unnamed angles and per-detector factors follow
+column order. Named vectors must identify every detector exactly once.
+A normalization object must also match each detector's angle. Use an unnamed
+scalar for a calibration constant shared by all detectors.
+
 At each elution slice, component concentrations \eqn{c_A} and \eqn{c_B}
 (g/mL) solve the exact 2x2 Beer-Lambert / differential-refractometry system:
 \deqn{\Delta n = (dn/dc)_A c_A + (dn/dc)_B c_B, \qquad

@@ -276,3 +276,72 @@ test_that("single-angle step_sec_mals honors second_virial and measure_sec_confo
   )
   expect_error(measure_sec_conformation(df_misaligned))
 })
+
+test_that("MALS and conjugate fits respect detector identities across permutations", {
+  x <- seq(5, 15, by = 0.05)
+  y <- exp(-0.5 * ((x - 10) / 0.5)^2)
+  curve <- function(v) {
+    measure::new_measure_list(list(measure::new_measure_tbl(x, v)))
+  }
+  d <- tibble::tibble(
+    conc = curve(y),
+    ri = curve(0.00016 * y),
+    uv = curve(0.7 * y),
+    a = curve(1.1e-5 * y),
+    b = curve(1e-5 * y),
+    c = curve(0.9e-5 * y)
+  )
+  cols <- c("a", "b", "c")
+  angles <- c(45, 90, 135)
+  expect_error(measure_sec_mals_normalize(d, rep("a", 3), angles), "unique")
+  norm <- measure_sec_mals_normalize(d, cols, angles, window = c(7, 13))
+  for (conjugate in c(FALSE, TRUE)) {
+    mass <- function(
+      ch = cols,
+      theta = angles,
+      factors = norm,
+      cal = c(a = 1.05, b = 1, c = 0.95)
+    ) {
+      rec <- recipes::recipe(~., data = d)
+      if (conjugate) {
+        rec <- step_sec_conjugate(
+          rec,
+          mals_col = ch,
+          angles = theta,
+          dn_dc_a = 0.185,
+          dn_dc_b = 0.135,
+          ext_a = 1400,
+          ext_b = 0,
+          calibration_constant = cal,
+          normalization_factors = factors,
+          output_mw = "mw"
+        )
+      } else {
+        rec <- step_sec_mals(
+          rec,
+          mals_col = ch,
+          angles = theta,
+          concentration_col = "conc",
+          concentration_unit = "mg/mL",
+          dn_dc = 0.185,
+          calibration_constant = cal,
+          normalization_factors = factors,
+          output_mw = "mw"
+        )
+      }
+      recipes::bake(recipes::prep(rec), new_data = NULL)$mw[[1]]$value[101]
+    }
+    target <- mass()
+    expect_true(is.finite(target))
+    expect_equal(mass(rev(cols), rev(angles)), target)
+    expect_equal(mass(rev(cols), norm$angles), target)
+    expect_equal(mass(factors = unname(norm$factors)), target)
+    expect_error(mass(rep("a", 3)), "unique")
+    expect_error(mass(theta = rev(angles)), "angles")
+    bad <- norm
+    names(bad$factors)[1] <- "typo"
+    expect_error(mass(factors = bad), "detector")
+    expect_error(mass(cal = c(a = 1, b = 1, 1)), "detector")
+    expect_error(mass(factors = c(a = 1, b = 1, b = 1)), "detector")
+  }
+})
