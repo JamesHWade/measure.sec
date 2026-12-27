@@ -317,10 +317,20 @@ measure_sec_recovery <- function(
   injected_mass,
   units = "mg"
 ) {
-  if (!is.numeric(detected_mass) || detected_mass < 0) {
+  if (
+    !is.numeric(detected_mass) ||
+      length(detected_mass) != 1L ||
+      !is.finite(detected_mass) ||
+      detected_mass < 0
+  ) {
     cli::cli_abort("Detected mass must be a non-negative number.")
   }
-  if (!is.numeric(injected_mass) || injected_mass <= 0) {
+  if (
+    !is.numeric(injected_mass) ||
+      length(injected_mass) != 1L ||
+      !is.finite(injected_mass) ||
+      injected_mass <= 0
+  ) {
     cli::cli_abort("Injected mass must be a positive number.")
   }
 
@@ -339,20 +349,26 @@ measure_sec_recovery <- function(
 #' @param peaks A data frame with peak information. Must contain columns:
 #'   \itemize{
 #'     \item `retention`: Peak retention time
-#'     \item `width`: Peak width (at half height unless specified)
-#'     \item `area`: Peak area (for recovery calculation)
-#'     \item `height`: Peak height (optional, for asymmetry from raw data
+#'     \item `width`: Peak width at half height
+#'     \item `area`: Peak area, required for replicate area precision
+#'     \item `name`: Peak identity for resolution and replicate checks
+#'     \item `replicate`: Injection ID. Supplying this column requests
+#'       retention and area RSD for every peak across all injections.
 #'   }
-#' @param reference_peaks Character vector of peak names to use for resolution
-#'   calculation (e.g., c("dimer", "monomer")).
-#' @param injected_mass Injected mass for recovery calculation (optional).
-#' @param criteria A list of acceptance criteria. Default uses common
-#'   biopharmaceutical criteria.
+#' @param reference_peaks Two distinct peak names. Reports the lowest resolution
+#'   across injections. Each peak must occur exactly once in each injection.
+#' @param injected_mass,detected_mass Injected and independently measured
+#'   recovered mass in the same units (for example, mg). Supplying either
+#'   requests recovery. Normalized peak areas cannot replace measured mass.
+#' @param criteria Named numeric limits overriding the defaults. Omitted
+#'   limits keep their default values.
 #' @param column_length Column length in cm (for plates per meter calculation).
 #'
 #' @return A list of class `sec_suitability` containing:
 #'   \describe{
-#'     \item{results}{Data frame of calculated metrics and pass/fail status}
+#'     \item{results}{Metrics with limits and decisions. Missing evidence
+#'       gives an incomplete result and prevents an overall pass.}
+#'     \item{status}{PASSED, FAILED or INCOMPLETE. A known failure takes precedence.}
 #'     \item{passed}{Logical indicating if all criteria passed}
 #'     \item{summary}{Character summary of results}
 #'     \item{criteria}{Criteria used for evaluation}
@@ -396,7 +412,8 @@ measure_sec_recovery <- function(
 #' sst <- measure_sec_suitability(
 #'   peaks = peaks,
 #'   reference_peaks = c("dimer", "monomer"),
-#'   injected_mass = 0.200,
+#'   injected_mass = 0.200, # mg
+#'   detected_mass = 0.195, # mg from an independent calibration
 #'   column_length = 30
 #' )
 #'
@@ -408,25 +425,44 @@ measure_sec_suitability <- function(
   reference_peaks = NULL,
   injected_mass = NULL,
   criteria = NULL,
-  column_length = NULL
+  column_length = NULL,
+  detected_mass = NULL
 ) {
   # Default criteria (typical biopharmaceutical)
+  defaults <- list(
+    resolution_min = 1.5,
+    plate_count_min = 5000,
+    tailing_min = 0.8,
+    tailing_max = 1.5,
+    recovery_min = 95,
+    recovery_max = 105,
+    retention_rsd_max = 1.0,
+    area_rsd_max = 2.0
+  )
   if (is.null(criteria)) {
-    criteria <- list(
-      resolution_min = 1.5,
-      plate_count_min = 5000,
-      tailing_min = 0.8,
-      tailing_max = 1.5,
-      recovery_min = 95,
-      recovery_max = 105,
-      retention_rsd_max = 1.0,
-      area_rsd_max = 2.0
-    )
+    criteria <- defaults
+  } else {
+    valid_limit <- function(x) is.numeric(x) && length(x) == 1L && is.finite(x)
+    if (
+      !is.list(criteria) ||
+        is.null(names(criteria)) ||
+        anyDuplicated(names(criteria)) ||
+        !all(names(criteria) %in% names(defaults)) ||
+        !all(vapply(criteria, valid_limit, logical(1)))
+    ) {
+      cli::cli_abort(
+        "Supply a named list of finite numeric suitability criteria."
+      )
+    }
+    defaults[names(criteria)] <- criteria
+    criteria <- defaults
   }
 
   # Initialize results
   results <- list()
-  all_passed <- TRUE
+  incomplete <- function(criterion, reason) {
+    list(value = NA_real_, criterion = criterion, passed = NA, reason = reason)
+  }
 
   # Validate peaks input
   if (!is.data.frame(peaks)) {
@@ -441,41 +477,78 @@ measure_sec_suitability <- function(
     )
   }
 
-  # Resolution (if reference peaks specified)
-  if (!is.null(reference_peaks) && length(reference_peaks) >= 2) {
-    if ("name" %in% names(peaks)) {
-      peak1_idx <- which(peaks$name == reference_peaks[1])
-      peak2_idx <- which(peaks$name == reference_peaks[2])
-    } else {
-      peak1_idx <- 1
-      peak2_idx <- 2
+  if (
+    !nrow(peaks) ||
+      !is.numeric(peaks$retention) ||
+      !is.numeric(peaks$width) ||
+      any(!is.finite(peaks$retention) | peaks$retention <= 0) ||
+      any(!is.finite(peaks$width) | peaks$width <= 0)
+  ) {
+    cli::cli_abort(
+      "Supply peaks with positive finite retention times and widths."
+    )
+  }
+  replicated <- "replicate" %in% names(peaks)
+  ids <- if (replicated) peaks$replicate else rep(1L, nrow(peaks))
+  named <- "name" %in%
+    names(peaks) &&
+    !anyNA(peaks$name) &&
+    all(nzchar(trimws(peaks$name))) &&
+    !anyNA(ids) &&
+    all(nzchar(trimws(ids)))
+  injections <- unique(ids)
+
+  if (!is.null(reference_peaks)) {
+    if (
+      !is.character(reference_peaks) ||
+        length(reference_peaks) != 2L ||
+        anyNA(reference_peaks) ||
+        !all(nzchar(trimws(reference_peaks))) ||
+        anyDuplicated(reference_peaks)
+    ) {
+      cli::cli_abort("Supply two distinct names in {.arg reference_peaks}.")
     }
-
-    if (length(peak1_idx) > 0 && length(peak2_idx) > 0) {
-      Rs <- measure_sec_resolution(
-        retention_1 = peaks$retention[peak1_idx[1]],
-        retention_2 = peaks$retention[peak2_idx[1]],
-        width_1 = peaks$width[peak1_idx[1]],
-        width_2 = peaks$width[peak2_idx[1]]
+    limit <- paste0(">= ", criteria$resolution_min)
+    pair <- paste(reference_peaks, collapse = " / ")
+    results$resolution <- incomplete(
+      limit,
+      paste("Need one of each peak per injection for", pair)
+    )
+    if (named) {
+      rs <- vapply(
+        injections,
+        function(id) {
+          rows <- which(ids == id & peaks$name %in% reference_peaks)
+          if (length(rows) != 2L || anyDuplicated(peaks$name[rows])) {
+            return(NA_real_)
+          }
+          measure_sec_resolution(
+            peaks$retention[rows[1]],
+            peaks$retention[rows[2]],
+            peaks$width[rows[1]],
+            peaks$width[rows[2]],
+            width_type = "half_height"
+          )
+        },
+        numeric(1)
       )
-
-      Rs_pass <- Rs >= criteria$resolution_min
-      all_passed <- all_passed && Rs_pass
-
-      results$resolution <- list(
-        value = Rs,
-        criterion = paste0(">= ", criteria$resolution_min),
-        passed = Rs_pass,
-        peaks = paste(reference_peaks[1:2], collapse = " / ")
-      )
+      if (all(is.finite(rs))) {
+        results$resolution <- list(
+          value = min(rs),
+          criterion = limit,
+          passed = min(rs) >= criteria$resolution_min,
+          peaks = pair
+        )
+      }
     }
   }
 
   # Plate count (use largest peak or first peak)
-  if ("area" %in% names(peaks)) {
-    main_peak_idx <- which.max(peaks$area)
+  areas <- peaks[["area"]]
+  main_peak_idx <- if (is.numeric(areas) && all(is.finite(areas))) {
+    which.max(areas)
   } else {
-    main_peak_idx <- 1
+    1L
   }
 
   N <- measure_sec_plate_count(
@@ -484,7 +557,6 @@ measure_sec_suitability <- function(
   )
 
   N_pass <- N >= criteria$plate_count_min
-  all_passed <- all_passed && N_pass
 
   results$plate_count <- list(
     value = round(N),
@@ -510,7 +582,6 @@ measure_sec_suitability <- function(
     )
 
     Tf_pass <- Tf >= criteria$tailing_min && Tf <= criteria$tailing_max
-    all_passed <- all_passed && Tf_pass
 
     results$tailing_factor <- list(
       value = round(Tf, 2),
@@ -519,75 +590,91 @@ measure_sec_suitability <- function(
     )
   }
 
-  # Mass recovery (if injected mass and areas available)
-  if (!is.null(injected_mass) && "area" %in% names(peaks)) {
-    total_area <- sum(peaks$area, na.rm = TRUE)
-    # Assume area is proportional to mass (needs calibration in practice)
-    # This is a placeholder - real implementation needs response factor
-    recovery <- measure_sec_recovery(
-      detected_mass = total_area / 100 * injected_mass, # Simplified
-      injected_mass = injected_mass
-    )
-
-    recovery_pass <- recovery >= criteria$recovery_min &&
-      recovery <= criteria$recovery_max
-    all_passed <- all_passed && recovery_pass
-
-    results$recovery <- list(
-      value = round(recovery, 1),
-      criterion = paste0(
-        criteria$recovery_min,
-        "-",
-        criteria$recovery_max,
-        "%"
-      ),
-      passed = recovery_pass
-    )
-  }
-
-  # Retention time RSD (if multiple replicates in peaks)
-  if ("replicate" %in% names(peaks) && "name" %in% names(peaks)) {
-    # Calculate RSD per peak
-    rsd_data <- peaks |>
-      dplyr::group_by(.data$name) |>
-      dplyr::summarize(
-        mean_rt = mean(.data$retention, na.rm = TRUE),
-        sd_rt = stats::sd(.data$retention, na.rm = TRUE),
-        rsd_rt = 100 * .data$sd_rt / .data$mean_rt,
-        .groups = "drop"
+  if (!is.null(injected_mass) || !is.null(detected_mass)) {
+    limit <- paste0(criteria$recovery_min, "-", criteria$recovery_max, "%")
+    if (is.null(injected_mass) || is.null(detected_mass)) {
+      results$recovery <- incomplete(
+        limit,
+        "Supply both injected and detected mass in the same units"
       )
-
-    max_rsd <- max(rsd_data$rsd_rt, na.rm = TRUE)
-
-    if (!is.na(max_rsd) && is.finite(max_rsd)) {
-      rsd_pass <- max_rsd <= criteria$retention_rsd_max
-      all_passed <- all_passed && rsd_pass
-
-      results$retention_rsd <- list(
-        value = round(max_rsd, 2),
-        criterion = paste0("<= ", criteria$retention_rsd_max, "%"),
-        passed = rsd_pass
+    } else {
+      recovery <- measure_sec_recovery(detected_mass, injected_mass)
+      results$recovery <- list(
+        value = round(recovery, 1),
+        criterion = limit,
+        passed = recovery >= criteria$recovery_min &&
+          recovery <= criteria$recovery_max
       )
     }
   }
 
-  # Build summary
+  if (replicated) {
+    groups <- if (named) {
+      split(seq_len(nrow(peaks)), as.character(peaks$name))
+    } else {
+      list()
+    }
+    complete <- length(injections) >= 2L &&
+      length(groups) > 0L &&
+      all(vapply(
+        groups,
+        function(i) length(i) == length(injections) && !anyDuplicated(ids[i]),
+        logical(1)
+      ))
+    precision <- function(values, maximum) {
+      limit <- paste0("<= ", maximum, "%")
+      if (!complete) {
+        return(incomplete(
+          limit,
+          "Need each named peak once per injection in at least two injections"
+        ))
+      }
+      if (!is.numeric(values) || !all(is.finite(values)) || any(values < 0)) {
+        return(incomplete(
+          limit,
+          "Need finite non-negative values for every peak"
+        ))
+      }
+      rsd <- vapply(
+        groups,
+        function(i) 100 * stats::sd(values[i]) / mean(values[i]),
+        numeric(1)
+      )
+      if (!all(is.finite(rsd))) {
+        return(incomplete(limit, "Need a positive mean for every peak"))
+      }
+      list(
+        value = round(max(rsd), 2),
+        criterion = limit,
+        passed = max(rsd) <= maximum
+      )
+    }
+    results$retention_rsd <- precision(
+      peaks$retention,
+      criteria$retention_rsd_max
+    )
+    results$area_rsd <- precision(areas, criteria$area_rsd_max)
+  }
+
+  statuses <- vapply(results, .suitability_status, character(1))
+  overall <- if ("FAIL" %in% statuses) {
+    "FAILED"
+  } else if ("INCOMPLETE" %in% statuses) {
+    "INCOMPLETE"
+  } else {
+    "PASSED"
+  }
+
   summary_lines <- character()
   for (metric in names(results)) {
     r <- results[[metric]]
-    status <- if (is.na(r$passed)) {
-      "INFO"
-    } else if (r$passed) {
-      "PASS"
-    } else {
-      "FAIL"
-    }
+    status <- statuses[[metric]]
     summary_lines <- c(
       summary_lines,
       sprintf(
         "%-20s: %s (%s) [%s]",
         gsub("_", " ", metric, fixed = TRUE),
-        format(r$value, nsmall = 1),
+        r$reason %||% format(r$value, nsmall = 1),
         r$criterion,
         status
       )
@@ -597,7 +684,8 @@ measure_sec_suitability <- function(
   # Create output object
   output <- list(
     results = results,
-    passed = all_passed,
+    passed = identical(overall, "PASSED"),
+    status = overall,
     summary = paste(summary_lines, collapse = "\n"),
     criteria = criteria,
     n_peaks = nrow(peaks)
@@ -608,17 +696,23 @@ measure_sec_suitability <- function(
   output
 }
 
+.suitability_status <- function(result) {
+  if (!is.null(result$reason)) {
+    return("INCOMPLETE")
+  }
+  if (identical(result$criterion, "informational")) {
+    return("INFO")
+  }
+  if (isTRUE(result$passed)) "PASS" else "FAIL"
+}
+
 #' @export
 print.sec_suitability <- function(x, ...) {
   cat("SEC System Suitability Test\n")
   cat(strrep("=", 50), "\n\n")
 
   cat("Overall Status: ")
-  if (x$passed) {
-    cat("PASSED\n\n")
-  } else {
-    cat("FAILED\n\n")
-  }
+  cat(x$status %||% if (x$passed) "PASSED" else "FAILED", "\n\n")
 
   cat("Results:\n")
   cat(strrep("-", 50), "\n")
@@ -632,41 +726,22 @@ print.sec_suitability <- function(x, ...) {
 summary.sec_suitability <- function(object, ...) {
   cat("SEC System Suitability Summary\n\n")
 
-  n_metrics <- length(object$results)
-  n_passed <- sum(
-    vapply(
-      object$results,
-      function(r) {
-        if (is.na(r$passed)) {
-          return(FALSE)
-        }
-        r$passed
-      },
-      logical(1)
-    )
-  )
-  n_failed <- sum(
-    vapply(
-      object$results,
-      function(r) {
-        if (is.na(r$passed)) {
-          return(FALSE)
-        }
-        !r$passed
-      },
-      logical(1)
-    )
-  )
-  n_info <- sum(vapply(object$results, function(r) is.na(r$passed), logical(1)))
-
-  cat("Metrics evaluated:", n_metrics, "\n")
-  cat("  Passed:", n_passed, "\n")
-  cat("  Failed:", n_failed, "\n")
-  if (n_info > 0) {
-    cat("  Informational:", n_info, "\n")
+  statuses <- vapply(object$results, .suitability_status, character(1))
+  cat("Metrics evaluated:", length(statuses), "\n")
+  cat("  Passed:", sum(statuses == "PASS"), "\n")
+  cat("  Failed:", sum(statuses == "FAIL"), "\n")
+  if ("INCOMPLETE" %in% statuses) {
+    cat("  Incomplete:", sum(statuses == "INCOMPLETE"), "\n")
+  }
+  if ("INFO" %in% statuses) {
+    cat("  Informational:", sum(statuses == "INFO"), "\n")
   }
 
-  cat("\nOverall:", if (object$passed) "PASSED" else "FAILED", "\n")
+  cat(
+    "\nOverall:",
+    object$status %||% if (object$passed) "PASSED" else "FAILED",
+    "\n"
+  )
 
   invisible(object)
 }

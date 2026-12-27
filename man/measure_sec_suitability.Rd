@@ -10,7 +10,8 @@ measure_sec_suitability(
   reference_peaks = NULL,
   injected_mass = NULL,
   criteria = NULL,
-  column_length = NULL
+  column_length = NULL,
+  detected_mass = NULL
 )
 }
 \arguments{
@@ -20,25 +21,31 @@ minimum retention times and peak parameters.}
 \item{peaks}{A data frame with peak information. Must contain columns:
 \itemize{
 \item \code{retention}: Peak retention time
-\item \code{width}: Peak width (at half height unless specified)
-\item \code{area}: Peak area (for recovery calculation)
-\item \code{height}: Peak height (optional, for asymmetry from raw data
+\item \code{width}: Peak width at half height
+\item \code{area}: Peak area, required for replicate area precision
+\item \code{name}: Peak identity for resolution and replicate checks
+\item \code{replicate}: Injection ID. Supplying this column requests
+retention and area RSD for every peak across all injections.
 }}
 
-\item{reference_peaks}{Character vector of peak names to use for resolution
-calculation (e.g., c("dimer", "monomer")).}
+\item{reference_peaks}{Two distinct peak names. Reports the lowest resolution
+across injections. Each peak must occur exactly once in each injection.}
 
-\item{injected_mass}{Injected mass for recovery calculation (optional).}
+\item{injected_mass, detected_mass}{Injected and independently measured
+recovered mass in the same units (for example, mg). Supplying either
+requests recovery. Normalized peak areas cannot replace measured mass.}
 
-\item{criteria}{A list of acceptance criteria. Default uses common
-biopharmaceutical criteria.}
+\item{criteria}{Named numeric limits overriding the defaults. Omitted
+limits keep their default values.}
 
 \item{column_length}{Column length in cm (for plates per meter calculation).}
 }
 \value{
 A list of class \code{sec_suitability} containing:
 \describe{
-\item{results}{Data frame of calculated metrics and pass/fail status}
+\item{results}{Metrics with limits and decisions. Missing evidence
+gives an incomplete result and prevents an overall pass.}
+\item{status}{PASSED, FAILED or INCOMPLETE. A known failure takes precedence.}
 \item{passed}{Logical indicating if all criteria passed}
 \item{summary}{Character summary of results}
 \item{criteria}{Criteria used for evaluation}
@@ -83,7 +90,8 @@ peaks <- data.frame(
 sst <- measure_sec_suitability(
   peaks = peaks,
   reference_peaks = c("dimer", "monomer"),
-  injected_mass = 0.200,
+  injected_mass = 0.200, # mg
+  detected_mass = 0.195, # mg from an independent calibration
   column_length = 30
 )
 
