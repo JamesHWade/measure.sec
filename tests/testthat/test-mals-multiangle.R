@@ -67,6 +67,44 @@ test_that("multi-angle MALS recovers exact Mw and Rg across Zimm, Debye, and Ber
     expect_gt(out$.mals_summary[[1]]$angular_r2_median, 0.999)
   }
 
+  for (virial in c(0, 0.0001)) {
+    for (coupled in c(FALSE, TRUE)) {
+      out <- recipes::recipe(~., data = df) |>
+        step_sec_mals(
+          mals_col = col_names,
+          concentration_col = "conc",
+          concentration_unit = "mg/mL",
+          dn_dc = dn_dc,
+          wavelength = wl_nm,
+          solvent_ri = n0,
+          angles = angles,
+          formalism = "berry",
+          calibration_constant = 1,
+          second_virial = virial,
+          output_mw = "mass",
+          dn_dc_in_concentration = coupled,
+          dn_dc_rel_error = 0.03,
+          calibration_constant_rel_error = 0.02
+        ) |>
+        step_sec_mw_averages(
+          measures = "conc",
+          mw_col = "mass",
+          include_uncertainty = TRUE,
+          include_budget = TRUE,
+          integration_range = c(6, 9)
+        ) |>
+        recipes::prep() |>
+        recipes::bake(new_data = NULL)
+      budget <- out$mw_uncertainty_budget[[1]]
+      u <- budget$relative_mw_contribution
+      expect_equal(u[5], out$mw_mw_uncertainty / out$mw_mw)
+      expect_equal(u[5]^2, sum(u[1:4]^2))
+      expect_gt(u[4], 0)
+      expect_equal(budget$cancels_in_dispersity[2], virial == 0)
+      if (virial == 0) expect_equal(u[1], if (coupled) 0.03 else 0.06)
+    }
+  }
+
   # Conformation plot recovers exact Flory scaling exponent nu = 0.588
   rec_berry <- recipes::recipe(~., data = df) |>
     step_sec_mals(

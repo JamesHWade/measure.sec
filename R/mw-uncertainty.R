@@ -235,8 +235,8 @@
 #' First-order ISO GUM propagation combining:
 #' - Conventional calibration fit covariance (when present), OR
 #' - Absolute light-scattering systematic calibration errors (detector
-#'   constants, dn/dc with concentration coupling, injected mass — cancelling
-#'   in dispersity) plus per-slice random scattering/angular errors, AND
+#'   constants, dn/dc with concentration coupling, injected mass) with
+#'   slice-dependent sensitivities plus random scattering/angular errors, AND
 #' - Concentration detector noise.
 #'
 #' @param slices Output of `.sec_mw_slices()`.
@@ -259,7 +259,8 @@
   calibration_error = NULL,
   reading_mw = NULL,
   reading_signal = NULL,
-  row_index = 1L
+  row_index = 1L,
+  include_budget = FALSE
 ) {
   valid <- is.finite(slices$mw) & slices$mw > 0
   mw <- slices$mw[valid]
@@ -315,6 +316,7 @@
   )
   noise_variance <- colSums(W_grad^2) * noise^2
 
+  budget <- NULL
   abs_meta <- if (is.list(model)) model$absolute_uncertainty else NULL
 
   if (!is.null(abs_meta) && is.null(calibration_error)) {
@@ -418,11 +420,10 @@
     g_c_total <- colSums(M_grad * size_amp + IV_grad)
     g_visc <- colSums(IV_grad * visc_phi_ord)
 
-    if (
-      is.list(cal_unc) &&
-        is.list(cal_unc$sensitivities) &&
-        is.list(cal_unc$components)
-    ) {
+    joint <- is.list(cal_unc) &&
+      is.list(cal_unc$sensitivities) &&
+      is.list(cal_unc$components)
+    if (joint) {
       sens <- cal_unc$sensitivities
       comp <- cal_unc$components
       g_ri_cal <- if (dndc_in_c) -g_c_total else rep(0, 4L)
@@ -490,9 +491,7 @@
 
     g_dndc <- if (dndc_in_c) 2 * g_ls - g_c_total else 2 * g_ls
     g_mass <- g_c_total
-    calibration_variance <- cal_std_var +
-      (g_dndc * dndc_err)^2 +
-      (g_mass * mass_err)^2
+    random_variance <- numeric(4L)
 
     # Per-reading random scattering/angular fit standard errors (independent
     # across original readings, contributing to dispersity as well as Mn/Mw/Mz).
@@ -502,7 +501,7 @@
       if (is.numeric(se_readings) && length(se_readings) == n_r) {
         se_ord <- se_readings[ord_r]
         se_ord[!is.finite(se_ord) | se_ord < 0] <- 0
-        calibration_variance <- calibration_variance +
+        random_variance <- random_variance +
           colSums((M_grad * se_ord)^2)
       }
     }
@@ -515,7 +514,7 @@
       if (is.numeric(vse_readings) && length(vse_readings) == n_r) {
         vse_ord <- vse_readings[ord_r]
         vse_ord[!is.finite(vse_ord) | vse_ord < 0] <- 0
-        calibration_variance <- calibration_variance +
+        random_variance <- random_variance +
           colSums((IV_grad * vse_ord)^2)
       }
     }
@@ -527,6 +526,27 @@
       inv_c <- ifelse(is.finite(c_ord) & c_ord > 0, 1 / c_ord, 0)
       C_grad <- W_grad - (M_grad * size_amp + IV_grad) * inv_c
       noise_variance <- colSums(C_grad^2) * noise^2
+    }
+
+    # Keep the variance terms used by the averages, including the fitted
+    # reading gradients. A detector standard may carry several correlated inputs.
+    components <- rbind(
+      dn_dc = (g_dndc * dndc_err)^2,
+      calibration_constant = cal_std_var,
+      injection_mass = (g_mass * mass_err)^2,
+      detector_and_angular_noise = random_variance + noise_variance
+    )
+    relative <- sqrt(colSums(components))
+    if (include_budget) {
+      gradients <- rbind(g_dndc, g_ls, g_mass)
+      if (joint) {
+        gradients[2L, ] <- NA_real_
+      }
+      budget <- .sec_propagated_budget(
+        components,
+        gradients,
+        c(dndc_err, if (joint) NA_real_ else cal_err, mass_err)
+      )
     }
   } else {
     covariance <- if (is.null(calibration_error)) {
@@ -565,16 +585,43 @@
       gradient <- log(10) * crossprod(design, with_dispersity(by_mass))
       calibration_variance <- colSums(gradient * (covariance %*% gradient))
     }
+    relative <- sqrt(pmax(calibration_variance, 0) + noise_variance)
   }
-
-  relative <- sqrt(pmax(calibration_variance, 0) + noise_variance)
-  stats::setNames(
+  result <- stats::setNames(
     relative * c(mn, mw_average, mz, mw_average / mn),
     paste0(c("mn", "mw", "mz", "dispersity"), "_uncertainty")
   )
+  if (!is.null(budget)) {
+    attr(result, "budget") <- budget
+  }
+  result
 }
 
-#' Build an ISO GUM Uncertainty Budget for Light-Scattering SEC Molar Mass
+.sec_propagated_budget <- function(components, gradients, inputs) {
+  variance <- unname(components[, "mw"])
+  rownames(gradients) <- NULL
+  total <- sum(variance)
+  shares <- if (is.finite(total) && total > 0) {
+    100 * c(variance, total) / total
+  } else {
+    rep(total, 5L)
+  }
+  tibble::tibble(
+    source = c(rownames(components), "combined"),
+    relative_input_sd = c(inputs, NA_real_, NA_real_),
+    sensitivity = c(abs(gradients[, "mw"]), NA_real_, NA_real_),
+    relative_mw_contribution = sqrt(c(variance, total)),
+    variance_share_pct = shares,
+    cancels_in_dispersity = c(abs(gradients[, "dispersity"]) < 1e-12, FALSE, NA)
+  )
+}
+
+#' Plan an Approximate Uncertainty Budget for Light-Scattering SEC Molar Mass
+#'
+#' This planning approximation assumes constant sensitivities and common
+#' multiplicative calibration errors. For a fitted trace with slice-dependent
+#' sensitivities and measured noise use [step_sec_mw_averages()] with
+#' `include_budget = TRUE` and `include_uncertainty = TRUE`.
 #'
 #' Summarizes the relative contributions of `dn/dc` uncertainty (accounting for
 #' whether concentration shares `dn/dc`), detector calibration constant

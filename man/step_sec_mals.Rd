@@ -128,8 +128,9 @@ of \code{calibration_constant}. Default is \code{0}.}
 injected mass (for mass-normalized concentration). Default is \code{0}.}
 
 \item{dn_dc_in_concentration}{Logical. Set \code{TRUE} when \code{concentration_col}
-comes from a calibrated RI detector sharing \code{dn_dc} (sensitivity of Mw to
-dn/dc is 1); default \code{FALSE} (independent concentration, sensitivity is 2).}
+comes from a calibrated RI detector sharing \code{dn_dc}. At zero second virial
+coefficient the sensitivity magnitude is 1 for shared and 2 for independent
+concentration (the default).}
 }
 \value{
 An updated recipe with absolute MW (and optional \code{Rg} / summary)

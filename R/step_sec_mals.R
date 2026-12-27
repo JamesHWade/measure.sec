@@ -71,8 +71,9 @@
 #' @param injection_mass_rel_error Optional relative standard uncertainty of
 #'   injected mass (for mass-normalized concentration). Default is `0`.
 #' @param dn_dc_in_concentration Logical. Set `TRUE` when `concentration_col`
-#'   comes from a calibrated RI detector sharing `dn_dc` (sensitivity of Mw to
-#'   dn/dc is 1); default `FALSE` (independent concentration, sensitivity is 2).
+#'   comes from a calibrated RI detector sharing `dn_dc`. At zero second virial
+#'   coefficient the sensitivity magnitude is 1 for shared and 2 for independent
+#'   concentration (the default).
 #' @param min_signal Minimum signal threshold (as fraction of max) below which
 #'   MW is set to NA. Default is 0.01.
 #' @param tails What to do with slices too noisy to give a molecular weight.
