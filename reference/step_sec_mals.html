@@ -255,8 +255,9 @@ injected mass (for mass-normalized concentration). Default is <code>0</code>.</p
 
 <dt id="arg-dn-dc-in-concentration">dn_dc_in_concentration<a class="anchor" aria-label="anchor" href="#arg-dn-dc-in-concentration"></a></dt>
 <dd><p>Logical. Set <code>TRUE</code> when <code>concentration_col</code>
-comes from a calibrated RI detector sharing <code>dn_dc</code> (sensitivity of Mw to
-dn/dc is 1); default <code>FALSE</code> (independent concentration, sensitivity is 2).</p></dd>
+comes from a calibrated RI detector sharing <code>dn_dc</code>. At zero second virial
+coefficient the sensitivity magnitude is 1 for shared and 2 for independent
+concentration (the default).</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -267,7 +268,11 @@ explicitly uncalibrated.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>Calibrated light scattering determines absolute molar mass without polymer
+    <p>Use unique scattering columns. Unnamed angles and per-detector factors follow
+column order. Named vectors must identify every detector exactly once.
+A normalization object must also match each detector's angle. Use an unnamed
+scalar for a calibration constant shared by all detectors.</p>
+<p>Calibrated light scattering determines absolute molar mass without polymer
 standards using the Rayleigh-Gans-Debye relation:</p>
 <p>$$\frac{K \cdot c}{R(\theta)} = \frac{1}{M_w P(\theta)} + 2A_2 c$$</p>
 <p>where \(K = \frac{4\pi^2 n_0^2 (dn/dc)^2}{N_A \lambda_0^4}\).</p>

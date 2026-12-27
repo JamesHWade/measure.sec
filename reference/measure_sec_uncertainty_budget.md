@@ -1,9 +1,10 @@
-# Build an ISO GUM Uncertainty Budget for Light-Scattering SEC Molar Mass
+# Plan an Approximate Uncertainty Budget for Light-Scattering SEC Molar Mass
 
-Summarizes the relative contributions of `dn/dc` uncertainty (accounting
-for whether concentration shares `dn/dc`), detector calibration constant
-uncertainty, injected-mass uncertainty, and detector/angular random
-noise to the combined standard uncertainty of \\M_w\\.
+This planning approximation assumes constant sensitivities and common
+multiplicative calibration errors. For a fitted trace with
+slice-dependent sensitivities and measured noise use
+[`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
+with `include_budget = TRUE` and `include_uncertainty = TRUE`.
 
 ## Usage
 
@@ -52,6 +53,13 @@ A tibble of class `sec_uncertainty_budget` with one row per source plus
 a `"combined"` summary row, giving `source`, `relative_input_sd`,
 `sensitivity`, `relative_mw_contribution`, `variance_share_pct`, and
 `cancels_in_dispersity`.
+
+## Details
+
+Summarizes the relative contributions of `dn/dc` uncertainty (accounting
+for whether concentration shares `dn/dc`), detector calibration constant
+uncertainty, injected-mass uncertainty, and detector/angular random
+noise to the combined standard uncertainty of \\M_w\\.
 
 ## See also
 

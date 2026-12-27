@@ -57,8 +57,8 @@ Recipe steps for SEC detector signal processing
 - [`measure_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_conformation.md)
   : Fit SEC-MALS Conformation Scaling Plot (log Rg vs log Mw)
 - [`measure_sec_uncertainty_budget()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_uncertainty_budget.md)
-  : Build an ISO GUM Uncertainty Budget for Light-Scattering SEC Molar
-  Mass
+  : Plan an Approximate Uncertainty Budget for Light-Scattering SEC
+  Molar Mass
 
 ## Signal Processing
 

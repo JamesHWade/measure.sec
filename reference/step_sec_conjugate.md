@@ -185,6 +185,11 @@ composition, concentration, and summary columns.
 
 ## Details
 
+Use unique scattering columns. Unnamed angles and per-detector factors
+follow column order. Named vectors must identify every detector exactly
+once. A normalization object must also match each detector's angle. Use
+an unnamed scalar for a calibration constant shared by all detectors.
+
 At each elution slice, component concentrations \\c_A\\ and \\c_B\\
 (g/mL) solve the exact 2x2 Beer-Lambert / differential-refractometry
 system: \$\$\Delta n = (dn/dc)\_A c_A + (dn/dc)\_B c_B, \qquad

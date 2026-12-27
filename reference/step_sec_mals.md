@@ -193,8 +193,9 @@ step_sec_mals(
 - dn_dc_in_concentration:
 
   Logical. Set `TRUE` when `concentration_col` comes from a calibrated
-  RI detector sharing `dn_dc` (sensitivity of Mw to dn/dc is 1); default
-  `FALSE` (independent concentration, sensitivity is 2).
+  RI detector sharing `dn_dc`. At zero second virial coefficient the
+  sensitivity magnitude is 1 for shared and 2 for independent
+  concentration (the default).
 
 ## Value
 
@@ -203,6 +204,11 @@ at each elution point. With no calibration constant the output is
 explicitly uncalibrated.
 
 ## Details
+
+Use unique scattering columns. Unnamed angles and per-detector factors
+follow column order. Named vectors must identify every detector exactly
+once. A normalization object must also match each detector's angle. Use
+an unnamed scalar for a calibration constant shared by all detectors.
 
 Calibrated light scattering determines absolute molar mass without
 polymer standards using the Rayleigh-Gans-Debye relation:

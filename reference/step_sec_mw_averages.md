@@ -21,7 +21,8 @@ step_sec_mw_averages(
   skip = FALSE,
   id = recipes::rand_id("sec_mw_averages"),
   mw_col = NULL,
-  mw_scale = NULL
+  mw_scale = NULL,
+  include_budget = FALSE
 )
 ```
 
@@ -106,6 +107,15 @@ step_sec_mw_averages(
   no MW curve or calibration is supplied, the signal location is
   interpreted as log10(MW) for backwards compatibility.
 
+- include_budget:
+
+  With `include_uncertainty = TRUE`, keep unrounded standard
+  uncertainties and add a prefixed `uncertainty_budget` list column.
+  Each absolute-detector budget reports relative Mw contributions and
+  whether systematic sensitivities cancel in dispersity. A composite
+  source has no single sensitivity. Rows without absolute propagation
+  contain NULL.
+
 ## Value
 
 An updated recipe with the new step added.
@@ -149,9 +159,9 @@ and baseline outside the detected peak contributes that much.
 With `include_uncertainty = TRUE` the step reports standard
 uncertainties (one standard deviation) from two sources:
 
-- The calibration fit. Its covariance is carried through each average,
-  so an error shared by neighbouring slices cancels in dispersity as it
-  should.
+- The calibration fit or absolute detector model. Only an error that
+  scales Mn and Mw equally cancels in dispersity. Sensitivities can vary
+  by slice.
 
 - White detector noise, estimated from the trace. Smoothing before this
   step makes the estimate too small.
