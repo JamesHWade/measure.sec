@@ -10,3 +10,6 @@ docs/
 
 # Leftover local databases from the retired tracker
 .beads/
+
+# Local preview of README.md
+/README.html
