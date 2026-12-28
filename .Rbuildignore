@@ -11,6 +11,7 @@
 ^Meta$
 ^\.claude$
 ^CLAUDE\.md$
+^AGENTS\.md$
 ^README\.Rmd$
 ^[.]git$
 ^tools$
