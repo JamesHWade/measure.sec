@@ -159,10 +159,13 @@
     numeric(1)
   ) /
     sum(mass)
+  # A line through the bin centers would leave out the outer half of the first
+  # and last bins, so it starts and ends at zero one bin further out.
+  width <- grid[2] - grid[1]
   list(
     differential = new_measure_tbl(
-      (grid[-1] + grid[-101]) / 2,
-      binned / diff(grid)
+      seq(grid[1] - width / 2, by = width, length.out = 102),
+      c(0, binned, 0) / width
     ),
     cumulative = new_measure_tbl(grid, c(0, cumsum(binned)))
   )

@@ -98,6 +98,16 @@ test_that("scattering molecular weights that are not monotonic still conserve ma
   )
 })
 
+test_that("a binned distribution keeps the mass in its first and last bins", {
+  # Molecular weight rises and falls again, with signal right up to both ends
+  data <- tibble::tibble(sample_id = "flat")
+  data$ri <- curve_column(rep(1, length(volume)))
+  data$mw <- curve_column(5 - abs(volume - 13) / 5)
+  curve <- drawn(plot_sec_mwd(data, show_averages = FALSE))
+  area <- sum(diff(curve$x) * (curve$y[-1] + curve$y[-nrow(curve)]) / 2)
+  expect_equal(area, 1, tolerance = 1e-6)
+})
+
 test_that("a distribution without a signal is an error", {
   data <- calibrated("two", two_peaks)
   expect_error(
