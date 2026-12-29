@@ -206,9 +206,10 @@ are suitable for this calibration method.
 
 ### Universal calibration
 
-**Use when**: You have a calibration for one polymer type and reliable
-Mark-Houwink parameters for both the standard and sample polymers.
-Universal calibration relates retention to hydrodynamic volume,
+**Use when**: You have a calibration for one polymer type, reliable
+Mark-Houwink parameters for the standard polymer, and either
+Mark-Houwink parameters or a measured intrinsic viscosity for the
+sample. Universal calibration relates retention to hydrodynamic volume,
 `[η] × M`.
 
 ``` r
@@ -226,9 +227,9 @@ step_sec_universal_cal(
 Use parameters measured or sourced for the solvent and temperature of
 the method.
 
-The current step uses Mark-Houwink parameters for both polymer types.
-Their solvent, temperature, and molecular-weight range must match the
-method; parameter applicability should be reviewed for the sample.
+With a viscometer, supply `intrinsic_visc_col` instead of `K_sample` and
+`a_sample`. Any Mark-Houwink parameters you use must fit the method:
+their solvent, temperature, and molecular-weight range must match.
 
 ### Light-scattering calibration
 

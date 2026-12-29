@@ -436,10 +436,11 @@ expressed using `[η] × M`.
 The recipe below extends `rec_visc` from the previous section. It
 expects a calibration object built from measured standard retention and
 molecular-weight values, plus Mark-Houwink parameters for the standard
-and sample polymers in the same solvent and temperature conditions.
-Retention values must use the same elution coordinate as the sample
-measure. The current data-frame path fits a cubic curve, so provide
-enough distinct standard retention values. The template uses
+polymer in the same solvent and temperature conditions. The measured
+intrinsic viscosity takes the place of Mark-Houwink parameters for the
+sample. Retention values must use the same elution coordinate as the
+sample measure. The current data-frame path fits a cubic curve, so
+provide enough distinct standard retention values. The template uses
 `mw_universal` as the default output column; it does not supply or imply
 a measured calibration.
 
@@ -449,14 +450,13 @@ a measured calibration.
 
 # `ps_calibration` must come from measured standards: a data frame with
 # `retention` and either `mw` or `log_mw` columns, or an `lm` model.
-# Define these four values from the standard/sample polymer method conditions.
+# Define these two values from the standard polymer and method conditions.
+# K_standard must be in dL/g, the default unit of `intrinsic_visc`.
 rec_universal <- rec_visc |>
   step_sec_universal_cal(
     measures = "intrinsic_visc",
     calibration = ps_calibration,
     intrinsic_visc_col = "intrinsic_visc",
-    K_sample = K_sample,
-    a_sample = a_sample,
     K_standard = K_standard,
     a_standard = a_standard
   )
@@ -468,6 +468,9 @@ result_universal |>
 ```
 
 ### Mark-Houwink parameters
+
+Without a viscometer, leave out `intrinsic_visc_col` and supply
+`K_sample` and `a_sample` instead.
 
 Use Mark-Houwink parameters measured or reported for the polymer,
 solvent, and temperature in the method. Values from other conditions may

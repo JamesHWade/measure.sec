@@ -2,7 +2,8 @@
 
 `step_sec_universal_cal()` creates a *specification* of a recipe step
 that applies universal calibration to determine molecular weight from
-intrinsic viscosity and retention data.
+retention data and either Mark-Houwink parameters or a measured
+intrinsic viscosity.
 
 ## Usage
 
@@ -13,15 +14,16 @@ step_sec_universal_cal(
   calibration = NULL,
   calibration_col = NULL,
   intrinsic_visc_col = NULL,
-  K_sample,
-  a_sample,
+  K_sample = NULL,
+  a_sample = NULL,
   K_standard = 0.000114,
   a_standard = 0.716,
   output_col = "mw_universal",
   role = NA,
   trained = FALSE,
   skip = FALSE,
-  id = recipes::rand_id("sec_universal_cal")
+  id = recipes::rand_id("sec_universal_cal"),
+  viscosity_units = c("dL/g", "mL/g")
 )
 ```
 
@@ -33,40 +35,51 @@ step_sec_universal_cal(
 
 - measures:
 
-  Character vector of measure columns to apply calibration to. If
-  `NULL`, uses all measure columns.
+  Character vector of measure columns. The first one supplies the
+  elution axis. If `NULL`, uses all measure columns.
 
 - calibration:
 
-  A calibration object or data frame containing the universal
-  calibration curve (log(\[eta\]M) vs retention).
+  The calibration curve, as one of:
+
+  - a data frame with a `retention` column and one of `log_mw` (log10
+    molecular weight of the standards), `mw`, or `log_eta_m` (log10 of
+    \[eta\]M). A cubic is fitted, so at least four different retention
+    values are needed. If several of these columns are present, the
+    first in this order is used.
+
+  - an `lm` model that predicts the log10 molecular weight of the
+    standards from `retention`.
 
 - calibration_col:
 
-  If calibration is a column name in the data, specify it here.
+  Name of a list column holding one calibration per sample, in either
+  form above. Supply this or `calibration`, not both.
 
 - intrinsic_visc_col:
 
-  Column containing intrinsic viscosity values. Required for converting
-  between polymer types.
+  Optional measure column with the sample's intrinsic viscosity at each
+  slice, from
+  [`step_sec_intrinsic_visc()`](https://jameshwade.github.io/measure.sec/reference/step_sec_intrinsic_visc.md)
+  or
+  [`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md).
+  When supplied, molecular weight comes from this measured viscosity,
+  and `K_sample` and `a_sample` are not used.
 
-- K_sample:
+- K_sample, a_sample:
 
-  Mark-Houwink K parameter for the sample polymer.
-
-- a_sample:
-
-  Mark-Houwink a (alpha) exponent for the sample polymer.
+  Mark-Houwink K and a (alpha) for the sample polymer. Required unless
+  `intrinsic_visc_col` is supplied.
 
 - K_standard:
 
   Mark-Houwink K for the calibration standard polymer. Default is
-  0.000114 (polystyrene in THF).
+  0.000114 (polystyrene in THF, dL/g). Not used with `log_eta_m`.
 
 - a_standard:
 
   Mark-Houwink a for the calibration standard. Default is 0.716
-  (polystyrene in THF).
+  (polystyrene in THF). Not used with `log_eta_m`.
 
 - output_col:
 
@@ -88,6 +101,12 @@ step_sec_universal_cal(
 - id:
 
   Unique step identifier.
+
+- viscosity_units:
+
+  Unit shared by `K_standard`, `K_sample`, `log_eta_m` and the intrinsic
+  viscosity curve: `"dL/g"` (default) or `"mL/g"`. The step stops with
+  an error if the curve was recorded in the other unit.
 
 ## Value
 
@@ -111,7 +130,13 @@ At the same retention volume, using Mark-Houwink equations: \$\$\[\eta\]
 We can solve for sample MW: \$\$M\_{sample} = \left(\frac{K\_{std} \cdot
 M\_{std}^{1+a\_{std}}}{K\_{sample}}\right)^{\frac{1}{1+a\_{sample}}}\$\$
 
-**Mark-Houwink Parameters (THF, 25C):**
+With a measured intrinsic viscosity, the sample's Mark-Houwink
+parameters are not needed: \$\$M\_{sample} = \frac{(\[\eta\] \cdot
+M)\_{standard}}{\[\eta\]\_{sample}}\$\$
+
+Slices without a positive intrinsic viscosity are `NA`.
+
+**Mark-Houwink Parameters (THF, 25C, K in dL/g):**
 
 - Polystyrene: K = 0.000114, a = 0.716
 
@@ -125,7 +150,8 @@ M\_{std}^{1+a\_{std}}}{K\_{sample}}\right)^{\frac{1}{1+a\_{sample}}}\$\$
 
 Universal calibration requires:
 
-- Known Mark-Houwink parameters for both standard and sample
+- Known Mark-Houwink parameters for the standard, and for the sample
+  unless its intrinsic viscosity is measured
 
 - Calibration with narrow standards (typically polystyrene)
 
@@ -163,6 +189,15 @@ rec <- recipe(~., data = pmma_data) |>
     a_sample = 0.690,
     K_standard = 0.000114,    # PS (default)
     a_standard = 0.716
+  ) |>
+  prep()
+
+# Use the measured intrinsic viscosity instead of K_sample and a_sample
+rec <- recipe(~., data = triple_detector_data) |>
+  step_sec_universal_cal(
+    measures = "ri",
+    calibration = ps_calibration,
+    intrinsic_visc_col = "intrinsic_visc"
   ) |>
   prep()
 } # }

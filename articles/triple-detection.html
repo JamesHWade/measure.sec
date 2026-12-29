@@ -602,9 +602,10 @@ commonly expressed using <code>[η] × M</code>.</p>
 <p>The recipe below extends <code>rec_visc</code> from the previous
 section. It expects a calibration object built from measured standard
 retention and molecular-weight values, plus Mark-Houwink parameters for
-the standard and sample polymers in the same solvent and temperature
-conditions. Retention values must use the same elution coordinate as the
-sample measure. The current data-frame path fits a cubic curve, so
+the standard polymer in the same solvent and temperature conditions. The
+measured intrinsic viscosity takes the place of Mark-Houwink parameters
+for the sample. Retention values must use the same elution coordinate as
+the sample measure. The current data-frame path fits a cubic curve, so
 provide enough distinct standard retention values. The template uses
 <code>mw_universal</code> as the default output column; it does not
 supply or imply a measured calibration.</p>
@@ -615,14 +616,13 @@ supply or imply a measured calibration.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># `ps_calibration` must come from measured standards: a data frame with</span></span>
 <span><span class="co"># `retention` and either `mw` or `log_mw` columns, or an `lm` model.</span></span>
-<span><span class="co"># Define these four values from the standard/sample polymer method conditions.</span></span>
+<span><span class="co"># Define these two values from the standard polymer and method conditions.</span></span>
+<span><span class="co"># K_standard must be in dL/g, the default unit of `intrinsic_visc`.</span></span>
 <span><span class="va">rec_universal</span> <span class="op">&lt;-</span> <span class="va">rec_visc</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_universal_cal.html">step_sec_universal_cal</a></span><span class="op">(</span></span>
 <span>    measures <span class="op">=</span> <span class="st">"intrinsic_visc"</span>,</span>
 <span>    calibration <span class="op">=</span> <span class="va">ps_calibration</span>,</span>
 <span>    intrinsic_visc_col <span class="op">=</span> <span class="st">"intrinsic_visc"</span>,</span>
-<span>    K_sample <span class="op">=</span> <span class="va">K_sample</span>,</span>
-<span>    a_sample <span class="op">=</span> <span class="va">a_sample</span>,</span>
 <span>    K_standard <span class="op">=</span> <span class="va">K_standard</span>,</span>
 <span>    a_standard <span class="op">=</span> <span class="va">a_standard</span></span>
 <span>  <span class="op">)</span></span>
@@ -635,6 +635,8 @@ supply or imply a measured calibration.</p>
 <div class="section level3">
 <h3 id="mark-houwink-parameters">Mark-Houwink parameters<a class="anchor" aria-label="anchor" href="#mark-houwink-parameters"></a>
 </h3>
+<p>Without a viscometer, leave out <code>intrinsic_visc_col</code> and
+supply <code>K_sample</code> and <code>a_sample</code> instead.</p>
 <p>Use Mark-Houwink parameters measured or reported for the polymer,
 solvent, and temperature in the method. Values from other conditions may
 not apply.</p>
