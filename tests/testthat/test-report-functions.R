@@ -201,3 +201,23 @@ test_that("reports can leave out plots", {
   )
   expect_equal(count_figures(html), 0)
 })
+
+test_that("reports find every detector name the plots support", {
+  curve <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = 1:5, value = c(0, 1, 2, 1, 0))
+  ))
+  detectors <- c(
+    "ri",
+    "uv",
+    "mals",
+    "lals",
+    "rals",
+    "visc",
+    "viscometer",
+    "dad",
+    "dls"
+  )
+  data <- tibble::tibble(sample_id = "a", rg = curve)
+  data[detectors] <- rep(list(curve), length(detectors))
+  expect_setequal(.sec_report_signals(data), detectors)
+})

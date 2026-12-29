@@ -355,7 +355,7 @@ list_sec_templates <- function() {
 #' @noRd
 .sec_report_signals <- function(data) {
   available <- find_measure_cols(data)
-  detectors <- "^(ri|uv|mals|lals|rals|visc|dad|dls|dp)([^a-z]|$)"
+  detectors <- "^(ri|uv|mals|lals|rals|visc|viscometer|dad|dls|dp)([^a-z]|$)"
   named <- grepv(detectors, available, ignore.case = TRUE)
   calculated <- "(^|_)(mw|rg|rh)(_|$)"
   named <- grepv(calculated, named, ignore.case = TRUE, invert = TRUE)
