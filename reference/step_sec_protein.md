@@ -174,6 +174,9 @@ analysis, suitable for biopharmaceutical characterization. It combines:
 
 3.  **Oligomer analysis** (optional): Detailed species identification
 
+Baseline noise keeps its sign, so it cancels instead of adding area. A
+chromatogram without any area gives `NA` with a warning.
+
 **Dimer and trimer:** This step has no molecular weight data, so it
 cannot tell which early peak is a dimer or a trimer. When peaks elute
 before the monomer, `protein_dimer_pct` and `protein_trimer_pct` are

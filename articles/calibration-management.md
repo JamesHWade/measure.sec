@@ -118,7 +118,7 @@ save_sec_calibration(
     notes = "<method notes>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/RtmpoEjzwO/file299f65b0fa85.rds
+#> ✔ Saved cubic calibration to /tmp/RtmpQIGT9X/file28c4306a1344.rds
 ```
 
 ### File formats
@@ -168,7 +168,7 @@ print(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2026-12-29 21:28:20
+#> Created: 2026-12-29 21:33:38
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata
@@ -236,7 +236,7 @@ summary(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2026-12-29 21:28:20
+#> Created: 2026-12-29 21:33:38
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata

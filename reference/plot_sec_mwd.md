@@ -28,12 +28,16 @@ plot_sec_mwd(
 
 - mw_col:
 
-  Name of the molecular weight measure column. Default is `"mw"`.
+  Name of the molecular weight measure column. Default is `"mw"`. Values
+  can be log10 or absolute. The scale recorded by the calibration or
+  scattering step is used. Without a record, a column whose values are
+  all below 20 is read as log10.
 
 - concentration_col:
 
   Name of the concentration/signal column used for weighting. If `NULL`,
-  uses the first available measure column.
+  uses the signal that the molecular weights were calculated from, or
+  else the first measure column that does not hold molecular weights.
 
 - sample_id:
 
@@ -79,7 +83,11 @@ A ggplot2 object.
 
 The MWD plot is the standard way to visualize polymer molecular weight
 distributions. The differential distribution (dW/d log M) shows the
-weight fraction of polymer at each molecular weight.
+weight fraction of polymer at each molecular weight. Each curve covers
+the integration window and leaves out the excluded regions recorded in
+`data`, as
+[`step_sec_mw_distribution()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_distribution.md)
+does.
 
 When `show_averages = TRUE`, vertical dashed lines are added for:
 

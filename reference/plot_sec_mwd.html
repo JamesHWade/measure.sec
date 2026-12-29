@@ -86,12 +86,17 @@ or cumulative distribution.</p>
 
 
 <dt id="arg-mw-col">mw_col<a class="anchor" aria-label="anchor" href="#arg-mw-col"></a></dt>
-<dd><p>Name of the molecular weight measure column. Default is <code>"mw"</code>.</p></dd>
+<dd><p>Name of the molecular weight measure column. Default is <code>"mw"</code>.
+Values can be log10 or absolute. The scale recorded by the calibration or
+scattering step is used. Without a record, a column whose values are all
+below 20 is read as log10.</p></dd>
 
 
 <dt id="arg-concentration-col">concentration_col<a class="anchor" aria-label="anchor" href="#arg-concentration-col"></a></dt>
 <dd><p>Name of the concentration/signal column used for
-weighting. If <code>NULL</code>, uses the first available measure column.</p></dd>
+weighting. If <code>NULL</code>, uses the signal that the molecular weights were
+calculated from, or else the first measure column that does not hold
+molecular weights.</p></dd>
 
 
 <dt id="arg-sample-id">sample_id<a class="anchor" aria-label="anchor" href="#arg-sample-id"></a></dt>
@@ -134,7 +139,9 @@ Default is <code>TRUE</code>. Requires these columns to be present in data.</p><
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The MWD plot is the standard way to visualize polymer molecular weight
 distributions. The differential distribution (dW/d log M) shows the
-weight fraction of polymer at each molecular weight.</p>
+weight fraction of polymer at each molecular weight. Each curve covers the
+integration window and leaves out the excluded regions recorded in <code>data</code>,
+as <code><a href="step_sec_mw_distribution.html">step_sec_mw_distribution()</a></code> does.</p>
 <p>When <code>show_averages = TRUE</code>, vertical dashed lines are added for:</p><ul><li><p>Mn (number-average): leftmost</p></li>
 <li><p>Mw (weight-average): middle</p></li>
 <li><p>Mz (z-average): rightmost</p></li>

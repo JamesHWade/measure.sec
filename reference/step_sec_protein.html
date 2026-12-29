@@ -220,7 +220,9 @@ including any dimer and trimer</p></dd>
 suitable for biopharmaceutical characterization. It combines:</p><ol><li><p><strong>Baseline correction</strong>: SEC-optimized linear or median baseline</p></li>
 <li><p><strong>Aggregate quantitation</strong>: HMWS/monomer/LMWS percentages</p></li>
 <li><p><strong>Oligomer analysis</strong> (optional): Detailed species identification</p></li>
-</ol><p><strong>Dimer and trimer:</strong> This step has no molecular weight data, so it cannot
+</ol><p>Baseline noise keeps its sign, so it cancels instead of adding area. A
+chromatogram without any area gives <code>NA</code> with a warning.</p>
+<p><strong>Dimer and trimer:</strong> This step has no molecular weight data, so it cannot
 tell which early peak is a dimer or a trimer. When peaks elute before the
 monomer, <code>protein_dimer_pct</code> and <code>protein_trimer_pct</code> are <code>NA</code>, with a
 warning, and those peaks are counted in <code>protein_hmw_oligo_pct</code>. To identify

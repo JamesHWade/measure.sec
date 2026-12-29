@@ -56,8 +56,9 @@ step_sec_aggregates(
 - hmws_threshold:
 
   Minimum fraction of monomer height to consider as HMWS signal. Default
-  is 0.001 (0.1%). Points before the monomer region that are lower than
-  this are treated as baseline and add no area.
+  is 0.001 (0.1%). Signal before the monomer region that is lower than
+  this, or that cannot be told from noise, is treated as baseline and
+  adds no area.
 
 - include_main_peak:
 
@@ -124,7 +125,10 @@ Aggregate analysis is critical for biopharmaceutical characterization:
 \times 100\$\$ \$\$\\ Monomer = \frac{A\_{monomer}}{A\_{total}} \times
 100\$\$ \$\$\\ LMWS = \frac{A\_{LMWS}}{A\_{total}} \times 100\$\$
 
-where A represents integrated peak areas.
+where A represents integrated peak areas. Baseline noise keeps its sign,
+so it cancels instead of adding area. Dips that stand out from the noise
+count as zero. A chromatogram without any area gives `NA` with a
+warning.
 
 **Regulatory Importance:**
 

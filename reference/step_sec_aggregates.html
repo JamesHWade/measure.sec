@@ -114,8 +114,9 @@ determined.</p></dd>
 
 <dt id="arg-hmws-threshold">hmws_threshold<a class="anchor" aria-label="anchor" href="#arg-hmws-threshold"></a></dt>
 <dd><p>Minimum fraction of monomer height to consider as
-HMWS signal. Default is 0.001 (0.1%). Points before the monomer region that
-are lower than this are treated as baseline and add no area.</p></dd>
+HMWS signal. Default is 0.001 (0.1%). Signal before the monomer region that
+is lower than this, or that cannot be told from noise, is treated as
+baseline and adds no area.</p></dd>
 
 
 <dt id="arg-include-main-peak">include_main_peak<a class="anchor" aria-label="anchor" href="#arg-include-main-peak"></a></dt>
@@ -175,7 +176,9 @@ Includes fragments, clips, and degradation products.</p></li>
 $$\% HMWS = \frac{A_{HMWS}}{A_{total}} \times 100$$
 $$\% Monomer = \frac{A_{monomer}}{A_{total}} \times 100$$
 $$\% LMWS = \frac{A_{LMWS}}{A_{total}} \times 100$$</p>
-<p>where A represents integrated peak areas.</p>
+<p>where A represents integrated peak areas. Baseline noise keeps its sign, so it
+cancels instead of adding area. Dips that stand out from the noise count as
+zero. A chromatogram without any area gives <code>NA</code> with a warning.</p>
 <p><strong>Regulatory Importance:</strong></p><ul><li><p>ICH Q6B requires aggregate content specification</p></li>
 <li><p>USP &lt;129&gt; provides guidance on aggregate testing</p></li>
 <li><p>Typical acceptance: HMWS &lt; 5%, Monomer &gt; 95%</p></li>

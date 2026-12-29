@@ -193,10 +193,19 @@ identification rather than just HMWS/monomer/LMWS classification.</p>
 <li><p>HMW: MW &gt; 3x <code>monomer_mw</code></p></li>
 <li><p>LMW: MW &lt; <code>monomer_mw</code> (fragments, clips)</p></li>
 </ul><p><strong>Peak Detection:</strong></p>
-<p>When using <code>"auto"</code> detection, peaks are identified using:</p><ol><li><p>Signal derivative analysis</p></li>
-<li><p>Local maxima identification</p></li>
-<li><p>Valley detection for peak boundaries</p></li>
-</ol><p><strong>Without MW Data:</strong></p>
+<p>When using <code>"auto"</code> detection, peaks are identified using:</p><ol><li><p>Averaging, over more points when the trace is noisier</p></li>
+<li><p>Local maxima that rise above the valleys beside them by more than the
+noise can explain</p></li>
+<li><p>Peak boundaries at the baseline or at the valley between two peaks</p></li>
+</ol><p>Baseline noise keeps its sign during integration, so it cancels instead of
+adding area. Rows without a detectable peak give <code>NA</code>.</p>
+<p>A small peak can only be found if it stands out from the noise. In simulated
+traces, a 5% HMW peak was always found with random noise at 1% of the main
+peak height. At 3% noise it was missed in about one trace in six when sampled
+about 35 points across the half-height width. A missed peak reports no HMW.
+Detector filtering that makes neighbouring readings move together lowers the
+sensitivity further. Use <code>peak_detection = "manual"</code> for small known species.</p>
+<p><strong>Without MW Data:</strong></p>
 <p>If no MW column is available, species are assigned based on retention time:</p><ul><li><p>Largest peak is assumed to be monomer</p></li>
 <li><p>Earlier-eluting peaks are HMW/oligomers. They cannot be identified
 as dimer or trimer, so those percentages are <code>NA</code></p></li>

@@ -210,11 +210,11 @@ samples.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 5 × 4</span></span></span>
 <span><span class="co">#&gt;   sample_id       purity_hmws purity_monomer purity_lmws</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                 <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> mAb-Reference         0.669           98.1        1.15</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> mAb-Stressed-1        0.634           98.1        1.18</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> mAb-Stressed-2        0.735           97.9        1.34</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> mAb-Aged              0.640           98.2        1.10</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> mAb-Freeze-Thaw       0.724           98.0        1.22</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> mAb-Reference         0.602           98.3        1.05</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> mAb-Stressed-1        0.560           98.4        1.09</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> mAb-Stressed-2        0.678           98.0        1.28</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> mAb-Aged              0.574           98.4        1.00</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> mAb-Freeze-Thaw       0.644           98.2        1.13</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="protein-summary-with-step_sec_protein">Protein summary with <code>step_sec_protein()</code><a class="anchor" aria-label="anchor" href="#protein-summary-with-step_sec_protein"></a>
@@ -249,11 +249,11 @@ molecular-weight distribution.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 5 × 4</span></span></span>
 <span><span class="co">#&gt;   sample_id       protein_hmws_pct protein_monomer_pct protein_lmws_pct</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>               <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> mAb-Reference              0.680                98.1             1.15</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> mAb-Stressed-1             0.644                98.1             1.18</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> mAb-Stressed-2             0.745                97.9             1.34</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> mAb-Aged                   0.651                98.2             1.10</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> mAb-Freeze-Thaw            0.730                98.0             1.23</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> mAb-Reference              0.565                98.4             1.05</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> mAb-Stressed-1             0.559                98.3             1.09</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> mAb-Stressed-2             0.667                98.0             1.29</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> mAb-Aged                   0.542                98.5             1.01</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> mAb-Freeze-Thaw            0.657                98.2             1.14</span></span></code></pre></div>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">protein_fraction_data</span> <span class="op">&lt;-</span> <span class="va">result_protein</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">protein_hmws_pct</span>, <span class="va">protein_monomer_pct</span>, <span class="va">protein_lmws_pct</span><span class="op">)</span> <span class="op">|&gt;</span></span>

@@ -635,7 +635,7 @@ result_aggregates |>
 #> # A tibble: 1 × 4
 #>   sample_id purity_hmws purity_monomer purity_lmws
 #>   <chr>           <dbl>          <dbl>       <dbl>
-#> 1 PMMA-Low         2.05           25.7        72.1
+#> 1 PMMA-Low         2.03           25.8        72.2
 ```
 
 ## Molecular-weight distribution

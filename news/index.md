@@ -2,6 +2,35 @@
 
 ## measure.sec 0.0.0.9000
 
+- [`plot_sec_mwd()`](https://jameshwade.github.io/measure.sec/reference/plot_sec_mwd.md),
+  [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html),
+  [`plot_sec()`](https://jameshwade.github.io/measure.sec/reference/plot_sec.md)
+  and
+  [`measure_sec_compare()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_compare.md)
+  now draw molecular weight distributions from the detector signal.
+  Without `concentration_col`,
+  [`plot_sec_mwd()`](https://jameshwade.github.io/measure.sec/reference/plot_sec_mwd.md)
+  used to give every slice equal weight, so all samples on one
+  calibration looked the same. Plots now also accept the log10 molecular
+  weights that
+  [`step_sec_conventional_cal()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conventional_cal.md)
+  returns by default, including in
+  [`plot_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/plot_sec_conformation.md)
+  and
+  [`plot_sec_composition()`](https://jameshwade.github.io/measure.sec/reference/plot_sec_composition.md).
+  Plotting a distribution without a signal column is now an error.
+  [`measure_sec_compare()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_compare.md)
+  also works when given only data frames
+  ([\#156](https://github.com/JamesHWade/measure.sec/issues/156)).
+
+- [`measure_sec_report()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_report.md)
+  renders the standard and detailed reports again, and the QC report
+  includes its chromatogram and calibration plots. The data did not
+  survive being passed to Quarto. Chromatograms in reports now show
+  detector signals only, and a partial `specs` list keeps the defaults
+  for the rest
+  ([\#157](https://github.com/JamesHWade/measure.sec/issues/157)).
+
 - [`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md)
   reports the molecular weight from each scattering angle (`mw_by_angle`
   in the summary) and warns when they differ by more than 10%.
@@ -14,6 +43,19 @@
   and disagreed with
   [`measure_branching_frequency()`](https://jameshwade.github.io/measure.sec/reference/measure_branching_frequency.md).
   That function no longer stops counting at 100 branch points.
+
+- [`step_sec_oligomer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_oligomer.md),
+  [`step_sec_protein()`](https://jameshwade.github.io/measure.sec/reference/step_sec_protein.md)
+  and
+  [`step_sec_aggregates()`](https://jameshwade.github.io/measure.sec/reference/step_sec_aggregates.md)
+  no longer count baseline noise as species or area. Peaks must stand
+  out from the noise, and noise keeps its sign during integration so
+  that it cancels. In simulated traces with 1% noise,
+  [`step_sec_oligomer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_oligomer.md)
+  used to report about 20 species where there were two. The three steps
+  also give the same result for elution stored in either direction.
+  Traces without signal now give `NA` with a warning instead of 0%
+  ([\#141](https://github.com/JamesHWade/measure.sec/issues/141)).
 
 - New
   [`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md)
