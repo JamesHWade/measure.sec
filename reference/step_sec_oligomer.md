@@ -169,7 +169,8 @@ time:
 
 - Largest peak is assumed to be monomer
 
-- Earlier-eluting peaks are HMW/oligomers
+- Earlier-eluting peaks are HMW/oligomers. They cannot be identified as
+  dimer or trimer, so those percentages are `NA`
 
 - Later-eluting peaks are LMW/fragments
 

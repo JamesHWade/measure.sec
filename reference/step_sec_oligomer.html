@@ -198,7 +198,8 @@ identification rather than just HMWS/monomer/LMWS classification.</p>
 <li><p>Valley detection for peak boundaries</p></li>
 </ol><p><strong>Without MW Data:</strong></p>
 <p>If no MW column is available, species are assigned based on retention time:</p><ul><li><p>Largest peak is assumed to be monomer</p></li>
-<li><p>Earlier-eluting peaks are HMW/oligomers</p></li>
+<li><p>Earlier-eluting peaks are HMW/oligomers. They cannot be identified
+as dimer or trimer, so those percentages are <code>NA</code></p></li>
 <li><p>Later-eluting peaks are LMW/fragments</p></li>
 </ul></div>
     <div class="section level2">

@@ -70,8 +70,9 @@ step_sec_protein(
 
 - aggregate_threshold:
 
-  Minimum fraction of signal to report as aggregate/fragment. Default is
-  0.001 (0.1%).
+  Minimum fraction of the total peak area to report as aggregate or
+  fragment. Default is 0.001 (0.1%). A smaller aggregate or fragment
+  area is reported as 0 and left out of the total.
 
 - baseline_method:
 
@@ -143,15 +144,16 @@ If `include_oligomer = TRUE` and `monomer_mw` is provided:
 
 - protein_dimer_pct:
 
-  Percent dimer
+  Percent dimer; see Details
 
 - protein_trimer_pct:
 
-  Percent trimer
+  Percent trimer; see Details
 
 - protein_hmw_oligo_pct:
 
-  Percent HMW oligomers
+  Percent in all peaks before the monomer, including any dimer and
+  trimer
 
 - protein_lmw_oligo_pct:
 
@@ -171,6 +173,14 @@ analysis, suitable for biopharmaceutical characterization. It combines:
 2.  **Aggregate quantitation**: HMWS/monomer/LMWS percentages
 
 3.  **Oligomer analysis** (optional): Detailed species identification
+
+**Dimer and trimer:** This step has no molecular weight data, so it
+cannot tell which early peak is a dimer or a trimer. When peaks elute
+before the monomer, `protein_dimer_pct` and `protein_trimer_pct` are
+`NA`, with a warning, and those peaks are counted in
+`protein_hmw_oligo_pct`. To identify them, use
+[`step_sec_oligomer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_oligomer.md)
+with a molecular weight column.
 
 **Native vs Denaturing:**
 

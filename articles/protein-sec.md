@@ -135,11 +135,11 @@ result_aggregates |>
 #> # A tibble: 5 × 4
 #>   sample_id       purity_hmws purity_monomer purity_lmws
 #>   <chr>                 <dbl>          <dbl>       <dbl>
-#> 1 mAb-Reference         0.681           98.1        1.15
-#> 2 mAb-Stressed-1        0.646           98.1        1.18
-#> 3 mAb-Stressed-2        0.748           97.9        1.34
-#> 4 mAb-Aged              0.653           98.2        1.10
-#> 5 mAb-Freeze-Thaw       0.733           98.0        1.22
+#> 1 mAb-Reference         0.669           98.1        1.15
+#> 2 mAb-Stressed-1        0.634           98.1        1.18
+#> 3 mAb-Stressed-2        0.735           97.9        1.34
+#> 4 mAb-Aged              0.640           98.2        1.10
+#> 5 mAb-Freeze-Thaw       0.724           98.0        1.22
 ```
 
 ## Protein summary with `step_sec_protein()`

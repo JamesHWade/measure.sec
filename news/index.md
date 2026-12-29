@@ -168,6 +168,24 @@
   extrapolating calibration
   ([\#57](https://github.com/JamesHWade/measure.sec/issues/57)).
 
+- [`step_sec_protein()`](https://jameshwade.github.io/measure.sec/reference/step_sec_protein.md),
+  and
+  [`step_sec_oligomer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_oligomer.md)
+  without a molecular weight column, now report dimer and trimer as `NA`
+  when peaks elute before the monomer. They used to report 0% even when
+  a dimer was present.
+  [`step_sec_protein()`](https://jameshwade.github.io/measure.sec/reference/step_sec_protein.md)
+  also warns
+  ([\#150](https://github.com/JamesHWade/measure.sec/issues/150)).
+
+- `hmws_threshold` in
+  [`step_sec_aggregates()`](https://jameshwade.github.io/measure.sec/reference/step_sec_aggregates.md)
+  and `aggregate_threshold` in
+  [`step_sec_protein()`](https://jameshwade.github.io/measure.sec/reference/step_sec_protein.md)
+  now take effect. Both were ignored, so percentages can change slightly
+  at the default of 0.1%
+  ([\#150](https://github.com/JamesHWade/measure.sec/issues/150)).
+
 - [`step_sec_intrinsic_visc()`](https://jameshwade.github.io/measure.sec/reference/step_sec_intrinsic_visc.md)
   now converts recorded or explicit concentration units before
   calculating dL/g or mL/g. Composition uses calibrated two-channel

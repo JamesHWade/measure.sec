@@ -130,8 +130,9 @@ If <code>NULL</code>, signal remains in raw units.</p></dd>
 
 
 <dt id="arg-aggregate-threshold">aggregate_threshold<a class="anchor" aria-label="anchor" href="#arg-aggregate-threshold"></a></dt>
-<dd><p>Minimum fraction of signal to report as
-aggregate/fragment. Default is 0.001 (0.1%).</p></dd>
+<dd><p>Minimum fraction of the total peak area to report
+as aggregate or fragment. Default is 0.001 (0.1%). A smaller aggregate or
+fragment area is reported as 0 and left out of the total.</p></dd>
 
 
 <dt id="arg-baseline-method">baseline_method<a class="anchor" aria-label="anchor" href="#arg-baseline-method"></a></dt>
@@ -196,13 +197,14 @@ Default is <code>TRUE</code> if <code>monomer_mw</code> is provided.</p></dd>
 <dd><p>Percent monomer (from oligomer analysis)</p></dd>
 
 <dt>protein_dimer_pct</dt>
-<dd><p>Percent dimer</p></dd>
+<dd><p>Percent dimer; see Details</p></dd>
 
 <dt>protein_trimer_pct</dt>
-<dd><p>Percent trimer</p></dd>
+<dd><p>Percent trimer; see Details</p></dd>
 
 <dt>protein_hmw_oligo_pct</dt>
-<dd><p>Percent HMW oligomers</p></dd>
+<dd><p>Percent in all peaks before the monomer,
+including any dimer and trimer</p></dd>
 
 <dt>protein_lmw_oligo_pct</dt>
 <dd><p>Percent fragments</p></dd>
@@ -218,7 +220,12 @@ Default is <code>TRUE</code> if <code>monomer_mw</code> is provided.</p></dd>
 suitable for biopharmaceutical characterization. It combines:</p><ol><li><p><strong>Baseline correction</strong>: SEC-optimized linear or median baseline</p></li>
 <li><p><strong>Aggregate quantitation</strong>: HMWS/monomer/LMWS percentages</p></li>
 <li><p><strong>Oligomer analysis</strong> (optional): Detailed species identification</p></li>
-</ol><p><strong>Native vs Denaturing:</strong></p><ul><li><p><strong>Native</strong>: Preserves quaternary structure; use for oligomer analysis</p></li>
+</ol><p><strong>Dimer and trimer:</strong> This step has no molecular weight data, so it cannot
+tell which early peak is a dimer or a trimer. When peaks elute before the
+monomer, <code>protein_dimer_pct</code> and <code>protein_trimer_pct</code> are <code>NA</code>, with a
+warning, and those peaks are counted in <code>protein_hmw_oligo_pct</code>. To identify
+them, use <code><a href="step_sec_oligomer.html">step_sec_oligomer()</a></code> with a molecular weight column.</p>
+<p><strong>Native vs Denaturing:</strong></p><ul><li><p><strong>Native</strong>: Preserves quaternary structure; use for oligomer analysis</p></li>
 <li><p><strong>Denaturing</strong>: Disrupts non-covalent interactions; use for
 covalent aggregate detection</p></li>
 </ul><p><strong>Regulatory Context:</strong>
