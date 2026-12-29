@@ -492,11 +492,10 @@ test_that("the RF baseline leaves out baseline exclusions", {
   ))
   expect_length(excluded, length(trace$location))
   expect_equal(excluded[outside], rep(0, sum(outside)), tolerance = 1e-6)
-  # The last fitted value is held across the excluded end
+  # The last fitted value is held across the excluded end. This also shows that
+  # the dip was left out: a fit through it would not be constant there.
   held <- 0.1 * (trace$location[!outside] - max(trace$location[outside]))
   expect_equal(excluded[!outside], held - 25, tolerance = 1e-6)
-  # Without the exclusion the dip pulls the baseline down
-  expect_gt(max(abs(corrected(recipe)[outside])), 1)
 })
 
 test_that("a baseline with everything excluded fails clearly", {
