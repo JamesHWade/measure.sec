@@ -613,7 +613,8 @@
   }
   if (any(selected_value < 0)) {
     cli::cli_warn(
-      "Negative concentration values were clipped to zero for molecular-weight calculations."
+      "Negative concentration values were clipped to zero for molecular-weight calculations.",
+      class = "measure_sec_negative_clipped"
     )
   }
 

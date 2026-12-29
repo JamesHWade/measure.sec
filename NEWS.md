@@ -1,5 +1,14 @@
 # measure.sec 0.0.0.9000
 
+* `plot_sec_mwd()`, `autoplot()`, `plot_sec()` and `measure_sec_compare()` now
+  draw molecular weight distributions from the detector signal. Without
+  `concentration_col`, `plot_sec_mwd()` used to give every slice equal weight,
+  so all samples on one calibration looked the same. Plots now also accept the
+  log10 molecular weights that `step_sec_conventional_cal()` returns by default,
+  including in `plot_sec_conformation()` and `plot_sec_composition()`.
+  Plotting a distribution without a signal column is now an error.
+  `measure_sec_compare()` also works when given only data frames (#156).
+
 * `step_sec_triple_detection()` reports the molecular weight from each scattering
   angle (`mw_by_angle` in the summary) and warns when they differ by more than
   10%. `step_sec_viscometer()` warns when its two pressures cannot be in the same

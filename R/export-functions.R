@@ -517,20 +517,20 @@ measure_sec_compare <- function(
 
   # Generate sample names
   if (is.null(samples)) {
-    # Try to get names from ... arguments
-    call_args <- as.list(match.call())[-1]
-    call_args <- call_args[
-      !names(call_args) %in%
-        c("samples", "metrics", "plot", "reference", "digits")
-    ]
-    arg_names <- vapply(call_args, deparse, character(1))
-
-    # Use argument names if they look like variable names, otherwise generate
+    # Names given in `...`, then plain variable names, then a position
+    inputs <- as.list(substitute(list(...)))[-1]
+    samples <- vapply(inputs, function(x) paste(deparse(x), collapse = ""), "")
+    given <- names(inputs) %||% rep("", length(inputs))
     samples <- ifelse(
-      grepl("^[a-zA-Z][a-zA-Z0-9_.]*$", arg_names),
-      arg_names,
-      paste("Sample", seq_along(data_list))
+      nzchar(given),
+      given,
+      ifelse(
+        grepl("^[a-zA-Z][a-zA-Z0-9_.]*$", samples),
+        samples,
+        paste("Sample", seq_along(data_list))
+      )
     )
+    samples <- unname(samples)
   }
 
   if (length(samples) != length(data_list)) {
@@ -675,64 +675,33 @@ create_comparison_plot <- function(data_list, samples) {
   }
 
   # Combine data for plotting
-  plot_data_list <- list()
   skipped_no_mw <- character()
-  skipped_invalid_rows <- list()
-  filtered_non_positive <- list()
+  skipped_no_signal <- character()
+  curves <- list()
 
   for (i in seq_along(data_list)) {
     df <- data_list[[i]]
-
-    # Check for MW column
-    mw_col <- if ("mw" %in% names(df)) "mw" else NULL
-
-    if (is.null(mw_col)) {
+    if (!"mw" %in% find_measure_cols(df)) {
       skipped_no_mw <- c(skipped_no_mw, samples[i])
       next
     }
-
-    # Extract MW distribution data
-    if (
-      inherits(df[[mw_col]], "measure_list") ||
-        (is.list(df[[mw_col]]) && length(df[[mw_col]]) > 0)
-    ) {
-      # Handle measure_list format
-      invalid_rows <- 0
-      total_filtered <- 0
-
-      for (j in seq_len(nrow(df))) {
-        m <- df[[mw_col]][[j]]
-        if (is.null(m) || is.null(m$location) || is.null(m$value)) {
-          invalid_rows <- invalid_rows + 1
-          next
-        }
-
-        slice_df <- tibble::tibble(
-          sample = samples[i],
-          location = m$location,
-          mw = m$value
-        )
-
-        # Filter positive MW values and track count
-        original_rows <- nrow(slice_df)
-        slice_df <- slice_df[slice_df$mw > 0, ]
-        total_filtered <- total_filtered + (original_rows - nrow(slice_df))
-
-        if (nrow(slice_df) > 0) {
-          plot_data_list <- c(plot_data_list, list(slice_df))
-        }
-      }
-
-      if (invalid_rows > 0) {
-        skipped_invalid_rows[[samples[i]]] <- invalid_rows
-      }
-      if (total_filtered > 0) {
-        filtered_non_positive[[samples[i]]] <- total_filtered
-      }
+    signal_col <- .sec_plot_signal_col(df, "mw")
+    if (is.null(signal_col)) {
+      skipped_no_signal <- c(skipped_no_signal, samples[i])
+      next
+    }
+    distributions <- .sec_plot_distributions(
+      df,
+      "mw",
+      signal_col,
+      rep(samples[i], nrow(df))
+    )
+    if (nrow(distributions) > 0) {
+      distributions$curve <- paste(i, distributions$curve)
+      curves[[length(curves) + 1L]] <- distributions
     }
   }
 
-  # Report warnings for skipped/filtered data
   if (length(skipped_no_mw) > 0) {
     cli::cli_warn(
       c(
@@ -741,49 +710,33 @@ create_comparison_plot <- function(data_list, samples) {
       )
     )
   }
-
-  if (length(skipped_invalid_rows) > 0) {
-    for (sample_name in names(skipped_invalid_rows)) {
-      cli::cli_warn(
-        "Sample {.val {sample_name}}: Skipped {skipped_invalid_rows[[sample_name]]} row{?s} with missing/invalid MW data."
-      )
-    }
+  if (length(skipped_no_signal) > 0) {
+    cli::cli_warn(
+      "Sample{?s} excluded from plot (no detector signal): {.val {skipped_no_signal}}"
+    )
   }
 
-  if (length(filtered_non_positive) > 0) {
-    for (sample_name in names(filtered_non_positive)) {
-      n_filtered <- filtered_non_positive[[sample_name]]
-      if (n_filtered > 10) {
-        cli::cli_warn(
-          c(
-            "Sample {.val {sample_name}}: {n_filtered} points with non-positive MW values excluded.",
-            "!" = "This may indicate calibration issues."
-          )
-        )
-      }
-    }
-  }
-
-  if (length(plot_data_list) == 0) {
+  plot_data <- dplyr::bind_rows(curves)
+  if (nrow(plot_data) == 0) {
     cli::cli_warn("No valid MW data found for plotting.")
     return(NULL)
   }
+  plot_data <- plot_data[plot_data$dist_type == "differential", ]
+  plot_data$sample_id <- factor(plot_data$sample_id, levels = unique(samples))
 
-  plot_data <- dplyr::bind_rows(plot_data_list)
-
-  # Create overlay plot
   p <- ggplot2::ggplot(
     plot_data,
     ggplot2::aes(
-      x = log10(.data$mw),
-      y = .data$location,
-      color = .data$sample
+      x = .data$log_mw,
+      y = .data$y,
+      color = .data$sample_id,
+      group = .data$curve
     )
   ) +
     ggplot2::geom_line(linewidth = 0.8) +
     ggplot2::labs(
       x = expression(log[10](M)),
-      y = "Signal",
+      y = expression(dW / d ~ log ~ M),
       color = "Sample",
       title = "MWD Comparison"
     ) +
