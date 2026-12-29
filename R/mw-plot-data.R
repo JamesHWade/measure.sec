@@ -108,28 +108,29 @@
   if (sum(keep) < 2) {
     return(empty)
   }
-  # Clip here so each row does not repeat the warning from the calculation.
-  signal <- list(
-    location = signal$location[keep],
-    value = pmax(signal$value[keep], 0)
-  )
-  # Keep the original scale, because window edges are interpolated on it.
+  # Pass the readings on unchanged. Window edges are interpolated before the
+  # signal is clipped and on the scale of the molecular weights.
+  signal <- list(location = signal$location[keep], value = signal$value[keep])
   mw <- list(location = mw$location[keep], value = mw$value[keep])
 
-  slices <- .sec_mw_slices(
+  # The calculation steps already warn about clipped readings
+  quietly <- function(expr) {
+    suppressWarnings(expr, classes = "measure_sec_negative_clipped")
+  }
+  slices <- quietly(.sec_mw_slices(
     signal,
     mw_curve = mw,
     mw_scale = scale,
     integration_range = metadata$integration_range,
     excluded_regions = metadata$excluded_regions
-  )
+  ))
   if (length(slices$location) < 2 || sum(slices$weight) <= 0) {
     return(empty)
   }
   step <- diff(log10(slices$mw))
   if (all(step > 0) || all(step < 0)) {
     return(
-      .generate_mw_distribution(
+      quietly(.generate_mw_distribution(
         signal$location,
         signal$value,
         type = "both",
@@ -141,7 +142,7 @@
         mw_scale = scale,
         integration_range = metadata$integration_range,
         excluded_regions = metadata$excluded_regions
-      )
+      ))
     )
   }
 
