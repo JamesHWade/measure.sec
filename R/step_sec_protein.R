@@ -587,7 +587,7 @@ bake.step_sec_protein <- function(object, new_data, ...) {
     )
   }
 
-  total_area <- .peak_area(location, value, 1, length(value))
+  total_area <- .sec_total_area(location, value, peaks)
   if (total_area <= 0) {
     return(
       list(

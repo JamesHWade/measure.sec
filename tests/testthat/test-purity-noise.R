@@ -105,6 +105,37 @@ test_that("a buffer dip does not cancel fragment area", {
   }
 })
 
+test_that("noise outside the peaks cannot push percentages above 100", {
+  data <- noise_rows(noise_peak(1, 12), 0.01)
+  oligomer <- noise_bake(data, step_sec_oligomer, monomer_mw = 150000)
+  protein <- noise_bake(data, step_sec_protein, monomer_mw = 150000)
+  for (pct in list(
+    oligomer$oligo_monomer_pct,
+    protein$protein_monomer_oligo_pct
+  )) {
+    expect_length(pct, 40)
+    expect_lte(max(pct), 100 + 1e-8)
+    expect_gt(mean(pct), 99)
+  }
+})
+
+test_that("manual peak limits work in either storage direction", {
+  signal <- noise_peak(0.05, 10) + noise_peak(0.95, 12)
+  data <- noise_rows(signal, 0, n = 1)
+  data$uv <- measure::new_measure_list(list(
+    measure::new_measure_tbl(rev(noise_volume), rev(signal))
+  ))
+  result <- noise_bake(
+    data,
+    step_sec_oligomer,
+    monomer_mw = 150000,
+    peak_detection = "manual",
+    peaks = data.frame(start = c(9, 11), end = c(11, 13))
+  )
+  expect_equal(result$oligo_hmw_pct, 5, tolerance = 0.01)
+  expect_equal(result$oligo_monomer_pct, 95, tolerance = 0.01)
+})
+
 test_that("elution stored from high to low gives the same percentages", {
   signal <- noise_peak(0.05, 10) + noise_peak(0.95, 12)
   forward <- noise_rows(signal, 0.003, n = 2)

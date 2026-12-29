@@ -353,8 +353,13 @@ bake.step_sec_oligomer <- function(object, new_data, ...) {
       peaks <- lapply(seq_len(nrow(manual_peaks)), function(j) {
         start_loc <- manual_peaks$start[j]
         end_loc <- manual_peaks$end[j]
-        start_idx <- which.min(abs(location - start_loc))
-        end_idx <- which.min(abs(location - end_loc))
+        # Limits swap places when elution is stored from high to low
+        limits <- range(
+          which.min(abs(location - start_loc)),
+          which.min(abs(location - end_loc))
+        )
+        start_idx <- limits[1]
+        end_idx <- limits[2]
         apex_idx <- start_idx + which.max(value[start_idx:end_idx]) - 1
         list(
           apex_idx = apex_idx,
@@ -384,7 +389,7 @@ bake.step_sec_oligomer <- function(object, new_data, ...) {
     }
 
     # Calculate total area
-    total_area <- .peak_area(location, value, 1, length(value))
+    total_area <- .sec_total_area(location, value, peaks)
     if (total_area <= 0) {
       cli::cli_warn(
         c(

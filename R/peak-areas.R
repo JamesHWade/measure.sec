@@ -153,3 +153,21 @@
   y[is.na(y)] <- 0
   max(0, sum(abs(diff(x)) * (y[-1] + y[-length(y)])) / 2)
 }
+
+#' Total area that peak percentages are divided by
+#'
+#' The peaks and everything outside them are summed apart, and neither may be
+#' negative. Noise that sums below zero outside the peaks would otherwise shrink
+#' the total and push a peak above 100%. Peaks may touch or overlap.
+#' @noRd
+.sec_total_area <- function(location, value, peaks) {
+  value[is.na(value)] <- 0
+  step <- abs(diff(location)) * (value[-1] + value[-length(value)]) / 2
+  owner <- integer(length(step))
+  for (j in seq_along(peaks)) {
+    inside <- seq_along(step) >= peaks[[j]]$start_idx &
+      seq_along(step) < peaks[[j]]$end_idx
+    owner[inside & owner == 0L] <- j
+  }
+  sum(pmax(rowsum(step, owner), 0))
+}
