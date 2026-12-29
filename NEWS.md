@@ -142,6 +142,13 @@
   dn/dc. LALS/RALS also require explicit or recorded concentration units,
   convert mg/mL to g/mL before single-angle calculations, and reject
   misaligned detector curves (#60).
+* `step_sec_universal_cal()` now uses `intrinsic_visc_col`. It used to ignore the
+  measured viscosity and apply `K_sample` and `a_sample`, so results change for
+  recipes that supply both; those two arguments are now optional with a measured
+  viscosity. `calibration_col` and calibrations in log([eta]M) (`log_eta_m`) now
+  work; both used to stop with an error. New `viscosity_units` guards against
+  mixing dL/g and mL/g (#151).
+
 * `step_sec_ri()` now respects `output_col`. A distinct output name preserves
   the raw source curve and its role; a named output requires one selected RI
   measure and cannot overwrite another column visible at that recipe stage.
