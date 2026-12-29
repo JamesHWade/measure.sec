@@ -10,6 +10,14 @@
   at g = 0.7, and disagreed with `measure_branching_frequency()`. That function
   no longer stops counting at 100 branch points.
 
+* `step_sec_oligomer()`, `step_sec_protein()` and `step_sec_aggregates()` no
+  longer count baseline noise as species or area. Peaks must stand out from the
+  noise, and noise keeps its sign during integration so that it cancels. In
+  simulated traces with 1% noise, `step_sec_oligomer()` used to report about 20
+  species where there were two. The three steps also give the same result for
+  elution stored in either direction. Traces without signal now give `NA` with a
+  warning instead of 0% (#141).
+
 * New `step_sec_triple_detection()` combines a concentration curve, light
   scattering at one or two angles and a viscometer. It returns molecular weight,
   intrinsic viscosity, radius of gyration and hydrodynamic radius at each slice.

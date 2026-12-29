@@ -24,8 +24,9 @@
 #'     \item `"manual"`: Requires explicit boundaries
 #'   }
 #' @param hmws_threshold Minimum fraction of monomer height to consider as
-#'   HMWS signal. Default is 0.001 (0.1%). Points before the monomer region that
-#'   are lower than this are treated as baseline and add no area.
+#'   HMWS signal. Default is 0.001 (0.1%). Signal before the monomer region that
+#'   is lower than this, or that cannot be told from noise, is treated as
+#'   baseline and adds no area.
 #' @param include_main_peak Logical. Include the main peak boundaries in output?
 #'   Default is TRUE.
 #' @param output_prefix Prefix for output columns. Default is `"purity_"`.
@@ -60,7 +61,9 @@
 #' \deqn{\% Monomer = \frac{A_{monomer}}{A_{total}} \times 100}
 #' \deqn{\% LMWS = \frac{A_{LMWS}}{A_{total}} \times 100}
 #'
-#' where A represents integrated peak areas.
+#' where A represents integrated peak areas. Baseline noise keeps its sign, so it
+#' cancels instead of adding area. Dips that stand out from the noise count as
+#' zero. A chromatogram without any area gives `NA` with a warning.
 #'
 #' **Regulatory Importance:**
 #' \itemize{
@@ -240,6 +243,38 @@ prep.step_sec_aggregates <- function(x, training, info = NULL, ...) {
   )
 }
 
+#' Treat weak signal ahead of the monomer as baseline
+#'
+#' Compares a running mean with the threshold, because single readings of a
+#' noisy baseline cross it at random. An early peak must also stand out from the
+#' noise. It then keeps its flanks down to the threshold.
+#' @noRd
+.sec_drop_weak_early_signal <- function(
+  location,
+  value,
+  start,
+  end,
+  threshold
+) {
+  inside <- location >= start & location <= end
+  if (!any(inside) || threshold <= 0) {
+    return(value)
+  }
+  if (.sec_noise_sd(value) <= 1e-6 * max(abs(value))) {
+    strong <- value >= threshold * max(value[inside])
+  } else {
+    local <- .sec_local_mean(value)
+    height <- threshold * max(local$mean[inside])
+    error <- .sec_effective_noise(value) / sqrt(local$count)
+    strong <- .sec_grow_runs(
+      local$mean > pmax(height, 3 * error),
+      local$mean > height
+    )
+  }
+  value[location < start & !strong] <- 0
+  value
+}
+
 #' @export
 bake.step_sec_aggregates <- function(object, new_data, ...) {
   measures <- object$measures
@@ -258,6 +293,8 @@ bake.step_sec_aggregates <- function(object, new_data, ...) {
   main_start <- numeric(n_rows)
   main_end <- numeric(n_rows)
 
+  no_area <- integer()
+
   # Use first measure column for analysis
   measure_col <- measures[1]
 
@@ -266,11 +303,10 @@ bake.step_sec_aggregates <- function(object, new_data, ...) {
     location <- m$location
     value <- m$value
 
-    # Handle NA values
-    value[is.na(value)] <- 0
-
-    # Ensure non-negative
-    value <- pmax(value, 0)
+    # Early species have the lower elution position, whichever way it is stored
+    ascending <- order(location)
+    location <- location[ascending]
+    value <- .sec_integrable_signal(value[ascending])
 
     # Determine peak boundaries
     if (
@@ -284,85 +320,36 @@ bake.step_sec_aggregates <- function(object, new_data, ...) {
       m_end <- monomer_end
     }
 
-    # Treat weak signal ahead of the monomer as baseline
-    in_monomer <- location >= m_start & location <= m_end
-    if (any(in_monomer)) {
-      weak <- value < hmws_threshold * max(value[in_monomer])
-      value[location < m_start & weak] <- 0
+    value <- .sec_drop_weak_early_signal(
+      location,
+      value,
+      m_start,
+      m_end,
+      hmws_threshold
+    )
+    areas <- .sec_region_areas(location, value, m_start, m_end)
+    total_area <- sum(areas)
+    if (total_area <= 0) {
+      no_area <- c(no_area, i)
+      hmws_pct[i] <- monomer_pct[i] <- lmws_pct[i] <- NA_real_
+      main_start[i] <- main_end[i] <- NA_real_
+      next
     }
-
-    # Calculate areas using trapezoidal integration
-    dt <- diff(location)
-
-    # Total area (simple sum approximation)
-    total_area <- sum(value[-1] * dt + value[-length(value)] * dt) / 2
-
-    if (total_area > 0) {
-      # HMWS: area before monomer_start
-      hmws_idx <- location < m_start
-      if (any(hmws_idx)) {
-        hmws_vals <- value[hmws_idx]
-        hmws_locs <- location[hmws_idx]
-        if (length(hmws_vals) > 1) {
-          hmws_dt <- diff(hmws_locs)
-          hmws_area <- sum(
-            hmws_vals[-1] * hmws_dt + hmws_vals[-length(hmws_vals)] * hmws_dt
-          ) /
-            2
-        } else {
-          hmws_area <- 0
-        }
-      } else {
-        hmws_area <- 0
-      }
-
-      # Monomer: area between monomer_start and monomer_end
-      mono_idx <- location >= m_start & location <= m_end
-      if (any(mono_idx)) {
-        mono_vals <- value[mono_idx]
-        mono_locs <- location[mono_idx]
-        if (length(mono_vals) > 1) {
-          mono_dt <- diff(mono_locs)
-          mono_area <- sum(
-            mono_vals[-1] * mono_dt + mono_vals[-length(mono_vals)] * mono_dt
-          ) /
-            2
-        } else {
-          mono_area <- 0
-        }
-      } else {
-        mono_area <- 0
-      }
-
-      # LMWS: area after monomer_end
-      lmws_idx <- location > m_end
-      if (any(lmws_idx)) {
-        lmws_vals <- value[lmws_idx]
-        lmws_locs <- location[lmws_idx]
-        if (length(lmws_vals) > 1) {
-          lmws_dt <- diff(lmws_locs)
-          lmws_area <- sum(
-            lmws_vals[-1] * lmws_dt + lmws_vals[-length(lmws_vals)] * lmws_dt
-          ) /
-            2
-        } else {
-          lmws_area <- 0
-        }
-      } else {
-        lmws_area <- 0
-      }
-
-      # Calculate percentages
-      hmws_pct[i] <- 100 * hmws_area / total_area
-      monomer_pct[i] <- 100 * mono_area / total_area
-      lmws_pct[i] <- 100 * lmws_area / total_area
-    }
+    hmws_pct[i] <- 100 * areas[["hmws"]] / total_area
+    monomer_pct[i] <- 100 * areas[["monomer"]] / total_area
+    lmws_pct[i] <- 100 * areas[["lmws"]] / total_area
 
     main_start[i] <- m_start
     main_end[i] <- m_end
   }
 
   # Add output columns
+  if (length(no_area) > 0) {
+    cli::cli_warn(
+      "No signal area in row{?s} {no_area}; percentages are {.code NA}."
+    )
+  }
+
   new_data[[paste0(output_prefix, "hmws")]] <- hmws_pct
   new_data[[paste0(output_prefix, "monomer")]] <- monomer_pct
   new_data[[paste0(output_prefix, "lmws")]] <- lmws_pct

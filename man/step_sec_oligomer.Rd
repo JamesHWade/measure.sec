@@ -98,10 +98,21 @@ identification rather than just HMWS/monomer/LMWS classification.
 
 When using \code{"auto"} detection, peaks are identified using:
 \enumerate{
-\item Signal derivative analysis
-\item Local maxima identification
-\item Valley detection for peak boundaries
+\item Averaging, over more points when the trace is noisier
+\item Local maxima that rise above the valleys beside them by more than the
+noise can explain
+\item Peak boundaries at the baseline or at the valley between two peaks
 }
+
+Baseline noise keeps its sign during integration, so it cancels instead of
+adding area. Rows without a detectable peak give \code{NA}.
+
+A small peak can only be found if it stands out from the noise. In simulated
+traces, a 5\% HMW peak was always found with random noise at 1\% of the main
+peak height. At 3\% noise it was missed in about one trace in six when sampled
+about 35 points across the half-height width. A missed peak reports no HMW.
+Detector filtering that makes neighbouring readings move together lowers the
+sensitivity further. Use \code{peak_detection = "manual"} for small known species.
 
 \strong{Without MW Data:}
 

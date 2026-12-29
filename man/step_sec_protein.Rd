@@ -110,6 +110,9 @@ suitable for biopharmaceutical characterization. It combines:
 \item \strong{Oligomer analysis} (optional): Detailed species identification
 }
 
+Baseline noise keeps its sign, so it cancels instead of adding area. A
+chromatogram without any area gives \code{NA} with a warning.
+
 \strong{Dimer and trimer:} This step has no molecular weight data, so it cannot
 tell which early peak is a dimer or a trimer. When peaks elute before the
 monomer, \code{protein_dimer_pct} and \code{protein_trimer_pct} are \code{NA}, with a
