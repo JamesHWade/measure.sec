@@ -64,9 +64,20 @@
 #' **Peak Detection:**
 #'
 #' When using `"auto"` detection, peaks are identified using:
-#' 1. Signal derivative analysis
-#' 2. Local maxima identification
-#' 3. Valley detection for peak boundaries
+#' 1. Averaging, over more points when the trace is noisier
+#' 2. Local maxima that rise above the valleys beside them by more than the
+#'    noise can explain
+#' 3. Peak boundaries at the baseline or at the valley between two peaks
+#'
+#' Baseline noise keeps its sign during integration, so it cancels instead of
+#' adding area. Rows without a detectable peak give `NA`.
+#'
+#' A small peak can only be found if it stands out from the noise. In simulated
+#' traces, a 5% HMW peak was always found with random noise at 1% of the main
+#' peak height. At 3% noise it was missed in about one trace in six when sampled
+#' about 35 points across the half-height width. A missed peak reports no HMW.
+#' Detector filtering that makes neighbouring readings move together lowers the
+#' sensitivity further. Use `peak_detection = "manual"` for small known species.
 #'
 #' **Without MW Data:**
 #'
@@ -263,112 +274,6 @@ prep.step_sec_oligomer <- function(x, training, info = NULL, ...) {
   )
 }
 
-#' Detect peaks in a chromatogram
-#' @noRd
-.detect_peaks <- function(location, value, min_height_frac = 0.01) {
-  n <- length(value)
-  if (n < 5) {
-    return(list())
-  }
-
-  # Smooth signal slightly for derivative calculation
-  if (n > 10) {
-    smooth_window <- min(5, floor(n / 10))
-    value_smooth <- stats::filter(
-      value,
-      rep(1 / smooth_window, smooth_window),
-      sides = 2
-    )
-    value_smooth[is.na(value_smooth)] <- value[is.na(value_smooth)]
-    value_smooth <- as.numeric(value_smooth)
-  } else {
-    value_smooth <- value
-  }
-
-  max_val <- max(value_smooth, na.rm = TRUE)
-  min_height <- min_height_frac * max_val
-
-  # Find local maxima
-  peaks <- list()
-  peak_idx <- 1
-
-  for (i in seq(2, n - 1)) {
-    if (
-      value_smooth[i] > value_smooth[i - 1] &&
-        value_smooth[i] > value_smooth[i + 1] &&
-        value_smooth[i] > min_height
-    ) {
-      # Found a local maximum, find boundaries
-      # Find left boundary (valley or start)
-      left <- i
-      for (j in seq(i - 1, 1, -1)) {
-        if (
-          j == 1 ||
-            value_smooth[j] < value_smooth[j + 1] &&
-              value_smooth[j] < value_smooth[j - 1]
-        ) {
-          left <- j
-          break
-        }
-        if (value_smooth[j] < min_height * 0.1) {
-          left <- j
-          break
-        }
-      }
-
-      # Find right boundary (valley or end)
-      right <- i
-      for (j in seq(i + 1, n)) {
-        if (
-          j == n ||
-            value_smooth[j] < value_smooth[j - 1] &&
-              value_smooth[j] < value_smooth[j + 1]
-        ) {
-          right <- j
-          break
-        }
-        if (value_smooth[j] < min_height * 0.1) {
-          right <- j
-          break
-        }
-      }
-
-      peaks[[peak_idx]] <- list(
-        apex_idx = i,
-        apex_location = location[i],
-        apex_value = value[i],
-        start_idx = left,
-        end_idx = right,
-        start_location = location[left],
-        end_location = location[right]
-      )
-      peak_idx <- peak_idx + 1
-    }
-  }
-
-  peaks
-}
-
-#' Calculate peak area using trapezoidal integration
-#' @noRd
-.peak_area <- function(location, value, start_idx, end_idx) {
-  if (start_idx >= end_idx) {
-    return(0)
-  }
-  idx <- seq(start_idx, end_idx)
-  x <- location[idx]
-  y <- value[idx]
-  y[is.na(y)] <- 0
-  y <- pmax(y, 0)
-
-  if (length(x) < 2) {
-    return(0)
-  }
-
-  dt <- diff(x)
-  sum(y[-1] * dt + y[-length(y)] * dt) / 2
-}
-
 #' Assign species based on MW ratio
 #' @noRd
 .assign_species <- function(mw, monomer_mw, tolerance) {
@@ -438,8 +343,7 @@ bake.step_sec_oligomer <- function(object, new_data, ...) {
     value <- m$value
 
     # Handle NA values
-    value[is.na(value)] <- 0
-    value <- pmax(value, 0)
+    value <- .sec_integrable_signal(value)
 
     # Detect or use manual peaks
     if (peak_detection == "auto") {
@@ -449,8 +353,13 @@ bake.step_sec_oligomer <- function(object, new_data, ...) {
       peaks <- lapply(seq_len(nrow(manual_peaks)), function(j) {
         start_loc <- manual_peaks$start[j]
         end_loc <- manual_peaks$end[j]
-        start_idx <- which.min(abs(location - start_loc))
-        end_idx <- which.min(abs(location - end_loc))
+        # Limits swap places when elution is stored from high to low
+        limits <- range(
+          which.min(abs(location - start_loc)),
+          which.min(abs(location - end_loc))
+        )
+        start_idx <- limits[1]
+        end_idx <- limits[2]
         apex_idx <- start_idx + which.max(value[start_idx:end_idx]) - 1
         list(
           apex_idx = apex_idx,
@@ -472,11 +381,15 @@ bake.step_sec_oligomer <- function(object, new_data, ...) {
         )
       )
       species_count[i] <- 0
+      for (sp in species_list) {
+        species_pct[[sp]][i] <- NA_real_
+        species_mw[[sp]][i] <- NA_real_
+      }
       next
     }
 
     # Calculate total area
-    total_area <- .peak_area(location, value, 1, length(value))
+    total_area <- .sec_total_area(location, value, peaks)
     if (total_area <= 0) {
       cli::cli_warn(
         c(
@@ -485,6 +398,10 @@ bake.step_sec_oligomer <- function(object, new_data, ...) {
         )
       )
       species_count[i] <- 0
+      for (sp in species_list) {
+        species_pct[[sp]][i] <- NA_real_
+        species_mw[[sp]][i] <- NA_real_
+      }
       next
     }
 
