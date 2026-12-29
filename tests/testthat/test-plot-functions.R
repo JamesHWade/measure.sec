@@ -107,6 +107,9 @@ test_that("plot_sec_mwd returns ggplot2 object", {
   mw_values <- 10^(7 - 0.3 * time)
 
   test_data <- tibble::tibble(sample_id = "sample1")
+  test_data$ri <- measure::new_measure_list(
+    list(measure::new_measure_tbl(location = time, value = dnorm(time, 10, 1)))
+  )
   test_data$mw <- measure::new_measure_list(
     list(
       measure::new_measure_tbl(location = time, value = mw_values)
@@ -139,6 +142,9 @@ test_that("plot_sec_mwd handles cumulative type", {
   mw_values <- 10^(7 - 0.3 * time)
 
   test_data <- tibble::tibble(sample_id = "sample1")
+  test_data$ri <- measure::new_measure_list(
+    list(measure::new_measure_tbl(location = time, value = dnorm(time, 10, 1)))
+  )
   test_data$mw <- measure::new_measure_list(
     list(
       measure::new_measure_tbl(location = time, value = mw_values)
@@ -463,6 +469,9 @@ test_that("plot_sec_mwd filters out zero and negative MW values", {
   mw_values <- c(mw_values, rep(50000, length(time) - length(mw_values)))
 
   test_data <- tibble::tibble(sample_id = "sample1")
+  test_data$ri <- measure::new_measure_list(
+    list(measure::new_measure_tbl(location = time, value = dnorm(time, 10, 1)))
+  )
   test_data$mw <- measure::new_measure_list(
     list(
       measure::new_measure_tbl(location = time, value = mw_values)
@@ -785,6 +794,9 @@ test_that("autoplot.sec_results type='mwd' works", {
   mw_values <- 10^(7 - 0.3 * time)
 
   test_data <- tibble::tibble(sample_id = "sample1")
+  test_data$ri <- measure::new_measure_list(
+    list(measure::new_measure_tbl(location = time, value = dnorm(time, 10, 1)))
+  )
   test_data$mw <- measure::new_measure_list(
     list(
       measure::new_measure_tbl(location = time, value = mw_values)
@@ -851,6 +863,9 @@ test_that("autoplot.sec_results auto-detects mwd type", {
   mw_values <- 10^(7 - 0.3 * time)
 
   test_data <- tibble::tibble(sample_id = "sample1")
+  test_data$ri <- measure::new_measure_list(
+    list(measure::new_measure_tbl(location = time, value = dnorm(time, 10, 1)))
+  )
   test_data$mw <- measure::new_measure_list(
     list(
       measure::new_measure_tbl(location = time, value = mw_values)
@@ -924,6 +939,9 @@ test_that("autoplot.sec_results handles log_scale='y'", {
   mw_values <- 10^(7 - 0.3 * time)
 
   test_data <- tibble::tibble(sample_id = "sample1")
+  test_data$ri <- measure::new_measure_list(
+    list(measure::new_measure_tbl(location = time, value = dnorm(time, 10, 1)))
+  )
   test_data$mw <- measure::new_measure_list(
     list(
       measure::new_measure_tbl(location = time, value = mw_values)
@@ -944,6 +962,9 @@ test_that("autoplot.sec_results handles log_scale='both'", {
   mw_values <- 10^(7 - 0.3 * time)
 
   test_data <- tibble::tibble(sample_id = "sample1")
+  test_data$ri <- measure::new_measure_list(
+    list(measure::new_measure_tbl(location = time, value = dnorm(time, 10, 1)))
+  )
   test_data$mw <- measure::new_measure_list(
     list(
       measure::new_measure_tbl(location = time, value = mw_values)
@@ -969,6 +990,9 @@ test_that("autoplot.sec_results handles log_scale='none'", {
   mw_values <- 10^(7 - 0.3 * time)
 
   test_data <- tibble::tibble(sample_id = "sample1")
+  test_data$ri <- measure::new_measure_list(
+    list(measure::new_measure_tbl(location = time, value = dnorm(time, 10, 1)))
+  )
   test_data$mw <- measure::new_measure_list(
     list(
       measure::new_measure_tbl(location = time, value = mw_values)

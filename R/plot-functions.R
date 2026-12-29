@@ -557,8 +557,13 @@ plot_sec_chromatogram <- function(
 #'
 #' @param data A data frame containing SEC results with calibrated MW data.
 #' @param mw_col Name of the molecular weight measure column. Default is `"mw"`.
+#'   Values can be log10 or absolute. The scale recorded by the calibration or
+#'   scattering step is used. Without a record, a column whose values are all
+#'   below 20 is read as log10.
 #' @param concentration_col Name of the concentration/signal column used for
-#'   weighting. If `NULL`, uses the first available measure column.
+#'   weighting. If `NULL`, uses the signal that the molecular weights were
+#'   calculated from, or else the first measure column that does not hold
+#'   molecular weights.
 #' @param sample_id Column name containing sample identifiers.
 #' @param type Type of distribution to plot:
 #'   - `"differential"`: dW/d(log M) vs log M (default)
@@ -576,7 +581,9 @@ plot_sec_chromatogram <- function(
 #' @details
 #' The MWD plot is the standard way to visualize polymer molecular weight
 #' distributions. The differential distribution (dW/d log M) shows the
-#' weight fraction of polymer at each molecular weight.
+#' weight fraction of polymer at each molecular weight. Each curve covers the
+#' integration window and leaves out the excluded regions recorded in `data`,
+#' as [step_sec_mw_distribution()] does.
 #'
 #' When `show_averages = TRUE`, vertical dashed lines are added for:
 #' - Mn (number-average): leftmost
@@ -627,111 +634,63 @@ plot_sec_mwd <- function(
   }
 
   # Check for MW column
-  if (!mw_col %in% names(data)) {
+  if (!mw_col %in% find_measure_cols(data)) {
     cli::cli_abort(
       "Molecular weight column {.val {mw_col}} not found in data."
     )
   }
 
-  # Extract slice data
-  measures_to_get <- mw_col
-  if (!is.null(concentration_col) && concentration_col %in% names(data)) {
-    measures_to_get <- c(measures_to_get, concentration_col)
-  }
-
-  slice_data <- prepare_plot_data(
-    data,
-    measures = measures_to_get,
-    sample_id = sample_id
-  )
-
-  # Pivot to wide if we have multiple measures
-  if (length(measures_to_get) > 1) {
-    slice_data <- tidyr::pivot_wider(
-      slice_data,
-      names_from = "measure",
-      values_from = "value"
+  if (is.null(concentration_col)) {
+    concentration_col <- .sec_plot_signal_col(data, mw_col)
+    if (is.null(concentration_col)) {
+      cli::cli_abort(
+        c(
+          "A molecular weight distribution needs a detector signal.",
+          "i" = "Set {.arg concentration_col} to a signal measure column."
+        )
+      )
+    }
+  } else if (!concentration_col %in% find_measure_cols(data)) {
+    cli::cli_abort(
+      "Signal column {.val {concentration_col}} not found in data."
     )
-  } else {
-    # Rename value to mw_col name for consistency
-    names(slice_data)[names(slice_data) == "value"] <- mw_col
-    slice_data$measure <- NULL
   }
 
-  # Calculate distribution
-  slice_data <- slice_data |>
-    dplyr::filter(!is.na(.data[[mw_col]]) & .data[[mw_col]] > 0) |>
-    dplyr::mutate(log_mw = log10(.data[[mw_col]]))
-
-  # If no concentration column, use uniform weighting
-  if (is.null(concentration_col) || !concentration_col %in% names(slice_data)) {
-    slice_data$weight <- 1
+  sample_ids <- if (!is.null(sample_id) && sample_id %in% names(data)) {
+    data[[sample_id]]
   } else {
-    slice_data$weight <- slice_data[[concentration_col]]
+    seq_len(nrow(data))
   }
-
-  # Calculate differential distribution per sample
-  slice_data <- slice_data |>
-    dplyr::group_by(.data$sample_id) |>
-    dplyr::arrange(.data$log_mw) |>
-    dplyr::mutate(
-      # Normalize weights
-      weight_norm = .data$weight / sum(.data$weight, na.rm = TRUE),
-      # Cumulative
-      cumulative = cumsum(.data$weight_norm),
-      # Differential (dW/d log M approximation)
-      d_log_mw = c(diff(.data$log_mw), NA),
-      differential = .data$weight_norm / abs(.data$d_log_mw)
-    ) |>
-    dplyr::ungroup()
-
-  # Set x values based on log_mw preference
-  if (log_mw) {
-    slice_data$x_val <- slice_data$log_mw
-  } else {
-    slice_data$x_val <- slice_data[[mw_col]]
+  plot_data <- .sec_plot_distributions(
+    data,
+    mw_col,
+    concentration_col,
+    sample_ids
+  )
+  if (nrow(plot_data) == 0) {
+    cli::cli_abort("No molecular weight distribution to plot.")
   }
+  if (type != "both") {
+    plot_data <- plot_data[plot_data$dist_type == type, ]
+  }
+  plot_data$sample_id <- factor(
+    plot_data$sample_id,
+    levels = unique(sample_ids)
+  )
+  plot_data$x_val <- if (log_mw) plot_data$log_mw else 10^plot_data$log_mw
 
-  # Build plot based on type
-  if (type == "differential") {
-    p <- ggplot2::ggplot(
-      slice_data,
-      ggplot2::aes(
-        x = .data$x_val,
-        y = .data$differential,
-        color = .data$sample_id
-      )
-    ) +
-      ggplot2::geom_line(...)
-  } else if (type == "cumulative") {
-    p <- ggplot2::ggplot(
-      slice_data,
-      ggplot2::aes(
-        x = .data$x_val,
-        y = .data$cumulative,
-        color = .data$sample_id
-      )
-    ) +
-      ggplot2::geom_line(...)
-  } else {
-    # Both - pivot longer and facet
-    plot_data <- slice_data |>
-      tidyr::pivot_longer(
-        cols = c("differential", "cumulative"),
-        names_to = "dist_type",
-        values_to = "y_val"
-      )
-
-    p <- ggplot2::ggplot(
-      plot_data,
-      ggplot2::aes(
-        x = .data$x_val,
-        y = .data$y_val,
-        color = .data$sample_id
-      )
-    ) +
-      ggplot2::geom_line(...) +
-      ggplot2::facet_wrap(~dist_type, scales = "free_y")
+  p <- ggplot2::ggplot(
+    plot_data,
+    ggplot2::aes(
+      x = .data$x_val,
+      y = .data$y,
+      color = .data$sample_id,
+      group = .data$curve
+    )
+  ) +
+    ggplot2::geom_line(...)
+  if (type == "both") {
+    p <- p + ggplot2::facet_wrap(~dist_type, scales = "free_y")
   }
 
   p <- p +
@@ -1063,6 +1022,7 @@ plot_sec_conformation <- function(
   }
 
   # Filter valid data and compute log values
+  mw_scale <- .sec_plot_mw_scale(data[[mw_col]])
   slice_data <- slice_data |>
     dplyr::filter(
       !is.na(.data[[mw_col]]) &
@@ -1071,7 +1031,7 @@ plot_sec_conformation <- function(
         .data[[y_col]] > 0
     ) |>
     dplyr::mutate(
-      log_mw = log10(.data[[mw_col]]),
+      log_mw = .sec_plot_log_mw(.data[[mw_col]], mw_scale),
       log_y = log10(.data[[y_col]]),
       source = "Sample"
     )
@@ -1097,6 +1057,7 @@ plot_sec_conformation <- function(
       ref_data <- dplyr::mutate(ref_data, sample_id = "Linear Reference")
     }
 
+    ref_scale <- .sec_plot_mw_scale(compare_linear[[mw_col]])
     ref_data <- ref_data |>
       dplyr::filter(
         !is.na(.data[[mw_col]]) &
@@ -1105,7 +1066,7 @@ plot_sec_conformation <- function(
           .data[[y_col]] > 0
       ) |>
       dplyr::mutate(
-        log_mw = log10(.data[[mw_col]]),
+        log_mw = .sec_plot_log_mw(.data[[mw_col]], ref_scale),
         log_y = log10(.data[[y_col]]),
         source = "Linear Reference"
       )
@@ -1571,6 +1532,10 @@ plot_sec_composition <- function(
       data,
       measures = mw_col,
       sample_id = sample_id
+    )
+    mw_data$value <- 10^.sec_plot_log_mw(
+      mw_data$value,
+      .sec_plot_mw_scale(data[[mw_col]])
     )
     # Merge MW values by location and sample
     slice_data <- dplyr::left_join(
