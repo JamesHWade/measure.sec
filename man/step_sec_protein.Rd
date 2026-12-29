@@ -48,8 +48,9 @@ determined.}
 \item{extinction_coef}{Extinction coefficient for UV-based concentration.
 If \code{NULL}, signal remains in raw units.}
 
-\item{aggregate_threshold}{Minimum fraction of signal to report as
-aggregate/fragment. Default is 0.001 (0.1\%).}
+\item{aggregate_threshold}{Minimum fraction of the total peak area to report
+as aggregate or fragment. Default is 0.001 (0.1\%). A smaller aggregate or
+fragment area is reported as 0 and left out of the total.}
 
 \item{baseline_method}{Method for baseline correction. One of \code{"linear"}
 (default), \code{"median"}, or \code{"spline"}.}
@@ -86,9 +87,10 @@ An updated recipe with new columns:
 If \code{include_oligomer = TRUE} and \code{monomer_mw} is provided:
 \describe{
 \item{protein_monomer_oligo_pct}{Percent monomer (from oligomer analysis)}
-\item{protein_dimer_pct}{Percent dimer}
-\item{protein_trimer_pct}{Percent trimer}
-\item{protein_hmw_oligo_pct}{Percent HMW oligomers}
+\item{protein_dimer_pct}{Percent dimer; see Details}
+\item{protein_trimer_pct}{Percent trimer; see Details}
+\item{protein_hmw_oligo_pct}{Percent in all peaks before the monomer,
+including any dimer and trimer}
 \item{protein_lmw_oligo_pct}{Percent fragments}
 \item{protein_species_count}{Number of detected species}
 }
@@ -107,6 +109,12 @@ suitable for biopharmaceutical characterization. It combines:
 \item \strong{Aggregate quantitation}: HMWS/monomer/LMWS percentages
 \item \strong{Oligomer analysis} (optional): Detailed species identification
 }
+
+\strong{Dimer and trimer:} This step has no molecular weight data, so it cannot
+tell which early peak is a dimer or a trimer. When peaks elute before the
+monomer, \code{protein_dimer_pct} and \code{protein_trimer_pct} are \code{NA}, with a
+warning, and those peaks are counted in \code{protein_hmw_oligo_pct}. To identify
+them, use \code{\link[=step_sec_oligomer]{step_sec_oligomer()}} with a molecular weight column.
 
 \strong{Native vs Denaturing:}
 \itemize{

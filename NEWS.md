@@ -124,6 +124,15 @@
   interpolated in the declared MW scale, and trapezoidal weights keep
   disconnected support separate without extrapolating calibration (#57).
 
+* `step_sec_protein()`, and `step_sec_oligomer()` without a molecular weight
+  column, now report dimer and trimer as `NA` when peaks elute before the
+  monomer. They used to report 0% even when a dimer was present.
+  `step_sec_protein()` also warns (#150).
+
+* `hmws_threshold` in `step_sec_aggregates()` and `aggregate_threshold` in
+  `step_sec_protein()` now take effect. Both were ignored, so percentages can
+  change slightly at the default of 0.1% (#150).
+
 * `step_sec_intrinsic_visc()` now converts recorded or explicit concentration
   units before calculating dL/g or mL/g. Composition uses calibrated two-channel
   responses to recover component mass fractions; UV/RI ratios distinguish raw

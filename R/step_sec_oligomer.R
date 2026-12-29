@@ -73,7 +73,8 @@
 #' If no MW column is available, species are assigned based on retention time:
 #' \itemize{
 #'   \item Largest peak is assumed to be monomer
-#'   \item Earlier-eluting peaks are HMW/oligomers
+#'   \item Earlier-eluting peaks are HMW/oligomers. They cannot be identified
+#'     as dimer or trimer, so those percentages are `NA`
 #'   \item Later-eluting peaks are LMW/fragments
 #' }
 #'
@@ -562,6 +563,14 @@ bake.step_sec_oligomer <- function(object, new_data, ...) {
         matching_data <- peak_data[matching]
         largest_idx <- which.max(sapply(matching_data, function(p) p$area))
         species_mw[[sp]][i] <- matching_data[[largest_idx]]$mw
+      }
+    }
+
+    # Without MW data an early peak could be a dimer, a trimer or larger
+    early_peaks <- vapply(peak_data, function(p) p$species == "hmw", logical(1))
+    if (!has_mw && any(early_peaks)) {
+      for (sp in intersect(c("dimer", "trimer"), species_list)) {
+        species_pct[[sp]][i] <- NA_real_
       }
     }
 
