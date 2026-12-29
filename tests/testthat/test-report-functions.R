@@ -221,3 +221,18 @@ test_that("reports find every detector name the plots support", {
   data[detectors] <- rep(list(curve), length(detectors))
   expect_setequal(.sec_report_signals(data), detectors)
 })
+
+test_that("report chromatograms identify both the sample and the detector", {
+  data <- report_data()
+  for (id in list("sample_id", NULL)) {
+    plot <- .sec_report_chromatogram(data, c("ri", "uv"), id)
+    built <- ggplot2::ggplot_build(plot)
+    curves <- unique(built$data[[1]][c("PANEL", "group", "colour")])
+    expect_equal(nrow(curves), 4)
+    expect_equal(nrow(unique(curves[c("PANEL", "colour")])), 4)
+    expect_equal(levels(factor(built$layout$layout$measure)), c("ri", "uv"))
+  }
+  single <- ggplot2::ggplot_build(.sec_report_chromatogram(data, "ri"))
+  expect_equal(nrow(single$layout$layout), 1)
+  expect_length(unique(single$data[[1]]$colour), 2)
+})

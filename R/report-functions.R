@@ -203,10 +203,17 @@ measure_sec_report <- function(
   # Quarto passes parameters as YAML, which cannot hold measure columns, so the
   # template reads the data from a file
   data_file <- file.path(output_dir, "data.rds")
+  signals <- .sec_report_signals(data)
   saveRDS(
     list(
       data = data,
-      signals = .sec_report_signals(data),
+      signals = signals,
+      chromatogram = if (include_plots) {
+        tryCatch(
+          .sec_report_chromatogram(data, signals, sample_id),
+          error = identity
+        )
+      },
       calibration = if (template == "qc" && include_plots) {
         tryCatch(.sec_report_calibration_plot(data), error = identity)
       }
@@ -370,6 +377,22 @@ list_sec_templates <- function() {
     logical(1)
   )
   available[!is_mw]
+}
+
+#' Chromatogram for a report
+#'
+#' Color identifies the sample. Each detector has a panel and scale of its own,
+#' so curves stay traceable with several samples and several detectors.
+#' @noRd
+.sec_report_chromatogram <- function(data, signals, sample_id = NULL) {
+  plot_sec_chromatogram(
+    data,
+    measures = signals,
+    sample_id = sample_id,
+    facet_by = if (length(signals) > 1) "measure" else "none",
+    color_by = "sample"
+  ) +
+    ggplot2::labs(color = "Sample")
 }
 
 #' Calibration plot for a QC report

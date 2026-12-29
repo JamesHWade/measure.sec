@@ -138,12 +138,10 @@ if (params$include_summary && length(mn_col) > 0 && length(mw_avg_col) > 0) {
 if (params$include_plots) {
   tryCatch(
     {
-      p <- plot_sec_chromatogram(
-        data,
-        measures = signals,
-        sample_id = sample_id,
-        color_by = if (length(signals) > 1) "measure" else "sample"
-      )
+      p <- contents$chromatogram
+      if (inherits(p, "error")) {
+        stop(p)
+      }
       print(p + theme_minimal())
     },
     error = function(e) {
