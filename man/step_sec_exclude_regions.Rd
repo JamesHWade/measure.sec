@@ -67,7 +67,14 @@ each element is a tibble with columns:
 \strong{Sample-specific exclusions:}
 If the \code{regions} data frame includes a \code{sample_id} column, exclusions
 can be applied only to specific samples. Rows without \code{sample_id} (or with
-\code{sample_id = NA}) are applied globally to all samples.
+\code{sample_id = NA}) are applied globally to all samples. Sample-specific
+regions need a \code{sample_id} column in the data; the step stops with an error
+without one.
+
+\strong{Combining steps:}
+Regions from several steps accumulate, so use one step per \code{purpose} when
+baseline fitting and integration need different exclusions. Place baseline
+exclusions before \code{\link[=step_sec_baseline]{step_sec_baseline()}}.
 
 \strong{Common uses:}
 \itemize{
@@ -126,7 +133,7 @@ rec <- recipe(~., data = sec_data) |>
 }
 }
 \seealso{
-\code{\link[=step_sec_baseline]{step_sec_baseline()}} which can use exclusion information,
+\code{\link[=step_sec_baseline]{step_sec_baseline()}} which leaves baseline exclusions out of the fit,
 \code{\link[=step_sec_mw_averages]{step_sec_mw_averages()}} which respects integration exclusions.
 
 Other sec-chromatography:

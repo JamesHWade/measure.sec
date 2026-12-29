@@ -93,6 +93,13 @@ Inspect the selected edge regions before subtraction. A peak that extends
 into either region can contribute to the estimated baseline and lose part
 of its response during subtraction.
 
+Regions marked \code{baseline} or \code{both} by an earlier
+\code{\link[=step_sec_exclude_regions]{step_sec_exclude_regions()}} are left out of the fit. The edge regions are
+then the outermost points that remain, and the fitted baseline is still
+subtracted from the whole trace. Beyond the last retained point, \code{"linear"},
+\code{"median"}, and \code{"spline"} extend the fitted line and \code{"rf"} holds the last
+fitted value.
+
 For \code{"linear"}, \code{"median"}, and \code{"spline"}, each selected edge region must
 contain at least one finite signal value. Otherwise, correction stops with
 an error identifying the unsupported edge, column, and curve. Only finite
@@ -145,6 +152,7 @@ rec <- recipe(~., data = sec_triple_detect) |>
 }
 }
 \seealso{
+\code{\link[=step_sec_exclude_regions]{step_sec_exclude_regions()}} to leave regions out of the fit,
 \code{\link[measure:step_measure_baseline_als]{measure::step_measure_baseline_als()}} for general-purpose baseline
 correction, \code{\link[measure:step_measure_detrend]{measure::step_measure_detrend()}} for simple trend removal.
 
