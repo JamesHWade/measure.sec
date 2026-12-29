@@ -165,7 +165,10 @@
   )
 }
 
-.sec_validate_excluded_regions <- function(excluded_regions) {
+.sec_validate_excluded_regions <- function(
+  excluded_regions,
+  purposes = c("integration", "both")
+) {
   if (is.null(excluded_regions)) {
     return(.sec_empty_excluded_regions())
   }
@@ -201,7 +204,7 @@
   }
 
   excluded_regions <- excluded_regions[
-    excluded_regions$purpose %in% c("integration", "both"),
+    excluded_regions$purpose %in% purposes,
     required,
     drop = FALSE
   ]
@@ -255,21 +258,27 @@
     }
   }
 
-  excluded_regions <- .sec_empty_excluded_regions()
-  if (".excluded_regions" %in% names(new_data)) {
-    exclusions <- new_data[[".excluded_regions"]]
-    if (!is.list(exclusions) || length(exclusions) != nrow(new_data)) {
-      cli::cli_abort(
-        "Column {.field .excluded_regions} must be a list column with one entry per row."
-      )
-    }
-    excluded_regions <- .sec_validate_excluded_regions(exclusions[[i]])
-  }
-
   list(
     integration_range = resolved_range,
-    excluded_regions = excluded_regions
+    excluded_regions = .sec_row_excluded_regions(new_data, i)
   )
+}
+
+.sec_row_excluded_regions <- function(
+  new_data,
+  i,
+  purposes = c("integration", "both")
+) {
+  if (!".excluded_regions" %in% names(new_data)) {
+    return(.sec_empty_excluded_regions())
+  }
+  exclusions <- new_data[[".excluded_regions"]]
+  if (!is.list(exclusions) || length(exclusions) != nrow(new_data)) {
+    cli::cli_abort(
+      "Column {.field .excluded_regions} must be a list column with one entry per row."
+    )
+  }
+  .sec_validate_excluded_regions(exclusions[[i]], purposes)
 }
 
 .sec_validate_mw_axis <- function(location, label) {

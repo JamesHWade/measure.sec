@@ -357,3 +357,195 @@ test_that("required_pkgs.step_sec_exclude_regions lists measure packages", {
   expect_true("measure.sec" %in% pkgs)
   expect_true("measure" %in% pkgs)
 })
+
+# -- Effect on later steps -----------------------------------------------------
+
+exclusion_trace <- function() {
+  # A drifting baseline, one polymer peak and a solvent peak at the end
+  location <- seq(0, 20, by = 0.05)
+  drift <- 1 + 0.1 * location
+  list(
+    location = location,
+    drift = drift,
+    polymer = 10 * exp(-0.5 * ((location - 10) / 0.6)^2),
+    solvent = 25 * exp(-0.5 * ((location - 19) / 0.3)^2)
+  )
+}
+
+exclusion_data <- function(trace, value, id = "sample_id") {
+  data <- tibble::tibble(!!id := "a")
+  data$ri <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = trace$location, value = value)
+  ))
+  data
+}
+
+test_that("regions from several exclusion steps accumulate", {
+  trace <- exclusion_trace()
+  data <- exclusion_data(trace, trace$polymer)
+
+  prepped <- recipes::recipe(~., data = data) |>
+    step_sec_exclude_regions(
+      regions = data.frame(start = 18, end = 20, reason = "solvent"),
+      purpose = "integration"
+    ) |>
+    step_sec_exclude_regions(
+      regions = data.frame(start = 1, end = 2),
+      purpose = "baseline"
+    ) |>
+    recipes::prep()
+  baked <- recipes::bake(prepped, new_data = NULL)
+  regions <- baked$.excluded_regions[[1]]
+
+  expect_equal(regions$start, c(18, 1))
+  expect_equal(regions$end, c(20, 2))
+  expect_equal(regions$purpose, c("integration", "baseline"))
+  expect_equal(regions$reason, c("solvent", NA))
+
+  # Baking data that already has the regions does not repeat them
+  again <- recipes::bake(prepped, new_data = baked)
+  expect_equal(again$.excluded_regions, baked$.excluded_regions)
+})
+
+test_that("a later baseline exclusion keeps solvent out of the averages", {
+  trace <- exclusion_trace()
+  signal <- trace$polymer + trace$solvent
+  data <- exclusion_data(trace, signal)
+  log_mw <- 8 - 0.2 * trace$location
+  data$mw <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = trace$location, value = log_mw)
+  ))
+
+  result <- recipes::recipe(~., data = data) |>
+    step_sec_exclude_regions(
+      regions = data.frame(start = 15, end = 20),
+      purpose = "integration"
+    ) |>
+    step_sec_exclude_regions(
+      regions = data.frame(start = 1, end = 2),
+      purpose = "baseline"
+    ) |>
+    step_sec_mw_averages(measures = "ri", mw_col = "mw", mw_scale = "log10") |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+
+  # Evenly spaced slices: weights are proportional to the polymer signal
+  mw <- 10^log_mw
+  expect_equal(
+    result$mw_mn,
+    sum(trace$polymer) / sum(trace$polymer / mw),
+    tolerance = 1e-4
+  )
+  expect_equal(
+    result$mw_mw,
+    sum(trace$polymer * mw) / sum(trace$polymer),
+    tolerance = 1e-4
+  )
+})
+
+test_that("baseline methods leave out baseline exclusions", {
+  trace <- exclusion_trace()
+  data <- exclusion_data(trace, trace$drift + trace$polymer + trace$solvent)
+  corrected <- function(method, purpose) {
+    recipes::recipe(~., data = data) |>
+      step_sec_exclude_regions(
+        regions = data.frame(start = 17, end = 20),
+        purpose = purpose
+      ) |>
+      step_sec_baseline(measures = "ri", method = method) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL) |>
+      (\(x) x$ri[[1]]$value)()
+  }
+
+  expected <- trace$polymer + trace$solvent
+  for (method in c("linear", "median", "spline")) {
+    for (purpose in c("baseline", "both")) {
+      expect_equal(corrected(method, purpose), expected, tolerance = 1e-6)
+    }
+    # An integration exclusion leaves the solvent peak in the edge region
+    error <- max(abs(corrected(method, "integration") - expected))
+    expect_gt(error, 1)
+  }
+})
+
+test_that("the RF baseline leaves out baseline exclusions", {
+  skip_if_not_installed("IDPmisc")
+  trace <- exclusion_trace()
+  outside <- trace$location < 14
+  # A dip too wide for the robust fit to ignore
+  dip <- ifelse(outside, 0, -25)
+  data <- exclusion_data(trace, trace$drift + dip)
+  corrected <- function(recipe) {
+    result <- recipe |>
+      step_sec_baseline(measures = "ri", method = "rf", rf_span = 0.5) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+    result$ri[[1]]$value
+  }
+  recipe <- recipes::recipe(~., data = data)
+
+  excluded <- corrected(step_sec_exclude_regions(
+    recipe,
+    regions = data.frame(start = 14, end = 20),
+    purpose = "baseline"
+  ))
+  expect_length(excluded, length(trace$location))
+  expect_equal(excluded[outside], rep(0, sum(outside)), tolerance = 1e-6)
+  # The last fitted value is held across the excluded end
+  held <- 0.1 * (trace$location[!outside] - max(trace$location[outside]))
+  expect_equal(excluded[!outside], held - 25, tolerance = 1e-6)
+  # Without the exclusion the dip pulls the baseline down
+  expect_gt(max(abs(corrected(recipe)[outside])), 1)
+})
+
+test_that("a baseline with everything excluded fails clearly", {
+  trace <- exclusion_trace()
+  data <- exclusion_data(trace, trace$drift + trace$polymer)
+  recipe <- recipes::recipe(~., data = data) |>
+    step_sec_exclude_regions(regions = data.frame(start = -1, end = 21))
+
+  expect_error(
+    recipes::prep(step_sec_baseline(recipe, measures = "ri")),
+    class = "measure_sec_baseline_support"
+  )
+  skip_if_not_installed("IDPmisc")
+  expect_error(
+    recipes::prep(step_sec_baseline(recipe, measures = "ri", method = "rf")),
+    class = "measure_sec_baseline_support"
+  )
+})
+
+test_that("sample-specific regions need sample identifiers in the data", {
+  trace <- exclusion_trace()
+  data <- exclusion_data(trace, trace$polymer, id = "sample")
+  exclude <- function(sample_id) {
+    recipes::recipe(~., data = data) |>
+      step_sec_exclude_regions(
+        regions = data.frame(start = 18, end = 20, sample_id = sample_id)
+      ) |>
+      recipes::prep()
+  }
+
+  expect_error(exclude("a"), "no sample_id column")
+  # A global region does not depend on sample identifiers
+  baked <- recipes::bake(exclude(NA_character_), new_data = NULL)
+  expect_equal(baked$.excluded_regions[[1]]$start, 18)
+})
+
+test_that("a missing sample identifier only gets global regions", {
+  trace <- exclusion_trace()
+  data <- exclusion_data(trace, trace$polymer)
+  data$sample_id <- NA_character_
+  baked <- recipes::recipe(~., data = data) |>
+    step_sec_exclude_regions(
+      regions = data.frame(
+        start = c(1, 18),
+        end = c(2, 20),
+        sample_id = c("a", NA)
+      )
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+  expect_equal(baked$.excluded_regions[[1]]$start, 18)
+})

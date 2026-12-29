@@ -94,6 +94,13 @@
   normalization. Named concentration units now convert consistently across
   detector calculations, fixing a factor-of-1,000 error (#82).
 
+* `step_sec_exclude_regions()` now keeps the regions from earlier steps. A second
+  step used to replace them, which could put an excluded solvent peak back into
+  the molecular weight averages. `step_sec_baseline()` now leaves out regions
+  marked `"baseline"` or `"both"`; it used to ignore them, so results change for
+  recipes that exclude regions before baseline correction. Sample-specific
+  regions now stop with an error when the data has no `sample_id` column (#149).
+
 * `step_sec_baseline()` retains the current input column's recorded
   concentration unit after correction, including unchanged-signal fallbacks.
   Untagged inputs stay untagged and invalid recorded units are rejected;
