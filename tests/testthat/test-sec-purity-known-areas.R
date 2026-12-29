@@ -170,3 +170,25 @@ test_that("step_sec_oligomer identifies a dimer only with molecular weights", {
   expect_identical(without_mw$oligo_trimer_pct, NA_real_)
   expect_equal(without_mw$oligo_hmw_pct, 10, tolerance = 0.01)
 })
+
+test_that("aggregate_threshold compares both sides with the original total", {
+  # Dropping the 2% aggregate first would lift the fragment to 3.05%
+  data <- purity_data(c(2, 95.01, 2.99), c(7, 10, 13))
+  result <- recipes::recipe(~., data = data) |>
+    step_sec_protein(
+      monomer_start = 8.5,
+      monomer_end = 11.5,
+      aggregate_threshold = 0.03,
+      include_oligomer = FALSE
+    ) |>
+    purity_bake()
+  expect_equal(
+    c(
+      result$protein_hmws_pct,
+      result$protein_monomer_pct,
+      result$protein_lmws_pct
+    ),
+    c(0, 100, 0),
+    tolerance = 1e-3
+  )
+})

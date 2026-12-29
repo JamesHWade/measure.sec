@@ -564,11 +564,12 @@ bake.step_sec_protein <- function(object, new_data, ...) {
   }
 
   # Leave out aggregate or fragment areas below the reporting threshold
-  if (hmws_area < threshold * total_area) {
+  min_area <- threshold * total_area
+  if (hmws_area < min_area) {
     total_area <- total_area - hmws_area
     hmws_area <- 0
   }
-  if (lmws_area < threshold * total_area) {
+  if (lmws_area < min_area) {
     total_area <- total_area - lmws_area
     lmws_area <- 0
   }
