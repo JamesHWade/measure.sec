@@ -154,6 +154,42 @@ test_that("a window between readings matches the calculated distribution", {
   )
 })
 
+test_that("unusable readings in an excluded region do not change the plot", {
+  coarse <- seq(8, 18, by = 1)
+  signal <- list(location = coarse, value = dnorm(coarse, 13, 2))
+  mw <- list(location = coarse, value = 10 - 0.35 * coarse)
+  mw$value[coarse == 11] <- NA
+  window <- list(
+    integration_range = NULL,
+    excluded_regions = tibble::tibble(
+      start = 10.5,
+      end = 11.5,
+      purpose = "both"
+    )
+  )
+  expected <- .generate_mw_distribution(
+    coarse,
+    signal$value,
+    type = "both",
+    calibration = NULL,
+    n_points = NULL,
+    mw_range = NULL,
+    normalize = TRUE,
+    mw_measure = mw,
+    mw_scale = "log10",
+    excluded_regions = window$excluded_regions
+  )
+  expect_equal(.sec_plot_distribution(signal, mw, "log10", window), expected)
+})
+
+test_that("unusable readings under the peak are left out of the plot", {
+  data <- calibrated("two", two_peaks)
+  data$mw[[1]]$value[c(1:20, 150)] <- NA
+  curve <- drawn(plot_sec_mwd(data, show_averages = FALSE))
+  expect_true(all(is.finite(curve$y)))
+  expect_equal(curve$y, true_density(curve$x), tolerance = 0.005)
+})
+
 test_that("a distribution without a signal is an error", {
   data <- calibrated("two", two_peaks)
   expect_error(

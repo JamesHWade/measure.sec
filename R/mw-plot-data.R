@@ -104,26 +104,35 @@
       "Molecular-weight and signal curves must have the same number of points."
     )
   }
-  keep <- is.finite(log_mw) & is.finite(signal$value)
-  if (sum(keep) < 2) {
-    return(empty)
-  }
-  # Pass the readings on unchanged. Window edges are interpolated before the
-  # signal is clipped and on the scale of the molecular weights.
-  signal <- list(location = signal$location[keep], value = signal$value[keep])
-  mw <- list(location = mw$location[keep], value = mw$value[keep])
-
   # The calculation steps already warn about clipped readings
   quietly <- function(expr) {
     suppressWarnings(expr, classes = "measure_sec_negative_clipped")
   }
-  slices <- quietly(.sec_mw_slices(
-    signal,
-    mw_curve = mw,
-    mw_scale = scale,
-    integration_range = metadata$integration_range,
-    excluded_regions = metadata$excluded_regions
-  ))
+  take_slices <- function(signal, mw) {
+    quietly(.sec_mw_slices(
+      signal,
+      mw_curve = mw,
+      mw_scale = scale,
+      integration_range = metadata$integration_range,
+      excluded_regions = metadata$excluded_regions
+    ))
+  }
+
+  # Use the readings unchanged, as the calculation steps do. Where those steps
+  # would stop at an unusable reading, a plot leaves the reading out instead.
+  slices <- tryCatch(take_slices(signal, mw), error = function(e) NULL)
+  if (is.null(slices) || !all(is.finite(slices$mw) & slices$mw > 0)) {
+    keep <- is.finite(log_mw) & is.finite(signal$value)
+    if (sum(keep) < 2) {
+      return(empty)
+    }
+    signal <- list(
+      location = signal$location[keep],
+      value = signal$value[keep]
+    )
+    mw <- list(location = mw$location[keep], value = mw$value[keep])
+    slices <- take_slices(signal, mw)
+  }
   if (length(slices$location) < 2 || sum(slices$weight) <= 0) {
     return(empty)
   }
