@@ -39,8 +39,8 @@ determined.}
 }}
 
 \item{hmws_threshold}{Minimum fraction of monomer height to consider as
-HMWS signal. Default is 0.001 (0.1\%). Below this, signal is considered
-baseline.}
+HMWS signal. Default is 0.001 (0.1\%). Points before the monomer region that
+are lower than this are treated as baseline and add no area.}
 
 \item{include_main_peak}{Logical. Include the main peak boundaries in output?
 Default is TRUE.}

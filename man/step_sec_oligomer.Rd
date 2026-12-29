@@ -108,7 +108,8 @@ When using \code{"auto"} detection, peaks are identified using:
 If no MW column is available, species are assigned based on retention time:
 \itemize{
 \item Largest peak is assumed to be monomer
-\item Earlier-eluting peaks are HMW/oligomers
+\item Earlier-eluting peaks are HMW/oligomers. They cannot be identified
+as dimer or trimer, so those percentages are \code{NA}
 \item Later-eluting peaks are LMW/fragments
 }
 }

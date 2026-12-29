@@ -24,8 +24,8 @@
 #'     \item `"manual"`: Requires explicit boundaries
 #'   }
 #' @param hmws_threshold Minimum fraction of monomer height to consider as
-#'   HMWS signal. Default is 0.001 (0.1%). Below this, signal is considered
-#'   baseline.
+#'   HMWS signal. Default is 0.001 (0.1%). Points before the monomer region that
+#'   are lower than this are treated as baseline and add no area.
 #' @param include_main_peak Logical. Include the main peak boundaries in output?
 #'   Default is TRUE.
 #' @param output_prefix Prefix for output columns. Default is `"purity_"`.
@@ -282,6 +282,13 @@ bake.step_sec_aggregates <- function(object, new_data, ...) {
     } else {
       m_start <- monomer_start
       m_end <- monomer_end
+    }
+
+    # Treat weak signal ahead of the monomer as baseline
+    in_monomer <- location >= m_start & location <= m_end
+    if (any(in_monomer)) {
+      weak <- value < hmws_threshold * max(value[in_monomer])
+      value[location < m_start & weak] <- 0
     }
 
     # Calculate areas using trapezoidal integration

@@ -25,8 +25,9 @@
 #'   determined.
 #' @param extinction_coef Extinction coefficient for UV-based concentration.
 #'   If `NULL`, signal remains in raw units.
-#' @param aggregate_threshold Minimum fraction of signal to report as
-#'   aggregate/fragment. Default is 0.001 (0.1%).
+#' @param aggregate_threshold Minimum fraction of the total peak area to report
+#'   as aggregate or fragment. Default is 0.001 (0.1%). A smaller aggregate or
+#'   fragment area is reported as 0 and left out of the total.
 #' @param baseline_method Method for baseline correction. One of `"linear"`
 #'   (default), `"median"`, or `"spline"`.
 #' @param baseline_left_frac Fraction of chromatogram start for baseline.
@@ -53,9 +54,10 @@
 #' If `include_oligomer = TRUE` and `monomer_mw` is provided:
 #' \describe{
 #'   \item{protein_monomer_oligo_pct}{Percent monomer (from oligomer analysis)}
-#'   \item{protein_dimer_pct}{Percent dimer}
-#'   \item{protein_trimer_pct}{Percent trimer}
-#'   \item{protein_hmw_oligo_pct}{Percent HMW oligomers}
+#'   \item{protein_dimer_pct}{Percent dimer; see Details}
+#'   \item{protein_trimer_pct}{Percent trimer; see Details}
+#'   \item{protein_hmw_oligo_pct}{Percent in all peaks before the monomer,
+#'     including any dimer and trimer}
 #'   \item{protein_lmw_oligo_pct}{Percent fragments}
 #'   \item{protein_species_count}{Number of detected species}
 #' }
@@ -67,6 +69,12 @@
 #' 1. **Baseline correction**: SEC-optimized linear or median baseline
 #' 2. **Aggregate quantitation**: HMWS/monomer/LMWS percentages
 #' 3. **Oligomer analysis** (optional): Detailed species identification
+#'
+#' **Dimer and trimer:** This step has no molecular weight data, so it cannot
+#' tell which early peak is a dimer or a trimer. When peaks elute before the
+#' monomer, `protein_dimer_pct` and `protein_trimer_pct` are `NA`, with a
+#' warning, and those peaks are counted in `protein_hmw_oligo_pct`. To identify
+#' them, use [step_sec_oligomer()] with a molecular weight column.
 #'
 #' **Native vs Denaturing:**
 #' \itemize{
@@ -332,6 +340,8 @@ bake.step_sec_protein <- function(object, new_data, ...) {
     species_count <- integer(n_rows)
   }
 
+  unidentified_rows <- integer()
+
   for (i in seq_len(n_rows)) {
     m <- new_data[[measure_col]][[i]]
     location <- m$location
@@ -385,11 +395,26 @@ bake.step_sec_protein <- function(object, new_data, ...) {
         )
       }
 
+      if (isTRUE(oligo_result$hmw_pct > 0)) {
+        unidentified_rows <- c(unidentified_rows, i)
+      }
+
       for (sp in oligo_species) {
         oligo_pct[[sp]][i] <- oligo_result[[paste0(sp, "_pct")]] %||% NA_real_
       }
       species_count[i] <- oligo_result$species_count
     }
+  }
+
+  if (length(unidentified_rows) > 0) {
+    cli::cli_warn(
+      c(
+        "Cannot tell dimer from trimer or larger species without molecular weight data.",
+        "i" = "Peaks elute before the monomer in {length(unidentified_rows)} row{?s}; dimer and trimer are {.val {NA}} there.",
+        "i" = "Use {.fn step_sec_oligomer} with {.arg mw_column} to identify them."
+      ),
+      class = "measure_sec_unidentified_oligomers"
+    )
   }
 
   # Add output columns
@@ -538,6 +563,16 @@ bake.step_sec_protein <- function(object, new_data, ...) {
     lmws_area <- 0
   }
 
+  # Leave out aggregate or fragment areas below the reporting threshold
+  if (hmws_area < threshold * total_area) {
+    total_area <- total_area - hmws_area
+    hmws_area <- 0
+  }
+  if (lmws_area < threshold * total_area) {
+    total_area <- total_area - lmws_area
+    lmws_area <- 0
+  }
+
   list(
     hmws_pct = 100 * hmws_area / total_area,
     monomer_pct = 100 * mono_area / total_area,
@@ -592,7 +627,8 @@ bake.step_sec_protein <- function(object, new_data, ...) {
   monomer_idx <- which.max(peak_areas)
   monomer_rt <- peaks[[monomer_idx]]$apex_location
 
-  # Assign species by retention time (no MW data)
+  # Assign species by retention time (no MW data). Early peaks cannot be told
+  # apart, so dimer and trimer are only known when there are none.
   species_pct <- list(
     monomer_pct = 0,
     dimer_pct = 0,
@@ -609,9 +645,9 @@ bake.step_sec_protein <- function(object, new_data, ...) {
       species_pct$monomer_pct <- species_pct$monomer_pct + pct
     } else if (rt < monomer_rt) {
       # Earlier elution = higher MW (aggregate)
-      # Rough estimate: each 2x MW shift corresponds to ~0.3-0.5 min shift
-      # We'll just group as HMW for now without MW data
       species_pct$hmw_pct <- species_pct$hmw_pct + pct
+      species_pct$dimer_pct <- NA_real_
+      species_pct$trimer_pct <- NA_real_
     } else {
       # Later elution = lower MW (fragment)
       species_pct$lmw_pct <- species_pct$lmw_pct + pct
