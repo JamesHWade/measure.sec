@@ -22,7 +22,7 @@ format:
 params:
   title: "SEC Analysis Report - Detailed"
   author: ""
-  data: NULL
+  data_file: NULL
   sample_id: NULL
   include_plots: true
   include_summary: true
@@ -40,8 +40,10 @@ execute:
 library(measure.sec)
 library(ggplot2)
 
-# Extract data from params
-data <- params$data
+# Load the data saved by measure_sec_report()
+contents <- readRDS(params$data_file)
+data <- contents$data
+signals <- contents$signals
 sample_id <- params$sample_id
 ```
 
@@ -89,7 +91,9 @@ if (params$include_summary) {
 #| fig-width: 10
 #| fig-height: 6
 
-if (params$include_summary && "Mn" %in% names(data) && "Mw" %in% names(data)) {
+mn_col <- intersect(c("mw_mn", "Mn"), names(data))
+mw_avg_col <- intersect(c("mw_mw", "Mw"), names(data))
+if (params$include_summary && length(mn_col) > 0 && length(mw_avg_col) > 0) {
   # Create comparison bar plot
   mw_data <- data.frame(
     sample = if (!is.null(sample_id) && sample_id %in% names(data)) {
@@ -97,8 +101,8 @@ if (params$include_summary && "Mn" %in% names(data) && "Mw" %in% names(data)) {
     } else {
       paste("Sample", seq_len(nrow(data)))
     },
-    Mn = data$Mn,
-    Mw = data$Mw
+    Mn = data[[mn_col[1]]],
+    Mw = data[[mw_avg_col[1]]]
   )
 
   mw_long <- tidyr::pivot_longer(
@@ -134,7 +138,10 @@ if (params$include_summary && "Mn" %in% names(data) && "Mw" %in% names(data)) {
 if (params$include_plots) {
   tryCatch(
     {
-      p <- plot_sec_chromatogram(data, sample_id = sample_id)
+      p <- contents$chromatogram
+      if (inherits(p, "error")) {
+        stop(p)
+      }
       print(p + theme_minimal())
     },
     error = function(e) {
@@ -159,7 +166,12 @@ if (params$include_plots) {
 if (params$include_plots) {
   tryCatch(
     {
-      p <- plot_sec_multidetector(data, sample_id = sample_id)
+      p <- plot_sec_multidetector(
+        data,
+        detectors = signals,
+        sample_id = sample_id,
+        facet = nrow(data) > 1
+      )
       print(p + theme_minimal())
     },
     error = function(e) {
@@ -231,7 +243,7 @@ if (params$include_plots) {
 #| label: slice-table
 #| results: asis
 
-if (params$include_slice_table) {
+if (params$include_slice_table && length(measure_cols) > 0) {
   slice_tbl <- measure_sec_slice_table(
     data,
     sample_id = sample_id,
@@ -242,11 +254,11 @@ if (params$include_slice_table) {
   preview <- head(slice_tbl, 100)
 
   cat("## Data Preview (first 100 slices)\n\n")
-  knitr::kable(
+  print(knitr::kable(
     preview,
     caption = "Slice-by-slice SEC data",
     digits = 4
-  )
+  ))
 
   cat(sprintf("\n\n*Showing %d of %d total data points.*\n", nrow(preview), nrow(slice_tbl)))
 } else {
