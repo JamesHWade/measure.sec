@@ -113,12 +113,13 @@
     location = signal$location[keep],
     value = pmax(signal$value[keep], 0)
   )
-  mw <- list(location = mw$location[keep], value = log_mw[keep])
+  # Keep the original scale, because window edges are interpolated on it.
+  mw <- list(location = mw$location[keep], value = mw$value[keep])
 
   slices <- .sec_mw_slices(
     signal,
     mw_curve = mw,
-    mw_scale = "log10",
+    mw_scale = scale,
     integration_range = metadata$integration_range,
     excluded_regions = metadata$excluded_regions
   )
@@ -137,7 +138,7 @@
         mw_range = NULL,
         normalize = TRUE,
         mw_measure = mw,
-        mw_scale = "log10",
+        mw_scale = scale,
         integration_range = metadata$integration_range,
         excluded_regions = metadata$excluded_regions
       )

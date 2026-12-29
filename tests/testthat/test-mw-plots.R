@@ -108,6 +108,47 @@ test_that("a binned distribution keeps the mass in its first and last bins", {
   expect_equal(area, 1, tolerance = 1e-6)
 })
 
+test_that("a window between readings matches the calculated distribution", {
+  # Readings 1 mL apart, so the window edges must be interpolated
+  coarse <- seq(8, 18, by = 1)
+  column <- function(value) {
+    measure::new_measure_list(
+      list(measure::new_measure_tbl(location = coarse, value = value))
+    )
+  }
+  for (scale in c("absolute", "log10")) {
+    log_mw <- 10 - 0.35 * coarse
+    signal <- column(dnorm(coarse, 13, 2))
+    mw <- column(if (scale == "log10") log_mw else 10^log_mw)
+    window <- list(integration_range = c(10.5, 15.5), excluded_regions = NULL)
+    plotted <- .sec_plot_distribution(signal[[1]], mw[[1]], scale, window)
+    expected <- .generate_mw_distribution(
+      coarse,
+      signal[[1]]$value,
+      type = "both",
+      calibration = NULL,
+      n_points = NULL,
+      mw_range = NULL,
+      normalize = TRUE,
+      mw_measure = mw[[1]],
+      mw_scale = scale,
+      integration_range = window$integration_range
+    )
+    expect_equal(plotted, expected)
+  }
+  # On the absolute scale the edge is halfway between the two molar masses
+  absolute <- .sec_plot_distribution(
+    signal[[1]],
+    list(location = coarse, value = 10^log_mw),
+    "absolute",
+    window
+  )
+  expect_equal(
+    max(absolute$cumulative$location),
+    log10(mean(10^(10 - 0.35 * c(10, 11))))
+  )
+})
+
 test_that("a distribution without a signal is an error", {
   data <- calibrated("two", two_peaks)
   expect_error(
