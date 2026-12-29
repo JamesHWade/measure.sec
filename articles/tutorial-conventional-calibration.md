@@ -551,7 +551,7 @@ save_sec_calibration(
     temperature = "<temperature>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/Rtmp99B6sU/file2cb42b98b536.rds
+#> ✔ Saved cubic calibration to /tmp/Rtmp8LjuYp/file2d9616590777.rds
 ```
 
 > Include the date and method details in the filename or metadata.
@@ -575,7 +575,7 @@ stopifnot(
   identical(cal_saved$user_metadata$column, "<column-id>")
 )
 cat("Calibration from:", as.character(cal_saved$user_metadata$date), "\n")
-#> Calibration from: 2026-12-27
+#> Calibration from: 2026-12-29
 cat("Column:", cal_saved$user_metadata$column, "\n")
 #> Column: <column-id>
 cat("Fit type:", cal_saved$fit_type, "\n")
