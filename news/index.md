@@ -125,6 +125,17 @@
   across detector calculations, fixing a factor-of-1,000 error
   ([\#82](https://github.com/JamesHWade/measure.sec/issues/82)).
 
+- [`step_sec_exclude_regions()`](https://jameshwade.github.io/measure.sec/reference/step_sec_exclude_regions.md)
+  now keeps the regions from earlier steps. A second step used to
+  replace them, which could put an excluded solvent peak back into the
+  molecular weight averages.
+  [`step_sec_baseline()`](https://jameshwade.github.io/measure.sec/reference/step_sec_baseline.md)
+  now leaves out regions marked `"baseline"` or `"both"`; it used to
+  ignore them, so results change for recipes that exclude regions before
+  baseline correction. Sample-specific regions now stop with an error
+  when the data has no `sample_id` column
+  ([\#149](https://github.com/JamesHWade/measure.sec/issues/149)).
+
 - [`step_sec_baseline()`](https://jameshwade.github.io/measure.sec/reference/step_sec_baseline.md)
   retains the current input column’s recorded concentration unit after
   correction, including unchanged-signal fallbacks. Untagged inputs stay

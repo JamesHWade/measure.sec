@@ -127,6 +127,14 @@ Inspect the selected edge regions before subtraction. A peak that
 extends into either region can contribute to the estimated baseline and
 lose part of its response during subtraction.
 
+Regions marked `baseline` or `both` by an earlier
+[`step_sec_exclude_regions()`](https://jameshwade.github.io/measure.sec/reference/step_sec_exclude_regions.md)
+are left out of the fit. The edge regions are then the outermost points
+that remain, and the fitted baseline is still subtracted from the whole
+trace. Beyond the last retained point, `"linear"`, `"median"`, and
+`"spline"` extend the fitted line and `"rf"` holds the last fitted
+value.
+
 For `"linear"`, `"median"`, and `"spline"`, each selected edge region
 must contain at least one finite signal value. Otherwise, correction
 stops with an error identifying the unsupported edge, column, and curve.
@@ -161,6 +169,8 @@ this step, a tibble with columns `terms`, `left_frac`, `right_frac`,
 
 ## See also
 
+[`step_sec_exclude_regions()`](https://jameshwade.github.io/measure.sec/reference/step_sec_exclude_regions.md)
+to leave regions out of the fit,
 [`measure::step_measure_baseline_als()`](https://jameshwade.github.io/measure/reference/step_measure_baseline_als.html)
 for general-purpose baseline correction,
 [`measure::step_measure_detrend()`](https://jameshwade.github.io/measure/reference/step_measure_detrend.html)

@@ -89,7 +89,13 @@ each element is a tibble with columns:
 **Sample-specific exclusions:** If the `regions` data frame includes a
 `sample_id` column, exclusions can be applied only to specific samples.
 Rows without `sample_id` (or with `sample_id = NA`) are applied globally
-to all samples.
+to all samples. Sample-specific regions need a `sample_id` column in the
+data; the step stops with an error without one.
+
+**Combining steps:** Regions from several steps accumulate, so use one
+step per `purpose` when baseline fitting and integration need different
+exclusions. Place baseline exclusions before
+[`step_sec_baseline()`](https://jameshwade.github.io/measure.sec/reference/step_sec_baseline.md).
 
 **Common uses:**
 
@@ -111,7 +117,7 @@ this step, a tibble with columns `terms`, `n_regions`, `purpose`, and
 ## See also
 
 [`step_sec_baseline()`](https://jameshwade.github.io/measure.sec/reference/step_sec_baseline.md)
-which can use exclusion information,
+which leaves baseline exclusions out of the fit,
 [`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
 which respects integration exclusions.
 

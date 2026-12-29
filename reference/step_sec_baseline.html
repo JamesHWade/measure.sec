@@ -171,6 +171,12 @@ chromatogram is considered "baseline". Choose values that:</p><ul><li><p>Include
 </ul><p>Inspect the selected edge regions before subtraction. A peak that extends
 into either region can contribute to the estimated baseline and lose part
 of its response during subtraction.</p>
+<p>Regions marked <code>baseline</code> or <code>both</code> by an earlier
+<code><a href="step_sec_exclude_regions.html">step_sec_exclude_regions()</a></code> are left out of the fit. The edge regions are
+then the outermost points that remain, and the fitted baseline is still
+subtracted from the whole trace. Beyond the last retained point, <code>"linear"</code>,
+<code>"median"</code>, and <code>"spline"</code> extend the fitted line and <code>"rf"</code> holds the last
+fitted value.</p>
 <p>For <code>"linear"</code>, <code>"median"</code>, and <code>"spline"</code>, each selected edge region must
 contain at least one finite signal value. Otherwise, correction stops with
 an error identifying the unsupported edge, column, and curve. Only finite
@@ -198,7 +204,8 @@ in the internal format produced by <code><a href="https://jameshwade.github.io/m
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="https://jameshwade.github.io/measure/reference/step_measure_baseline_als.html" class="external-link">measure::step_measure_baseline_als()</a></code> for general-purpose baseline
+    <div class="dont-index"><p><code><a href="step_sec_exclude_regions.html">step_sec_exclude_regions()</a></code> to leave regions out of the fit,
+<code><a href="https://jameshwade.github.io/measure/reference/step_measure_baseline_als.html" class="external-link">measure::step_measure_baseline_als()</a></code> for general-purpose baseline
 correction, <code><a href="https://jameshwade.github.io/measure/reference/step_measure_detrend.html" class="external-link">measure::step_measure_detrend()</a></code> for simple trend removal.</p>
 <p>Other sec-chromatography:
 <code><a href="step_sec_band_broadening.html">step_sec_band_broadening()</a></code>,

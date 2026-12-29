@@ -142,7 +142,13 @@ each element is a tibble with columns:</p><ul><li><p><code>start</code>: Start o
 </ul><p><strong>Sample-specific exclusions:</strong>
 If the <code>regions</code> data frame includes a <code>sample_id</code> column, exclusions
 can be applied only to specific samples. Rows without <code>sample_id</code> (or with
-<code>sample_id = NA</code>) are applied globally to all samples.</p>
+<code>sample_id = NA</code>) are applied globally to all samples. Sample-specific
+regions need a <code>sample_id</code> column in the data; the step stops with an error
+without one.</p>
+<p><strong>Combining steps:</strong>
+Regions from several steps accumulate, so use one step per <code>purpose</code> when
+baseline fitting and integration need different exclusions. Place baseline
+exclusions before <code><a href="step_sec_baseline.html">step_sec_baseline()</a></code>.</p>
 <p><strong>Common uses:</strong></p><ul><li><p>Solvent peaks that elute at the end of the chromatogram</p></li>
 <li><p>System peaks or artifacts at specific retention times</p></li>
 <li><p>Flow marker peaks used for retention time correction</p></li>
@@ -155,7 +161,7 @@ can be applied only to specific samples. Rows without <code>sample_id</code> (or
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="step_sec_baseline.html">step_sec_baseline()</a></code> which can use exclusion information,
+    <div class="dont-index"><p><code><a href="step_sec_baseline.html">step_sec_baseline()</a></code> which leaves baseline exclusions out of the fit,
 <code><a href="step_sec_mw_averages.html">step_sec_mw_averages()</a></code> which respects integration exclusions.</p>
 <p>Other sec-chromatography:
 <code><a href="step_sec_band_broadening.html">step_sec_band_broadening()</a></code>,
