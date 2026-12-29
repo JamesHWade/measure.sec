@@ -18,7 +18,7 @@ format:
 params:
   title: "SEC System Suitability Report"
   author: ""
-  data: NULL
+  data_file: NULL
   sample_id: NULL
   include_plots: true
   specs: NULL
@@ -35,22 +35,24 @@ execute:
 library(measure.sec)
 library(ggplot2)
 
-# Extract data from params
-data <- params$data
+# Load the data saved by measure_sec_report()
+contents <- readRDS(params$data_file)
+data <- contents$data
+signals <- contents$signals
 sample_id <- params$sample_id
-specs <- params$specs
 
-# Default specifications if not provided
-if (is.null(specs)) {
-  specs <- list(
+# Fill in any specification that was not supplied
+specs <- utils::modifyList(
+  list(
     plate_count_min = 10000,
     asymmetry_min = 0.8,
     asymmetry_max = 1.5,
     resolution_min = 1.5,
     recovery_min = 95,
     recovery_max = 105
-  )
-}
+  ),
+  as.list(params$specs)
+)
 ```
 
 # System Suitability Summary
@@ -189,7 +191,12 @@ tryCatch(
 if (params$include_plots) {
   tryCatch(
     {
-      p <- plot_sec_chromatogram(data, sample_id = sample_id)
+      p <- plot_sec_chromatogram(
+        data,
+        measures = signals,
+        sample_id = sample_id,
+        color_by = if (length(signals) > 1) "measure" else "sample"
+      )
       print(p + theme_minimal())
     },
     error = function(e) {
@@ -214,7 +221,10 @@ if (params$include_plots) {
 if (params$include_plots) {
   tryCatch(
     {
-      p <- plot_sec_calibration(data, sample_id = sample_id)
+      p <- contents$calibration
+      if (inherits(p, "error")) {
+        stop(p)
+      }
       print(p + theme_minimal())
     },
     error = function(e) {

@@ -9,6 +9,12 @@
   Plotting a distribution without a signal column is now an error.
   `measure_sec_compare()` also works when given only data frames (#156).
 
+* `measure_sec_report()` renders the standard and detailed reports again, and the
+  QC report includes its chromatogram and calibration plots. The data did not
+  survive being passed to Quarto. Chromatograms in reports now show detector
+  signals only, and a partial `specs` list keeps the defaults for the rest
+  (#157).
+
 * `step_sec_triple_detection()` reports the molecular weight from each scattering
   angle (`mw_by_angle` in the summary) and warns when they differ by more than
   10%. `step_sec_viscometer()` warns when its two pressures cannot be in the same

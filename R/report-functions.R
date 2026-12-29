@@ -166,8 +166,11 @@ measure_sec_report <- function(
   # Get template file path
   template_file <- get_sec_template(template)
 
-  # Create output directory
-  output_dir <- tempdir()
+  # Render in a directory of its own, so files from other reports or an output
+  # path inside tempdir() cannot collide with it
+  output_dir <- tempfile("sec_report_")
+  dir.create(output_dir)
+  on.exit(unlink(output_dir, recursive = TRUE), add = TRUE)
 
   # Copy template to temp directory for rendering
   temp_qmd <- file.path(output_dir, paste0("sec_report_", template, ".qmd"))
@@ -197,11 +200,25 @@ measure_sec_report <- function(
     dir.create(output_dir_final, recursive = TRUE)
   }
 
+  # Quarto passes parameters as YAML, which cannot hold measure columns, so the
+  # template reads the data from a file
+  data_file <- file.path(output_dir, "data.rds")
+  saveRDS(
+    list(
+      data = data,
+      signals = .sec_report_signals(data),
+      calibration = if (template == "qc" && include_plots) {
+        tryCatch(.sec_report_calibration_plot(data), error = identity)
+      }
+    ),
+    data_file
+  )
+
   # Build execute_params
   execute_params <- list(
     title = title,
     author = author,
-    data = data,
+    data_file = normalizePath(data_file, winslash = "/"),
     sample_id = sample_id,
     include_plots = include_plots
   )
@@ -253,7 +270,6 @@ measure_sec_report <- function(
           )
         )
       }
-      unlink(rendered_file)
     },
     error = function(e) {
       cli::cli_abort(
@@ -265,9 +281,6 @@ measure_sec_report <- function(
       )
     }
   )
-
-  # Clean up temp files
-  unlink(temp_qmd)
 
   cli::cli_alert_success("Report saved to {.file {output_file}}")
 
@@ -332,4 +345,61 @@ list_sec_templates <- function() {
     ),
     formats = rep("html, pdf, docx", 3)
   )
+}
+
+#' Detector signals to show in a report
+#'
+#' Results also hold calculated curves such as molecular weight, which do not
+#' share an axis with the signals. Named detectors come first. Without any, every
+#' measure column except a molecular-weight curve is used.
+#' @noRd
+.sec_report_signals <- function(data) {
+  available <- find_measure_cols(data)
+  detectors <- "^(ri|uv|mals|lals|rals|visc|dad|dls|dp)([^a-z]|$)"
+  named <- grepv(detectors, available, ignore.case = TRUE)
+  calculated <- "(^|_)(mw|rg|rh)(_|$)"
+  named <- grepv(calculated, named, ignore.case = TRUE, invert = TRUE)
+  if (length(named) > 0) {
+    return(named)
+  }
+  is_mw <- vapply(
+    available,
+    function(col) {
+      col == "mw" || !is.null(attr(data[[col]], "sec_mw_curve", exact = TRUE))
+    },
+    logical(1)
+  )
+  available[!is_mw]
+}
+
+#' Calibration plot for a QC report
+#'
+#' Plots the standards when `data` is a table of standards. Otherwise plots the
+#' calibration that was applied to the first sample.
+#' @noRd
+.sec_report_calibration_plot <- function(data) {
+  if (all(c("retention_time", "log_mp") %in% names(data))) {
+    return(plot_sec_calibration(data))
+  }
+  if (!"mw" %in% find_measure_cols(data)) {
+    cli::cli_abort(
+      "The data hold no standards or calibrated {.field mw} curve."
+    )
+  }
+  curve <- data[["mw"]][[1]]
+  applied <- data.frame(
+    location = curve$location,
+    log_mw = .sec_plot_log_mw(curve$value, .sec_plot_mw_scale(data[["mw"]]))
+  )
+  applied <- applied[is.finite(applied$log_mw), ]
+  ggplot2::ggplot(
+    applied,
+    ggplot2::aes(x = .data$location, y = .data$log_mw)
+  ) +
+    ggplot2::geom_line(color = "blue", linewidth = 1) +
+    ggplot2::labs(
+      x = "Elution position",
+      y = expression(log[10](M)),
+      title = "Calibration applied to the first sample"
+    )
 }
