@@ -1,5 +1,9 @@
 # measure.sec 0.0.0.9000
 
+* `step_sec_flow_marker()` now works with the steps that follow it. It used to
+  drop the measure column class, so a later `step_sec_conventional_cal()` or
+  `step_sec_baseline()` stopped with an error.
+
 * `plot_sec_mwd()`, `autoplot()`, `plot_sec()` and `measure_sec_compare()` now
   draw molecular weight distributions from the detector signal. Without
   `concentration_col`, `plot_sec_mwd()` used to give every slice equal weight,
