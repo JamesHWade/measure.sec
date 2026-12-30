@@ -39,8 +39,9 @@ determined.}
 }}
 
 \item{hmws_threshold}{Minimum fraction of monomer height to consider as
-HMWS signal. Default is 0.001 (0.1\%). Below this, signal is considered
-baseline.}
+HMWS signal. Default is 0.001 (0.1\%). Signal before the monomer region that
+is lower than this, or that cannot be told from noise, is treated as
+baseline and adds no area.}
 
 \item{include_main_peak}{Logical. Include the main peak boundaries in output?
 Default is TRUE.}
@@ -87,7 +88,9 @@ Includes fragments, clips, and degradation products.
 \deqn{\% Monomer = \frac{A_{monomer}}{A_{total}} \times 100}
 \deqn{\% LMWS = \frac{A_{LMWS}}{A_{total}} \times 100}
 
-where A represents integrated peak areas.
+where A represents integrated peak areas. Baseline noise keeps its sign, so it
+cancels instead of adding area. Dips that stand out from the noise count as
+zero. A chromatogram without any area gives \code{NA} with a warning.
 
 \strong{Regulatory Importance:}
 \itemize{

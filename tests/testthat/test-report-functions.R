@@ -85,150 +85,154 @@ test_that("measure_sec_report validates output_format argument", {
 })
 
 # ==============================================================================
-# Integration tests (require quarto CLI)
-# These tests are skipped by default as they require a working Quarto
-# installation and can be slow. Run manually with:
-#   Sys.setenv(RUN_QUARTO_TESTS = "true")
-#   devtools::test(filter = "report")
+# Render tests. Quarto loads the installed measure.sec, so install the version
+# under test first. The "Report rendering" workflow does this on every PR:
+#   R CMD INSTALL .
+#   RUN_QUARTO_TESTS=true Rscript -e 'testthat::test_file(
+#     "tests/testthat/test-report-functions.R",
+#     package = "measure.sec", load_package = "installed")'
 # ==============================================================================
 
-test_that("measure_sec_report generates HTML report", {
-  skip_if_not_installed("quarto")
-  skip_if_not_installed("measure")
-  skip_on_cran()
-  skip_on_ci()
-  skip_if(!nzchar(Sys.which("quarto")), "Quarto CLI not found")
+skip_unless_rendering <- function() {
   skip_if(
     !identical(Sys.getenv("RUN_QUARTO_TESTS"), "true"),
-    "Quarto integration tests disabled (set RUN_QUARTO_TESTS=true to enable)"
+    "Quarto render tests disabled (set RUN_QUARTO_TESTS=true to enable)"
   )
+}
 
-  # Create minimal test data with measure columns
-  time <- seq(5, 15, by = 0.1)
-  signal <- dnorm(time, mean = 10, sd = 1)
+report_data <- function() {
+  volume <- seq(8, 18, by = 0.05)
+  curves <- function(...) {
+    measure::new_measure_list(lapply(list(...), function(value) {
+      measure::new_measure_tbl(location = volume, value = value)
+    }))
+  }
+  data <- tibble::tibble(sample_id = c("Batch A", "Batch B"))
+  data$ri <- curves(dnorm(volume, 13, 0.5), dnorm(volume, 12, 0.7))
+  data$uv <- curves(dnorm(volume, 13, 0.5) * 2, dnorm(volume, 12, 0.7) * 2)
+  data$rg <- curves(10^(4 - 0.2 * volume), 10^(4 - 0.2 * volume))
 
-  test_data <- tibble::tibble(
-    sample_id = "Test Sample"
+  standards <- data.frame(retention = c(9, 11, 13, 15, 17))
+  standards$log_mw <- 10 - 0.35 * standards$retention
+  recipes::recipe(~., data = data) |>
+    recipes::update_role(sample_id, new_role = "id") |>
+    step_sec_conventional_cal(
+      measures = "ri",
+      standards = standards,
+      fit_type = "linear"
+    ) |>
+    step_sec_mw_averages(measures = "ri", mw_col = "mw") |>
+    recipes::prep() |>
+    suppressWarnings() |>
+    recipes::bake(new_data = NULL) |>
+    suppressWarnings()
+}
+
+render_report <- function(data, ...) {
+  output <- withr::local_tempfile(fileext = ".html")
+  result <- measure_sec_report(
+    data,
+    output_file = output,
+    sample_id = "sample_id",
+    open = FALSE,
+    quiet = TRUE,
+    ...
   )
+  expect_equal(result, output)
+  html <- paste(readLines(output, warn = FALSE), collapse = "\n")
+  # Leave out the embedded styles and scripts
+  sub("^.*?<main", "<main", html)
+}
 
-  test_data$ri <- measure::new_measure_list(
-    list(
-      measure::new_measure_tbl(location = time, value = signal)
-    )
-  )
+count_figures <- function(html) {
+  lengths(regmatches(html, gregexpr('src="data:image/png', html, fixed = TRUE)))
+}
 
-  # Add MW columns for summary
-  test_data$Mn <- 50000
-  test_data$Mw <- 100000
-  test_data$Mz <- 150000
-  test_data$dispersity <- 2.0
+test_that("the standard report shows its results and both plots", {
+  skip_unless_rendering()
+  data <- report_data()
+  html <- render_report(data, template = "standard", title = "Test Report")
 
-  # Generate report in temp directory
-  output_file <- tempfile(fileext = ".html")
-
-  withr::with_tempdir({
-    result <- measure_sec_report(
-      test_data,
-      template = "standard",
-      output_format = "html",
-      output_file = output_file,
-      title = "Test Report",
-      sample_id = "sample_id",
-      include_plots = FALSE,
-      open = FALSE,
-      quiet = TRUE
-    )
-
-    expect_true(file.exists(result))
-    expect_true(grepl("\\.html$", result))
-
-    # Check file has content
-    content <- readLines(result, warn = FALSE)
-    expect_true(length(content) > 0)
-    expect_true(any(grepl("Test Report", content, fixed = TRUE)))
-  })
+  expect_true(grepl("Test Report", html, fixed = TRUE))
+  expect_true(grepl("Batch B", html, fixed = TRUE))
+  mw <- format(round(data$mw_mw[[1]]), big.mark = ",")
+  expect_true(grepl(mw, html, fixed = TRUE))
+  expect_false(grepl("not available", html, fixed = TRUE))
+  expect_equal(count_figures(html), 2)
 })
 
-test_that("measure_sec_report generates detailed report", {
-  skip_if_not_installed("quarto")
-  skip_if_not_installed("measure")
-  skip_on_cran()
-  skip_on_ci()
-  skip_if(!nzchar(Sys.which("quarto")), "Quarto CLI not found")
-  skip_if(
-    !identical(Sys.getenv("RUN_QUARTO_TESTS"), "true"),
-    "Quarto integration tests disabled"
+test_that("the detailed report shows every plot and the slice table", {
+  skip_unless_rendering()
+  html <- render_report(
+    report_data(),
+    template = "detailed",
+    include_slice_table = TRUE
   )
 
-  time <- seq(5, 15, by = 0.1)
-  signal <- dnorm(time, mean = 10, sd = 1)
-
-  test_data <- tibble::tibble(sample_id = "Sample A")
-
-  test_data$ri <- measure::new_measure_list(
-    list(
-      measure::new_measure_tbl(location = time, value = signal)
-    )
-  )
-
-  test_data$Mn <- 50000
-  test_data$Mw <- 100000
-
-  output_file <- tempfile(fileext = ".html")
-
-  withr::with_tempdir({
-    result <- measure_sec_report(
-      test_data,
-      template = "detailed",
-      output_format = "html",
-      output_file = output_file,
-      include_plots = FALSE,
-      include_slice_table = FALSE,
-      open = FALSE,
-      quiet = TRUE
-    )
-
-    expect_true(file.exists(result))
-  })
+  expect_false(grepl("not available", html, fixed = TRUE))
+  expect_equal(count_figures(html), 5)
+  expect_true(grepl("Slice-by-slice SEC data", html, fixed = TRUE))
 })
 
-test_that("measure_sec_report generates QC report", {
-  skip_if_not_installed("quarto")
-  skip_if_not_installed("measure")
-  skip_on_cran()
-  skip_on_ci()
-  skip_if(!nzchar(Sys.which("quarto")), "Quarto CLI not found")
-  skip_if(
-    !identical(Sys.getenv("RUN_QUARTO_TESTS"), "true"),
-    "Quarto integration tests disabled"
+test_that("the QC report shows its plots and fills in missing specifications", {
+  skip_unless_rendering()
+  data <- report_data()
+  data$plate_count <- 12000
+  data$asymmetry <- 9
+  html <- render_report(
+    data,
+    template = "qc",
+    specs = list(plate_count_min = 11000)
   )
 
-  time <- seq(5, 15, by = 0.1)
-  signal <- dnorm(time, mean = 10, sd = 1)
+  expect_false(grepl("not available", html, fixed = TRUE))
+  expect_equal(count_figures(html), 2)
+  expect_true(grepl("11,000", html, fixed = TRUE))
+  expect_true(grepl(">PASS<", html, fixed = TRUE))
+  expect_true(grepl(">FAIL<", html, fixed = TRUE))
+})
 
-  test_data <- tibble::tibble(sample_id = c("Std 1", "Std 2"))
-
-  test_data$ri <- measure::new_measure_list(
-    list(
-      measure::new_measure_tbl(location = time, value = signal),
-      measure::new_measure_tbl(location = time, value = signal * 0.9)
-    )
+test_that("reports can leave out plots", {
+  skip_unless_rendering()
+  html <- render_report(
+    report_data(),
+    template = "standard",
+    include_plots = FALSE
   )
+  expect_equal(count_figures(html), 0)
+})
 
-  output_file <- tempfile(fileext = ".html")
+test_that("reports find every detector name the plots support", {
+  curve <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = 1:5, value = c(0, 1, 2, 1, 0))
+  ))
+  detectors <- c(
+    "ri",
+    "uv",
+    "mals",
+    "lals",
+    "rals",
+    "visc",
+    "viscometer",
+    "dad",
+    "dls"
+  )
+  data <- tibble::tibble(sample_id = "a", rg = curve)
+  data[detectors] <- rep(list(curve), length(detectors))
+  expect_setequal(.sec_report_signals(data), detectors)
+})
 
-  withr::with_tempdir({
-    result <- measure_sec_report(
-      test_data,
-      template = "qc",
-      output_format = "html",
-      output_file = output_file,
-      specs = list(plate_count_min = 5000),
-      include_plots = FALSE,
-      open = FALSE,
-      quiet = TRUE
-    )
-
-    expect_true(file.exists(result))
-  })
+test_that("report chromatograms identify both the sample and the detector", {
+  data <- report_data()
+  for (id in list("sample_id", NULL)) {
+    plot <- .sec_report_chromatogram(data, c("ri", "uv"), id)
+    built <- ggplot2::ggplot_build(plot)
+    curves <- unique(built$data[[1]][c("PANEL", "group", "colour")])
+    expect_equal(nrow(curves), 4)
+    expect_equal(nrow(unique(curves[c("PANEL", "colour")])), 4)
+    expect_equal(levels(factor(built$layout$layout$measure)), c("ri", "uv"))
+  }
+  single <- ggplot2::ggplot_build(.sec_report_chromatogram(data, "ri"))
+  expect_equal(nrow(single$layout$layout), 1)
+  expect_length(unique(single$data[[1]]$colour), 2)
 })

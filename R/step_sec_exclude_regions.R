@@ -44,7 +44,14 @@
 #' **Sample-specific exclusions:**
 #' If the `regions` data frame includes a `sample_id` column, exclusions
 #' can be applied only to specific samples. Rows without `sample_id` (or with
-#' `sample_id = NA`) are applied globally to all samples.
+#' `sample_id = NA`) are applied globally to all samples. Sample-specific
+#' regions need a `sample_id` column in the data; the step stops with an error
+#' without one.
+#'
+#' **Combining steps:**
+#' Regions from several steps accumulate, so use one step per `purpose` when
+#' baseline fitting and integration need different exclusions. Place baseline
+#' exclusions before [step_sec_baseline()].
 #'
 #' **Common uses:**
 #' - Solvent peaks that elute at the end of the chromatogram
@@ -57,7 +64,7 @@
 #' When you [`tidy()`][recipes::tidy.recipe()] this step, a tibble with columns
 #' `terms`, `n_regions`, `purpose`, and `id` is returned.
 #'
-#' @seealso [step_sec_baseline()] which can use exclusion information,
+#' @seealso [step_sec_baseline()] which leaves baseline exclusions out of the fit,
 #'   [step_sec_mw_averages()] which respects integration exclusions.
 #'
 #' @family sec-chromatography
@@ -184,6 +191,7 @@ step_sec_exclude_regions_new <- function(
 #' @export
 prep.step_sec_exclude_regions <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_region_samples(x$regions, training)
 
   # Resolve which columns to process
   if (is.null(x$measures)) {
@@ -203,10 +211,29 @@ prep.step_sec_exclude_regions <- function(x, training, info = NULL, ...) {
   )
 }
 
+#' Stop when sample-specific regions cannot be matched to samples
+#' @noRd
+.sec_check_region_samples <- function(regions, data) {
+  if (
+    "sample_id" %in%
+      names(regions) &&
+      !all(is.na(regions$sample_id)) &&
+      !"sample_id" %in% names(data)
+  ) {
+    cli::cli_abort(
+      c(
+        "{.arg regions} has sample-specific exclusions, but the data has no {.field sample_id} column.",
+        "i" = "Rename the sample identifier in the data to {.field sample_id}."
+      )
+    )
+  }
+}
+
 #' @export
 bake.step_sec_exclude_regions <- function(object, new_data, ...) {
   regions <- object$regions
   purpose <- object$purpose
+  .sec_check_region_samples(regions, new_data)
 
   n_rows <- nrow(new_data)
 
@@ -232,7 +259,7 @@ bake.step_sec_exclude_regions <- function(object, new_data, ...) {
       sample_id_val <- new_data$sample_id[i]
       # Include global exclusions (NA sample_id) and sample-specific ones
       applicable <- is.na(regions$sample_id) |
-        regions$sample_id == sample_id_val
+        as.character(regions$sample_id) %in% as.character(sample_id_val)
       row_regions <- regions[applicable, , drop = FALSE]
     } else {
       # All regions apply
@@ -262,6 +289,15 @@ bake.step_sec_exclude_regions <- function(object, new_data, ...) {
       }
     )
   })
+
+  # Keep regions from earlier steps. Dropping duplicates means baking data that
+  # already carries this step's regions does not repeat them.
+  previous <- new_data[[".excluded_regions"]]
+  if (!is.null(previous)) {
+    exclusion_list <- purrr::map2(previous, exclusion_list, function(old, new) {
+      dplyr::distinct(dplyr::bind_rows(old, new))
+    })
+  }
 
   new_data[[".excluded_regions"]] <- exclusion_list
 

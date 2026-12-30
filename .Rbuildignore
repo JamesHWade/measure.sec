@@ -10,7 +10,8 @@
 ^doc$
 ^Meta$
 ^\.claude$
-^CLAUDE\.md$
+^AGENTS\.md$
 ^README\.Rmd$
+^README\.html$
 ^[.]git$
 ^tools$

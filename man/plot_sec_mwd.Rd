@@ -20,10 +20,15 @@ plot_sec_mwd(
 \arguments{
 \item{data}{A data frame containing SEC results with calibrated MW data.}
 
-\item{mw_col}{Name of the molecular weight measure column. Default is \code{"mw"}.}
+\item{mw_col}{Name of the molecular weight measure column. Default is \code{"mw"}.
+Values can be log10 or absolute. The scale recorded by the calibration or
+scattering step is used. Without a record, a column whose values are all
+below 20 is read as log10.}
 
 \item{concentration_col}{Name of the concentration/signal column used for
-weighting. If \code{NULL}, uses the first available measure column.}
+weighting. If \code{NULL}, uses the signal that the molecular weights were
+calculated from, or else the first measure column that does not hold
+molecular weights.}
 
 \item{sample_id}{Column name containing sample identifiers.}
 
@@ -55,7 +60,9 @@ or cumulative distribution.
 \details{
 The MWD plot is the standard way to visualize polymer molecular weight
 distributions. The differential distribution (dW/d log M) shows the
-weight fraction of polymer at each molecular weight.
+weight fraction of polymer at each molecular weight. Each curve covers the
+integration window and leaves out the excluded regions recorded in \code{data},
+as \code{\link[=step_sec_mw_distribution]{step_sec_mw_distribution()}} does.
 
 When \code{show_averages = TRUE}, vertical dashed lines are added for:
 \itemize{

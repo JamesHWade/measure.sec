@@ -63,6 +63,13 @@
 #' into either region can contribute to the estimated baseline and lose part
 #' of its response during subtraction.
 #'
+#' Regions marked `baseline` or `both` by an earlier
+#' [step_sec_exclude_regions()] are left out of the fit. The edge regions are
+#' then the outermost points that remain, and the fitted baseline is still
+#' subtracted from the whole trace. Beyond the last retained point, `"linear"`,
+#' `"median"`, and `"spline"` extend the fitted line and `"rf"` holds the last
+#' fitted value.
+#'
 #' For `"linear"`, `"median"`, and `"spline"`, each selected edge region must
 #' contain at least one finite signal value. Otherwise, correction stops with
 #' an error identifying the unsupported edge, column, and curve. Only finite
@@ -90,7 +97,8 @@
 #' When you [`tidy()`][recipes::tidy.recipe()] this step, a tibble with columns
 #' `terms`, `left_frac`, `right_frac`, `method`, and `id` is returned.
 #'
-#' @seealso [measure::step_measure_baseline_als()] for general-purpose baseline
+#' @seealso [step_sec_exclude_regions()] to leave regions out of the fit,
+#'   [measure::step_measure_baseline_als()] for general-purpose baseline
 #'   correction, [measure::step_measure_detrend()] for simple trend removal.
 #'
 #' @family sec-chromatography
@@ -264,11 +272,19 @@ prep.step_sec_baseline <- function(x, training, info = NULL, ...) {
 
 #' @export
 bake.step_sec_baseline <- function(object, new_data, ...) {
+  excluded <- purrr::map(
+    seq_len(nrow(new_data)),
+    function(i) {
+      .sec_row_excluded_regions(new_data, i, purposes = c("baseline", "both"))
+    }
+  )
+
   for (col in object$measures) {
     .sec_measure_value_metadata(new_data[[col]])
 
     result <- .compute_sec_baseline(
       new_data[[col]],
+      excluded = excluded,
       left_frac = object$left_frac,
       right_frac = object$right_frac,
       method = object$method,
@@ -346,6 +362,7 @@ required_pkgs.step_sec_baseline <- function(x, ...) {
 #' @param rf_span Span parameter for RF baseline.
 #' @param rf_maxit Max iterations for RF baseline.
 #' @param column Measure column name for error context.
+#' @param excluded List with one data frame of excluded regions per curve.
 #' @return A list of measure_tbl objects with baseline-corrected values.
 #' @noRd
 .compute_sec_baseline <- function(
@@ -355,7 +372,8 @@ required_pkgs.step_sec_baseline <- function(x, ...) {
   method,
   rf_span = 2 / 3,
   rf_maxit = c(20, 20),
-  column = NULL
+  column = NULL,
+  excluded = NULL
 ) {
   purrr::map2(
     dat,
@@ -369,7 +387,8 @@ required_pkgs.step_sec_baseline <- function(x, ...) {
         rf_span = rf_span,
         rf_maxit = rf_maxit,
         column = column,
-        curve = i
+        curve = i,
+        excluded = excluded[[i]]
       )
     }
   )
@@ -385,6 +404,7 @@ required_pkgs.step_sec_baseline <- function(x, ...) {
 #' @param rf_maxit Max iterations for RF baseline.
 #' @param column Measure column name for error context.
 #' @param curve Curve index for error context.
+#' @param excluded Data frame of regions to leave out of the fit.
 #' @return A measure_tbl with baseline-corrected values.
 #' @noRd
 .sec_baseline_single <- function(
@@ -395,7 +415,8 @@ required_pkgs.step_sec_baseline <- function(x, ...) {
   rf_span = 2 / 3,
   rf_maxit = c(20, 20),
   column = NULL,
-  curve = NULL
+  curve = NULL,
+  excluded = NULL
 ) {
   y <- x$value
   n <- length(y)
@@ -413,19 +434,44 @@ required_pkgs.step_sec_baseline <- function(x, ...) {
     return(x)
   }
 
+  fit_idx <- which(.sec_outside_regions(x$location, excluded))
+
   # RF method uses robust local regression - no regions needed
   if (method == "rf") {
-    baseline <- .sec_baseline_rf(y, rf_span = rf_span, rf_maxit = rf_maxit)
+    if (length(fit_idx) < 10 || all(is.na(y[fit_idx]))) {
+      cli::cli_abort(
+        "Too few points remain outside the excluded regions to fit an RF baseline.",
+        class = "measure_sec_baseline_support",
+        method = method,
+        column = column,
+        curve = curve
+      )
+    }
+    baseline <- .sec_baseline_rf(
+      y[fit_idx],
+      rf_span = rf_span,
+      rf_maxit = rf_maxit,
+      index = fit_idx
+    )
+    if (length(fit_idx) < n) {
+      baseline <- stats::approx(
+        fit_idx,
+        baseline,
+        xout = seq_len(n),
+        rule = 2
+      )$y
+    }
     x$value <- y - baseline
     return(x)
   }
 
-  # Calculate region indices for other methods
-  n_left <- max(1, floor(n * left_frac))
-  n_right <- max(1, floor(n * right_frac))
+  # Calculate region indices for other methods. Excluded points are skipped, so
+  # each edge region holds the outermost points that remain.
+  n_left <- max(1, floor(length(fit_idx) * left_frac))
+  n_right <- max(1, floor(length(fit_idx) * right_frac))
 
-  left_idx <- seq_len(n_left)
-  right_idx <- seq(n - n_right + 1, n)
+  left_idx <- utils::head(fit_idx, n_left)
+  right_idx <- utils::tail(fit_idx, n_right)
 
   left_idx <- left_idx[is.finite(y[left_idx])]
   right_idx <- right_idx[is.finite(y[right_idx])]
@@ -529,9 +575,15 @@ required_pkgs.step_sec_baseline <- function(x, ...) {
 #' @param y Numeric vector of signal values.
 #' @param rf_span Span parameter (fraction of points for local regression).
 #' @param rf_maxit Max iterations for the two stages of robust fitting.
+#' @param index Position of each value in the full trace.
 #' @return Numeric vector of baseline estimates.
 #' @noRd
-.sec_baseline_rf <- function(y, rf_span = 2 / 3, rf_maxit = c(20, 20)) {
+.sec_baseline_rf <- function(
+  y,
+  rf_span = 2 / 3,
+  rf_maxit = c(20, 20),
+  index = seq_along(y)
+) {
   rlang::check_installed("IDPmisc", reason = "for RF baseline correction")
 
   # Handle edge case of flat or near-flat signal
@@ -545,7 +597,7 @@ required_pkgs.step_sec_baseline <- function(x, ...) {
   # Fit RF baseline
   baseline_fit <- tryCatch(
     IDPmisc::rfbaseline(
-      x = seq_along(y),
+      x = index,
       y = y,
       span = rf_span,
       maxit = rf_maxit

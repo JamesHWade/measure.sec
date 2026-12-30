@@ -7,26 +7,39 @@
 #' Universal Calibration for SEC
 #'
 #' `step_sec_universal_cal()` creates a *specification* of a recipe step that
-#' applies universal calibration to determine molecular weight from intrinsic
-#' viscosity and retention data.
+#' applies universal calibration to determine molecular weight from retention
+#' data and either Mark-Houwink parameters or a measured intrinsic viscosity.
 #'
 #' @param recipe A recipe object.
-#' @param measures Character vector of measure columns to apply calibration to.
-#'   If `NULL`, uses all measure columns.
-#' @param calibration A calibration object or data frame containing the
-#'   universal calibration curve (log(\[eta\]M) vs retention).
-#' @param calibration_col If calibration is a column name in the data,
-#'   specify it here.
-#' @param intrinsic_visc_col Column containing intrinsic viscosity values.
-#'   Required for converting between polymer types.
-#' @param K_sample Mark-Houwink K parameter for the sample polymer.
-#' @param a_sample Mark-Houwink a (alpha) exponent for the sample polymer.
+#' @param measures Character vector of measure columns. The first one supplies
+#'   the elution axis. If `NULL`, uses all measure columns.
+#' @param calibration The calibration curve, as one of:
+#'   \itemize{
+#'     \item a data frame with a `retention` column and one of `log_mw`
+#'       (log10 molecular weight of the standards), `mw`, or `log_eta_m`
+#'       (log10 of \[eta\]M). A cubic is fitted, so at least four different
+#'       retention values are needed. If several of these columns are present,
+#'       the first in this order is used.
+#'     \item an `lm` model that predicts the log10 molecular weight of the
+#'       standards from `retention`.
+#'   }
+#' @param calibration_col Name of a list column holding one calibration per
+#'   sample, in either form above. Supply this or `calibration`, not both.
+#' @param intrinsic_visc_col Optional measure column with the sample's intrinsic
+#'   viscosity at each slice, from [step_sec_intrinsic_visc()] or
+#'   [step_sec_triple_detection()]. When supplied, molecular weight comes from
+#'   this measured viscosity, and `K_sample` and `a_sample` are not used.
+#' @param K_sample,a_sample Mark-Houwink K and a (alpha) for the sample polymer.
+#'   Required unless `intrinsic_visc_col` is supplied.
 #' @param K_standard Mark-Houwink K for the calibration standard polymer.
-#'   Default is 0.000114 (polystyrene in THF).
+#'   Default is 0.000114 (polystyrene in THF, dL/g). Not used with `log_eta_m`.
 #' @param a_standard Mark-Houwink a for the calibration standard.
-#'   Default is 0.716 (polystyrene in THF).
+#'   Default is 0.716 (polystyrene in THF). Not used with `log_eta_m`.
 #' @param output_col Name for the output molecular weight column.
 #'   Default is `"mw_universal"`.
+#' @param viscosity_units Unit shared by `K_standard`, `K_sample`, `log_eta_m` and
+#'   the intrinsic viscosity curve: `"dL/g"` (default) or `"mL/g"`. The step
+#'   stops with an error if the curve was recorded in the other unit.
 #' @param role Role for generated columns.
 #' @param trained Logical indicating if the step has been trained.
 #' @param skip Logical. Should the step be skipped when baking?
@@ -51,7 +64,13 @@
 #' We can solve for sample MW:
 #' \deqn{M_{sample} = \left(\frac{K_{std} \cdot M_{std}^{1+a_{std}}}{K_{sample}}\right)^{\frac{1}{1+a_{sample}}}}
 #'
-#' **Mark-Houwink Parameters (THF, 25C):**
+#' With a measured intrinsic viscosity, the sample's Mark-Houwink parameters are
+#' not needed:
+#' \deqn{M_{sample} = \frac{([\eta] \cdot M)_{standard}}{[\eta]_{sample}}}
+#'
+#' Slices without a positive intrinsic viscosity are `NA`.
+#'
+#' **Mark-Houwink Parameters (THF, 25C, K in dL/g):**
 #' \itemize{
 #'   \item Polystyrene: K = 0.000114, a = 0.716
 #'   \item PMMA: K = 0.000128, a = 0.690
@@ -62,7 +81,8 @@
 #' @note
 #' Universal calibration requires:
 #' \itemize{
-#'   \item Known Mark-Houwink parameters for both standard and sample
+#'   \item Known Mark-Houwink parameters for the standard, and for the sample
+#'     unless its intrinsic viscosity is measured
 #'   \item Calibration with narrow standards (typically polystyrene)
 #'   \item Same solvent and temperature for all measurements
 #' }
@@ -89,6 +109,15 @@
 #'     a_standard = 0.716
 #'   ) |>
 #'   prep()
+#'
+#' # Use the measured intrinsic viscosity instead of K_sample and a_sample
+#' rec <- recipe(~., data = triple_detector_data) |>
+#'   step_sec_universal_cal(
+#'     measures = "ri",
+#'     calibration = ps_calibration,
+#'     intrinsic_visc_col = "intrinsic_visc"
+#'   ) |>
+#'   prep()
 #' }
 step_sec_universal_cal <- function(
   recipe,
@@ -96,33 +125,44 @@ step_sec_universal_cal <- function(
   calibration = NULL,
   calibration_col = NULL,
   intrinsic_visc_col = NULL,
-  K_sample,
-  a_sample,
+  K_sample = NULL,
+  a_sample = NULL,
   K_standard = 0.000114,
   a_standard = 0.716,
   output_col = "mw_universal",
   role = NA,
   trained = FALSE,
   skip = FALSE,
-  id = recipes::rand_id("sec_universal_cal")
+  id = recipes::rand_id("sec_universal_cal"),
+  viscosity_units = c("dL/g", "mL/g")
 ) {
+  viscosity_units <- rlang::arg_match(viscosity_units)
+
   # Validate Mark-Houwink parameters
-  if (missing(K_sample) || missing(a_sample)) {
+  if (is.null(intrinsic_visc_col) && (is.null(K_sample) || is.null(a_sample))) {
     cli::cli_abort(
-      "Mark-Houwink parameters {.arg K_sample} and {.arg a_sample} are required."
+      "Mark-Houwink parameters {.arg K_sample} and {.arg a_sample} are required without {.arg intrinsic_visc_col}."
     )
   }
 
-  if (!is.numeric(K_sample) || K_sample <= 0) {
+  if (!is.null(K_sample) && (!is.numeric(K_sample) || K_sample <= 0)) {
     cli::cli_abort("{.arg K_sample} must be a positive number.")
   }
-  if (!is.numeric(a_sample) || a_sample <= 0 || a_sample > 1) {
+  if (
+    !is.null(a_sample) &&
+      (!is.numeric(a_sample) || a_sample <= 0 || a_sample > 1)
+  ) {
     cli::cli_abort("{.arg a_sample} must be between 0 and 1.")
   }
 
   if (is.null(calibration) && is.null(calibration_col)) {
     cli::cli_abort(
       "Either {.arg calibration} or {.arg calibration_col} must be specified."
+    )
+  }
+  if (!is.null(calibration) && !is.null(calibration_col)) {
+    cli::cli_abort(
+      "Supply {.arg calibration} or {.arg calibration_col}, not both."
     )
   }
 
@@ -141,7 +181,8 @@ step_sec_universal_cal <- function(
       role = role,
       trained = trained,
       skip = skip,
-      id = id
+      id = id,
+      viscosity_units = viscosity_units
     )
   )
 }
@@ -159,7 +200,8 @@ step_sec_universal_cal_new <- function(
   role,
   trained,
   skip,
-  id
+  id,
+  viscosity_units
 ) {
   recipes::step(
     subclass = "sec_universal_cal",
@@ -175,7 +217,8 @@ step_sec_universal_cal_new <- function(
     role = role,
     trained = trained,
     skip = skip,
-    id = id
+    id = id,
+    viscosity_units = viscosity_units
   )
 }
 
@@ -190,14 +233,21 @@ prep.step_sec_universal_cal <- function(x, training, info = NULL, ...) {
     measures <- x$measures
   }
 
-  # Validate calibration
   calibration <- x$calibration
-  if (!is.null(x$calibration_col)) {
-    if (!x$calibration_col %in% names(training)) {
-      cli::cli_abort(
-        "Calibration column {.val {x$calibration_col}} not found."
-      )
-    }
+  if (is.null(x$calibration_col)) {
+    .fit_universal_calibration(calibration)
+  } else {
+    purrr::walk(
+      .universal_calibration_column(training, x$calibration_col),
+      .fit_universal_calibration
+    )
+  }
+  if (!is.null(x$intrinsic_visc_col)) {
+    .check_universal_viscosity(
+      training,
+      x$intrinsic_visc_col,
+      x$viscosity_units
+    )
   }
 
   step_sec_universal_cal_new(
@@ -213,84 +263,157 @@ prep.step_sec_universal_cal <- function(x, training, info = NULL, ...) {
     role = x$role,
     trained = TRUE,
     skip = x$skip,
-    id = x$id
+    id = x$id,
+    viscosity_units = x$viscosity_units
   )
 }
 
-#' Convert MW from standard to sample using Mark-Houwink
+#' Extract the calibration list column
 #' @noRd
-.convert_mw_universal <- function(mw_std, K_std, a_std, K_sample, a_sample) {
-  # At same retention volume: [eta]_std * M_std = [eta]_sample * M_sample
-  # [eta] = K * M^a
-  # K_std * M_std^(1+a_std) = K_sample * M_sample^(1+a_sample)
-  # M_sample = (K_std * M_std^(1+a_std) / K_sample)^(1/(1+a_sample))
+.universal_calibration_column <- function(data, column) {
+  if (!column %in% names(data)) {
+    cli::cli_abort("Calibration column {.val {column}} not found.")
+  }
+  calibrations <- data[[column]]
+  if (!is.list(calibrations) || is.data.frame(calibrations)) {
+    cli::cli_abort(
+      "Calibration column {.val {column}} must be a list column with one calibration per sample."
+    )
+  }
+  calibrations
+}
 
-  log_hydrodynamic_vol <- log10(K_std) + (1 + a_std) * log10(mw_std)
-  log_mw_sample <- (log_hydrodynamic_vol - log10(K_sample)) / (1 + a_sample)
+#' Fit one calibration curve
+#' @return A list with the `fit` and what it predicts, `"log_mw"` or
+#'   `"log_eta_m"`.
+#' @noRd
+.fit_universal_calibration <- function(calibration) {
+  if (inherits(calibration, "lm")) {
+    return(list(fit = calibration, predicts = "log_mw"))
+  }
+  if (!is.data.frame(calibration)) {
+    cli::cli_abort("Calibration must be a data frame or fitted model.")
+  }
+  if (!"retention" %in% names(calibration)) {
+    cli::cli_abort("Calibration data must contain a {.field retention} column.")
+  }
 
-  10^log_mw_sample
+  predicts <- "log_mw"
+  if ("log_mw" %in% names(calibration)) {
+    response <- calibration$log_mw
+  } else if ("mw" %in% names(calibration)) {
+    response <- log10(calibration$mw)
+  } else if ("log_eta_m" %in% names(calibration)) {
+    response <- calibration$log_eta_m
+    predicts <- "log_eta_m"
+  } else {
+    cli::cli_abort(
+      "Calibration data must contain a {.field log_mw}, {.field mw}, or {.field log_eta_m} column."
+    )
+  }
+
+  points <- data.frame(retention = calibration$retention, response = response)
+  points <- points[is.finite(points$retention) & is.finite(points$response), ]
+  if (length(unique(points$retention)) < 4) {
+    cli::cli_abort(
+      "Calibration data needs at least four different {.field retention} values."
+    )
+  }
+  list(
+    fit = stats::lm(response ~ poly(retention, 3), data = points),
+    predicts = predicts
+  )
+}
+
+#' Check the intrinsic viscosity column and its recorded unit
+#' @noRd
+.check_universal_viscosity <- function(data, column, viscosity_units) {
+  if (!column %in% find_measure_cols(data)) {
+    cli::cli_abort(
+      "Intrinsic viscosity column {.val {column}} not found in measure columns."
+    )
+  }
+  recorded <- attr(data[[column]], "sec_intrinsic_viscosity_unit", exact = TRUE)
+  if (!is.null(recorded) && !identical(recorded, viscosity_units)) {
+    cli::cli_abort(
+      c(
+        "Intrinsic viscosity column {.val {column}} is in {recorded}, but {.arg viscosity_units} is {.val {viscosity_units}}.",
+        "i" = "The curve and the Mark-Houwink K values must use the same unit."
+      )
+    )
+  }
+}
+
+#' Convert hydrodynamic volume to sample MW using Mark-Houwink
+#' @noRd
+.convert_mw_universal <- function(log_eta_m, K_sample, a_sample) {
+  # [eta] * M is the same for standard and sample at one retention volume.
+  # With [eta] = K * M^a, log([eta] * M) = log(K) + (1 + a) * log(M)
+  10^((log_eta_m - log10(K_sample)) / (1 + a_sample))
 }
 
 #' @export
 bake.step_sec_universal_cal <- function(object, new_data, ...) {
-  calibration <- object$calibration
-  K_sample <- object$K_sample
-  a_sample <- object$a_sample
   K_standard <- object$K_standard
   a_standard <- object$a_standard
-  output_col <- object$output_col
-  measures <- object$measures
+  viscosity_col <- object$intrinsic_visc_col
 
-  # Get calibration data (assumes it's a data frame with retention and mw columns)
-  # or a fitted model that can predict log(M) from retention
-  if (is.data.frame(calibration)) {
-    # Assume columns: retention (or time/volume), mw (or log_mw)
-    if ("log_mw" %in% names(calibration)) {
-      cal_fit <- stats::lm(log_mw ~ poly(retention, 3), data = calibration)
-    } else if ("mw" %in% names(calibration)) {
-      calibration$log_mw <- log10(calibration$mw)
-      cal_fit <- stats::lm(log_mw ~ poly(retention, 3), data = calibration)
-    } else {
-      cli::cli_abort(
-        "Calibration data must contain 'mw' or 'log_mw' column."
-      )
-    }
-  } else if (inherits(calibration, "lm")) {
-    cal_fit <- calibration
+  if (is.null(object$calibration_col)) {
+    shared <- .fit_universal_calibration(object$calibration)
+    calibrations <- rep(list(shared), nrow(new_data))
   } else {
-    cli::cli_abort(
-      "Calibration must be a data frame or fitted model."
+    calibrations <- purrr::map(
+      .universal_calibration_column(new_data, object$calibration_col),
+      .fit_universal_calibration
     )
+  }
+  if (!is.null(viscosity_col)) {
+    .check_universal_viscosity(new_data, viscosity_col, object$viscosity_units)
   }
 
   # Calculate MW for each sample
-  col <- measures[1] # Use first measure column for location
+  curves <- new_data[[object$measures[1]]] # First measure column for location
 
-  mw_list <- purrr::map(new_data[[col]], function(m) {
-    location <- m$location
+  mw_list <- purrr::map(seq_len(nrow(new_data)), function(i) {
+    curve <- curves[[i]]
+    calibration <- calibrations[[i]]
 
-    # Predict log(MW) from calibration (for standard polymer)
-    pred_data <- data.frame(retention = location)
-    log_mw_std <- stats::predict(cal_fit, newdata = pred_data)
-    mw_std <- 10^log_mw_std
+    predicted <- unname(stats::predict(
+      calibration$fit,
+      newdata = data.frame(retention = curve$location)
+    ))
+    log_eta_m <- if (identical(calibration$predicts, "log_eta_m")) {
+      predicted
+    } else {
+      log10(K_standard) + (1 + a_standard) * predicted
+    }
 
-    # Convert to sample polymer using universal calibration
-    mw_sample <- .convert_mw_universal(
-      mw_std,
-      K_standard,
-      a_standard,
-      K_sample,
-      a_sample
-    )
+    if (is.null(viscosity_col)) {
+      mw_sample <- .convert_mw_universal(
+        log_eta_m,
+        object$K_sample,
+        object$a_sample
+      )
+    } else {
+      viscosity <- new_data[[viscosity_col]][[i]]
+      .sec_assert_aligned_curves(
+        curve,
+        viscosity,
+        "calibrated signal and intrinsic viscosity"
+      )
+      eta <- viscosity$value
+      eta[!is.finite(eta) | eta <= 0] <- NA_real_
+      mw_sample <- 10^log_eta_m / eta
+    }
 
     # Handle edge cases
     mw_sample[mw_sample < 100] <- NA_real_
     mw_sample[mw_sample > 1e10] <- NA_real_
 
-    new_measure_tbl(location = location, value = mw_sample)
+    new_measure_tbl(location = curve$location, value = mw_sample)
   })
 
-  new_data[[output_col]] <- new_measure_list(mw_list)
+  new_data[[object$output_col]] <- new_measure_list(mw_list)
 
   tibble::as_tibble(new_data)
 }
@@ -301,11 +424,15 @@ print.step_sec_universal_cal <- function(
   width = max(20, options()$width - 30),
   ...
 ) {
-  title <- sprintf(
-    "SEC universal calibration (K=%.2e, a=%.3f)",
-    x$K_sample,
-    x$a_sample
-  )
+  title <- if (is.null(x$intrinsic_visc_col)) {
+    sprintf(
+      "SEC universal calibration (K=%.2e, a=%.3f)",
+      x$K_sample,
+      x$a_sample
+    )
+  } else {
+    paste0("SEC universal calibration (viscosity: ", x$intrinsic_visc_col, ")")
+  }
   if (x$trained) {
     cat(title, " -> ", x$output_col, sep = "")
   } else {
@@ -320,10 +447,11 @@ print.step_sec_universal_cal <- function(
 #' @keywords internal
 tidy.step_sec_universal_cal <- function(x, ...) {
   tibble::tibble(
-    K_sample = x$K_sample,
-    a_sample = x$a_sample,
+    K_sample = x$K_sample %||% NA_real_,
+    a_sample = x$a_sample %||% NA_real_,
     K_standard = x$K_standard,
     a_standard = x$a_standard,
+    intrinsic_visc_col = x$intrinsic_visc_col %||% NA_character_,
     output_col = x$output_col,
     id = x$id
   )

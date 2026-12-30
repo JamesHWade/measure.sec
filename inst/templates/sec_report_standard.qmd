@@ -18,7 +18,7 @@ format:
 params:
   title: "SEC Analysis Report"
   author: ""
-  data: NULL
+  data_file: NULL
   sample_id: NULL
   include_plots: true
   include_summary: true
@@ -35,8 +35,9 @@ execute:
 library(measure.sec)
 library(ggplot2)
 
-# Extract data from params
-data <- params$data
+# Load the data saved by measure_sec_report()
+contents <- readRDS(params$data_file)
+data <- contents$data
 sample_id <- params$sample_id
 ```
 
@@ -83,7 +84,10 @@ if (params$include_summary) {
 if (params$include_plots) {
   tryCatch(
     {
-      p <- plot_sec_chromatogram(data, sample_id = sample_id)
+      p <- contents$chromatogram
+      if (inherits(p, "error")) {
+        stop(p)
+      }
       print(p + theme_minimal())
     },
     error = function(e) {

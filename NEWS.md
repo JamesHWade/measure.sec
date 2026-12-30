@@ -4,6 +4,21 @@
   drop the measure column class, so a later `step_sec_conventional_cal()` or
   `step_sec_baseline()` stopped with an error.
 
+* `plot_sec_mwd()`, `autoplot()`, `plot_sec()` and `measure_sec_compare()` now
+  draw molecular weight distributions from the detector signal. Without
+  `concentration_col`, `plot_sec_mwd()` used to give every slice equal weight,
+  so all samples on one calibration looked the same. Plots now also accept the
+  log10 molecular weights that `step_sec_conventional_cal()` returns by default,
+  including in `plot_sec_conformation()` and `plot_sec_composition()`.
+  Plotting a distribution without a signal column is now an error.
+  `measure_sec_compare()` also works when given only data frames (#156).
+
+* `measure_sec_report()` renders the standard and detailed reports again, and the
+  QC report includes its chromatogram and calibration plots. The data did not
+  survive being passed to Quarto. Chromatograms in reports now show detector
+  signals only, and a partial `specs` list keeps the defaults for the rest
+  (#157).
+
 * `step_sec_triple_detection()` reports the molecular weight from each scattering
   angle (`mw_by_angle` in the summary) and warns when they differ by more than
   10%. `step_sec_viscometer()` warns when its two pressures cannot be in the same
@@ -13,6 +28,14 @@
   relation. It used a linear shortcut that gave less than half the branch points
   at g = 0.7, and disagreed with `measure_branching_frequency()`. That function
   no longer stops counting at 100 branch points.
+
+* `step_sec_oligomer()`, `step_sec_protein()` and `step_sec_aggregates()` no
+  longer count baseline noise as species or area. Peaks must stand out from the
+  noise, and noise keeps its sign during integration so that it cancels. In
+  simulated traces with 1% noise, `step_sec_oligomer()` used to report about 20
+  species where there were two. The three steps also give the same result for
+  elution stored in either direction. Traces without signal now give `NA` with a
+  warning instead of 0% (#141).
 
 * New `step_sec_triple_detection()` combines a concentration curve, light
   scattering at one or two angles and a viscometer. It returns molecular weight,
@@ -98,6 +121,13 @@
   normalization. Named concentration units now convert consistently across
   detector calculations, fixing a factor-of-1,000 error (#82).
 
+* `step_sec_exclude_regions()` now keeps the regions from earlier steps. A second
+  step used to replace them, which could put an excluded solvent peak back into
+  the molecular weight averages. `step_sec_baseline()` now leaves out regions
+  marked `"baseline"` or `"both"`; it used to ignore them, so results change for
+  recipes that exclude regions before baseline correction. Sample-specific
+  regions now stop with an error when the data has no `sample_id` column (#149).
+
 * `step_sec_baseline()` retains the current input column's recorded
   concentration unit after correction, including unchanged-signal fallbacks.
   Untagged inputs stay untagged and invalid recorded units are rejected;
@@ -128,6 +158,15 @@
   interpolated in the declared MW scale, and trapezoidal weights keep
   disconnected support separate without extrapolating calibration (#57).
 
+* `step_sec_protein()`, and `step_sec_oligomer()` without a molecular weight
+  column, now report dimer and trimer as `NA` when peaks elute before the
+  monomer. They used to report 0% even when a dimer was present.
+  `step_sec_protein()` also warns (#150).
+
+* `hmws_threshold` in `step_sec_aggregates()` and `aggregate_threshold` in
+  `step_sec_protein()` now take effect. Both were ignored, so percentages can
+  change slightly at the default of 0.1% (#150).
+
 * `step_sec_intrinsic_visc()` now converts recorded or explicit concentration
   units before calculating dL/g or mL/g. Composition uses calibrated two-channel
   responses to recover component mass fractions; UV/RI ratios distinguish raw
@@ -146,6 +185,13 @@
   dn/dc. LALS/RALS also require explicit or recorded concentration units,
   convert mg/mL to g/mL before single-angle calculations, and reject
   misaligned detector curves (#60).
+* `step_sec_universal_cal()` now uses `intrinsic_visc_col`. It used to ignore the
+  measured viscosity and apply `K_sample` and `a_sample`, so results change for
+  recipes that supply both; those two arguments are now optional with a measured
+  viscosity. `calibration_col` and calibrations in log([eta]M) (`log_eta_m`) now
+  work; both used to stop with an error. New `viscosity_units` guards against
+  mixing dL/g and mL/g (#151).
+
 * `step_sec_ri()` now respects `output_col`. A distinct output name preserves
   the raw source curve and its role; a named output requires one selected RI
   measure and cannot overwrite another column visible at that recipe stage.

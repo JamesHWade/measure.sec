@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to coding agents working in this repository. Claude Code reads it only when there is no `CLAUDE.md` or `CLAUDE.local.md`, so keep all instructions here.
 
 ## ⚠️ CRITICAL: Worktree Requirement for Parallel Agents
 
