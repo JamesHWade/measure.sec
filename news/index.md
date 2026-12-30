@@ -2,6 +2,14 @@
 
 ## measure.sec 0.0.0.9000
 
+- [`step_sec_flow_marker()`](https://jameshwade.github.io/measure.sec/reference/step_sec_flow_marker.md)
+  now works with the steps that follow it. It used to drop the measure
+  column class, so a later
+  [`step_sec_conventional_cal()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conventional_cal.md)
+  or
+  [`step_sec_baseline()`](https://jameshwade.github.io/measure.sec/reference/step_sec_baseline.md)
+  stopped with an error.
+
 - [`plot_sec_mwd()`](https://jameshwade.github.io/measure.sec/reference/plot_sec_mwd.md),
   [`autoplot()`](https://ggplot2.tidyverse.org/reference/autoplot.html),
   [`plot_sec()`](https://jameshwade.github.io/measure.sec/reference/plot_sec.md)
