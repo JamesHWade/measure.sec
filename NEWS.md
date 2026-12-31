@@ -53,12 +53,6 @@
   follow the trend of the trusted ones; set `tails = "none"` to leave them
   missing. The steps warn when more than 10% of the mass depends on the trend.
 
-* `save_sec_calibration()` no longer writes a `"gam"` calibration to YAML, which
-  `load_sec_calibration()` could not read. Use `.rds`. Calibrations loaded from
-  YAML also keep their residual error when the standards name their molecular
-  weights `log_m`, `m`, `mol_weight` or `molecular_weight`. The uncertainty of
-  the averages calculated from them was wrong (#145).
-
 * The Mark-Houwink constants and intrinsic viscosities of the bundled standards
   are in dL/g. The documentation said mL/g. `plot_sec_conformation()` now labels
   viscosity with the unit of the data instead of always mL/g.
@@ -93,6 +87,12 @@
   that elutes away from the training data is no longer cut off; use
   `scope = "training"` for one shared window. The step warns when signal reaches
   the end of the trace or when no signal is found.
+
+* `save_sec_calibration()` no longer writes a `"gam"` calibration to YAML, which
+  `load_sec_calibration()` could not read. Use `.rds`. Calibrations loaded from
+  YAML also keep their residual error when the standards name their molecular
+  weights `log_m`, `m`, `mol_weight` or `molecular_weight`. The uncertainty of
+  the averages calculated from them was wrong (#145).
 
 * RI, UV and mass-normalized concentration curves now declare their quantity
   and unit for use in measure recipes. A smoothed concentration can feed a
