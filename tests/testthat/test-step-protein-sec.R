@@ -148,7 +148,7 @@ test_that("step_sec_oligomer detects species", {
   rec <- recipes::recipe(~., data = test_data) |>
     step_sec_oligomer(monomer_mw = 150000)
 
-  prepped <- recipes::prep(rec)
+  expect_warning(prepped <- recipes::prep(rec), "retention time patterns")
   result <- recipes::bake(prepped, new_data = NULL)
 
   # Should have output columns
@@ -179,7 +179,7 @@ test_that("step_sec_oligomer handles single peak", {
   rec <- recipes::recipe(~., data = test_data) |>
     step_sec_oligomer(monomer_mw = 150000)
 
-  prepped <- recipes::prep(rec)
+  expect_warning(prepped <- recipes::prep(rec), "retention time patterns")
   result <- recipes::bake(prepped, new_data = NULL)
 
   # Should have nearly all monomer
@@ -197,7 +197,7 @@ test_that("step_sec_oligomer print method works", {
 
   expect_output(print(rec), "oligomer")
 
-  prepped <- recipes::prep(rec)
+  expect_warning(prepped <- recipes::prep(rec), "retention time patterns")
   expect_output(print(prepped), "150,000")
 })
 
@@ -210,7 +210,7 @@ test_that("step_sec_oligomer tidy method works", {
   rec <- recipes::recipe(~., data = test_data) |>
     step_sec_oligomer(monomer_mw = 150000, mw_tolerance = 0.2)
 
-  prepped <- recipes::prep(rec)
+  expect_warning(prepped <- recipes::prep(rec), "retention time patterns")
   tidy_result <- recipes::tidy(prepped, number = 1)
 
   expect_s3_class(tidy_result, "tbl_df")
@@ -231,7 +231,10 @@ test_that("step_sec_protein works with basic parameters", {
   rec <- recipes::recipe(~., data = test_data) |>
     step_sec_protein(monomer_mw = 150000)
 
-  prepped <- recipes::prep(rec)
+  expect_warning(
+    prepped <- recipes::prep(rec),
+    class = "measure_sec_unidentified_oligomers"
+  )
   result <- recipes::bake(prepped, new_data = NULL)
 
   # Should have aggregate columns
@@ -243,6 +246,8 @@ test_that("step_sec_protein works with basic parameters", {
 
   # Oligomer columns should also be present (include_oligomer defaults to TRUE)
   expect_true("protein_dimer_pct" %in% names(result))
+  # Elution time alone cannot identify a dimer
+  expect_true(is.na(result$protein_dimer_pct))
   expect_true("protein_species_count" %in% names(result))
 })
 
@@ -294,7 +299,10 @@ test_that("step_sec_protein calculates reasonable percentages", {
   rec <- recipes::recipe(~., data = test_data) |>
     step_sec_protein(monomer_mw = 150000)
 
-  prepped <- recipes::prep(rec)
+  expect_warning(
+    prepped <- recipes::prep(rec),
+    class = "measure_sec_unidentified_oligomers"
+  )
   result <- recipes::bake(prepped, new_data = NULL)
 
   # Percentages should sum to ~100
@@ -345,7 +353,10 @@ test_that("step_sec_protein print method works", {
 
   expect_output(print(rec), "native")
 
-  prepped <- recipes::prep(rec)
+  expect_warning(
+    prepped <- recipes::prep(rec),
+    class = "measure_sec_unidentified_oligomers"
+  )
   expect_output(print(prepped), "150,000")
 })
 
@@ -362,7 +373,10 @@ test_that("step_sec_protein tidy method works", {
       baseline_method = "median"
     )
 
-  prepped <- recipes::prep(rec)
+  expect_warning(
+    prepped <- recipes::prep(rec),
+    class = "measure_sec_unidentified_oligomers"
+  )
   tidy_result <- recipes::tidy(prepped, number = 1)
 
   expect_s3_class(tidy_result, "tbl_df")
@@ -455,8 +469,11 @@ test_that("step_sec_oligomer warns when mw_column not found", {
     step_sec_oligomer(monomer_mw = 150000, mw_column = "nonexistent_col")
 
   expect_warning(
-    recipes::prep(rec),
-    "not found"
+    expect_warning(
+      recipes::prep(rec),
+      "not found"
+    ),
+    "retention time patterns"
   )
 })
 
@@ -500,8 +517,8 @@ test_that("step_sec_oligomer works with manual peak detection", {
       peaks = manual_peaks
     )
 
-  prepped <- recipes::prep(rec)
-  result <- suppressWarnings(recipes::bake(prepped, new_data = NULL))
+  expect_warning(prepped <- recipes::prep(rec), "retention time patterns")
+  result <- recipes::bake(prepped, new_data = NULL)
 
   # Should detect the manually defined peaks
   expect_gt(result$oligo_species_count[1], 0)

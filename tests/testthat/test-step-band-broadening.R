@@ -38,24 +38,18 @@ create_broadened_peak_data <- function(
 ) {
   time <- seq(5, 20, length.out = n_points)
 
-  # True narrow peak
+  # Broadening a Gaussian by a Gaussian adds their variances
   true_peak <- dnorm(time, mean = 12, sd = true_sigma)
-
-  # Broadened peak (convolution with Gaussian)
-  broadening_kernel <- dnorm(
-    seq(-2, 2, length.out = 41),
-    mean = 0,
-    sd = broadening_sigma / mean(diff(time))
+  broadened <- dnorm(
+    time,
+    mean = 12,
+    sd = sqrt(true_sigma^2 + broadening_sigma^2)
   )
-  broadening_kernel <- broadening_kernel / sum(broadening_kernel)
-
-  broadened <- stats::filter(true_peak, broadening_kernel, sides = 2)
-  broadened[is.na(broadened)] <- 0
 
   list(
     time = time,
     true_peak = true_peak,
-    broadened = as.numeric(broadened),
+    broadened = broadened,
     broadening_sigma = broadening_sigma
   )
 }
@@ -193,8 +187,11 @@ test_that("step_sec_band_broadening warns for large sigma", {
     step_sec_band_broadening(sigma = 2.0, method = "tung")
 
   expect_warning(
-    recipes::prep(rec),
-    "50%"
+    expect_warning(
+      recipes::prep(rec),
+      "50%"
+    ),
+    "Clipped negative values"
   )
 })
 
@@ -203,44 +200,17 @@ test_that("step_sec_band_broadening warns for large sigma", {
 test_that("step_sec_band_broadening applies Tung correction", {
   skip_if_not_installed("measure")
 
-  # Create test data with known broadening
-  time <- seq(5, 20, length.out = 300)
-  # True narrow peak with sigma = 0.3
-  true_signal <- dnorm(time, mean = 12, sd = 0.3)
-  # Add broadening by smoothing
-  broadened <- stats::filter(true_signal, rep(1 / 15, 15), sides = 2)
-  broadened[is.na(broadened)] <- 0
-  broadened <- as.numeric(broadened)
+  peak_data <- create_broadened_peak_data()
+  test_data <- create_test_sec_data(peak_data)
 
-  test_data <- tibble::tibble(sample_id = "test")
-  test_data$ri <- measure::new_measure_list(
-    list(measure::new_measure_tbl(location = time, value = broadened))
-  )
+  prepped <- recipes::recipe(~., data = test_data) |>
+    step_sec_band_broadening(sigma = 0.1, method = "tung") |>
+    recipes::prep()
+  corrected <- recipes::bake(prepped, new_data = NULL)$ri[[1]]$value
 
-  # Apply correction with appropriate sigma
-  rec <- recipes::recipe(~., data = test_data) |>
-    step_sec_band_broadening(
-      sigma = 0.15, # Estimate of instrumental broadening
-      method = "tung",
-      damping = 0.8,
-      iterations = 2
-    )
-
-  prepped <- recipes::prep(rec)
-  result <- recipes::bake(prepped, new_data = NULL)
-
-  expect_s3_class(result, "tbl_df")
-  expect_true("ri" %in% names(result))
-
-  # Check that the correction produces a valid result
-  corrected_values <- result$ri[[1]]$value
-
-  # The corrected peak should have higher maximum (sharper peak)
-  original_max <- max(broadened, na.rm = TRUE)
-  corrected_max <- max(corrected_values, na.rm = TRUE)
-
-  # Sharper peak = higher maximum for same area
-  expect_gt(corrected_max, original_max * 0.95)
+  # Broadening took 5% off the peak height, and the correction puts it back
+  expect_lt(max(peak_data$broadened) / max(peak_data$true_peak), 0.95)
+  expect_equal(max(corrected), max(peak_data$true_peak), tolerance = 0.01)
 })
 
 test_that("step_sec_band_broadening preserves area", {
@@ -398,21 +368,31 @@ test_that("tidy reports the damping that was used", {
 # -- estimate_sigma tests ------------------------------------------------------
 
 test_that("estimate_sigma works with Gaussian fit method", {
-  # Create a Gaussian peak
   x <- seq(0, 10, length.out = 100)
-  y <- dnorm(x, mean = 5, sd = 0.5)
 
-  peak <- data.frame(location = x, value = y)
+  # An exact peak converges for any detector unit
+  for (height in c(1e-6, 1, 1e6)) {
+    peak <- data.frame(location = x, value = height * dnorm(x, 5, 0.5))
+    expect_no_warning(result <- estimate_sigma(peak, method = "gaussian"))
 
-  result <- estimate_sigma(peak, method = "gaussian")
+    expect_named(result, c("sigma", "tau", "fwhm", "asymmetry", "method"))
+    expect_equal(result$sigma, 0.5)
+    expect_equal(result$method, "gaussian")
+  }
+})
 
-  expect_true(is.list(result))
-  expect_true("sigma" %in% names(result))
-  expect_true("fwhm" %in% names(result))
-  expect_true("asymmetry" %in% names(result))
+test_that("estimate_sigma reports the method it fell back to", {
+  # An exponential decay has no Gaussian maximum, so the fit does not converge
+  x <- seq(0, 10, length.out = 100)
+  peak <- data.frame(location = x, value = exp(-x))
 
-  # Should be close to true sigma
-  expect_equal(result$sigma, 0.5, tolerance = 0.1)
+  expect_warning(
+    result <- estimate_sigma(peak, method = "gaussian"),
+    "Gaussian fit failed; using FWHM method instead"
+  )
+
+  expect_equal(result$method, "fwhm")
+  expect_equal(result$sigma, result$fwhm / 2.355)
 })
 
 test_that("estimate_sigma works with FWHM method", {
@@ -520,38 +500,48 @@ test_that("step_sec_band_broadening tidy method returns expected structure", {
 test_that("step_sec_band_broadening reduces peak width (sharpening)", {
   skip_if_not_installed("measure")
 
-  # Create test data with known broadening
-  time <- seq(5, 20, length.out = 300)
-  # True narrow peak with sigma = 0.3
-  true_signal <- dnorm(time, mean = 12, sd = 0.3)
-  # Add broadening by smoothing
-  broadened <- stats::filter(true_signal, rep(1 / 15, 15), sides = 2)
-  broadened[is.na(broadened)] <- 0
-  broadened <- as.numeric(broadened)
+  peak_data <- create_broadened_peak_data(n_points = 15001)
+  test_data <- create_test_sec_data(peak_data)
 
-  test_data <- tibble::tibble(sample_id = "test")
-  test_data$ri <- measure::new_measure_list(
-    list(measure::new_measure_tbl(location = time, value = broadened))
+  prepped <- recipes::recipe(~., data = test_data) |>
+    step_sec_band_broadening(sigma = 0.1, method = "tung") |>
+    recipes::prep()
+  corrected <- recipes::bake(prepped, new_data = NULL)$ri[[1]]$value
+
+  true_fwhm <- .test_estimate_fwhm(peak_data$time, peak_data$true_peak)
+  original_fwhm <- .test_estimate_fwhm(peak_data$time, peak_data$broadened)
+  corrected_fwhm <- .test_estimate_fwhm(peak_data$time, corrected)
+
+  expect_gt(original_fwhm / true_fwhm, 1.05)
+  expect_equal(corrected_fwhm, true_fwhm, tolerance = 0.01)
+})
+
+test_that("clipping is reported by area, not by number of points", {
+  skip_if_not_installed("measure")
+
+  peak_data <- create_broadened_peak_data()
+  correct <- function(signal) {
+    peak_data$broadened <- signal
+    prepped <- recipes::recipe(~., data = create_test_sec_data(peak_data)) |>
+      step_sec_band_broadening(sigma = 0.1) |>
+      recipes::prep()
+    recipes::bake(prepped, new_data = NULL)$ri[[1]]$value
+  }
+
+  # Most points of an exact peak sit in tails that fall just below zero
+  expect_no_warning(corrected <- correct(peak_data$broadened))
+  expect_gt(mean(corrected == 0), 0.5)
+
+  # Noise of 1% of the peak height leaves real area below zero. Clipping it adds
+  # that much to the total.
+  set.seed(1)
+  noisy <- peak_data$broadened +
+    rnorm(200, sd = 0.01 * max(peak_data$broadened))
+  expect_warning(
+    corrected <- correct(noisy),
+    "Clipped negative values equal to 19% of the peak area"
   )
-
-  # Apply correction with appropriate sigma
-  rec <- recipes::recipe(~., data = test_data) |>
-    step_sec_band_broadening(
-      sigma = 0.15,
-      method = "tung",
-      damping = 0.8,
-      iterations = 2
-    )
-
-  prepped <- recipes::prep(rec)
-  result <- recipes::bake(prepped, new_data = NULL)
-
-  # Estimate FWHM before and after
-  original_fwhm <- .test_estimate_fwhm(time, broadened)
-  corrected_fwhm <- .test_estimate_fwhm(time, result$ri[[1]]$value)
-
-  # Corrected peak should be narrower (smaller FWHM)
-  expect_lt(corrected_fwhm, original_fwhm)
+  expect_equal(sum(corrected) / sum(noisy), 1.19, tolerance = 0.005)
 })
 
 test_that("step_sec_band_broadening handles short chromatograms gracefully", {

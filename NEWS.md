@@ -64,6 +64,15 @@
   volumes and unequal peak broadening from one narrow standard. New
   `step_sec_detector_broadening()` applies the last.
 
+* `estimate_sigma()` says when it did not use the Gaussian fit. If the fit does
+  not converge, it now returns the width at half maximum with a warning, and
+  `method` is `"fwhm"`. It used to return the last trial value as a Gaussian
+  fit. An exact peak no longer gives a warning (#134).
+
+* `step_sec_band_broadening()` warns about clipping when the clipped values add
+  more than 1% to the peak area. It used to count points, so near-zero tails set
+  it off even when the correction was exact (#134).
+
 * `step_sec_lals()`, `step_sec_rals()` and `step_sec_mals()` now give a molecular
   weight across the whole integration window. They used to leave weak slices
   missing, and `step_sec_mw_averages()` then stopped with an error. Weak slices

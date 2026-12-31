@@ -282,13 +282,20 @@ test_that("MW steps read row metadata after recipe serialization and reorder", {
       mw_scale = "absolute",
       cutoffs = 250
     )
-  prepped <- recipes::prep(recipe)
+  # These flat curves have no peak, so all of their area counts as baseline
+  expect_warning(
+    prepped <- recipes::prep(recipe),
+    class = "measure_sec_baseline_mass"
+  )
   path <- tempfile()
   on.exit(unlink(path), add = TRUE)
   saveRDS(prepped, path)
   prepped <- readRDS(path)
 
-  result <- recipes::bake(prepped, new_data = training[2:1, ])
+  expect_warning(
+    result <- recipes::bake(prepped, new_data = training[2:1, ]),
+    class = "measure_sec_baseline_mass"
+  )
 
   expect_equal(as.character(result$sample_id), c("B", "A"))
   expect_equal(result$mw_mw, c(350, 250))

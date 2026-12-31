@@ -406,7 +406,8 @@ required_pkgs.step_sec_band_broadening <- function(x, ...) {
 #'     \item{tau}{Exponential tail parameter (for EMG model), NA if not applicable}
 #'     \item{fwhm}{Full width at half maximum}
 #'     \item{asymmetry}{Peak asymmetry factor (> 1 indicates tailing)}
-#'     \item{method}{The method used for estimation}
+#'     \item{method}{The method that gave `sigma`. This is `"fwhm"` when a
+#'       Gaussian fit was requested but did not converge}
 #'   }
 #'
 #' @details
@@ -570,15 +571,16 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
     # Starting values
     start_sigma <- fwhm / 2.355
 
+    # `nls()` divides its convergence criterion by the residual size, so it never
+    # converges on an exact peak. `scaleOffset` adds a small floor to that size.
+    # Heights are relative to the maximum so the floor suits any detector unit.
     fit <- tryCatch(
-      {
-        stats::nls(
-          y ~ amplitude * exp(-(x - mu)^2 / (2 * sigma^2)),
-          data = data.frame(x = x, y = y),
-          start = list(amplitude = y_max, mu = x_max, sigma = start_sigma),
-          control = stats::nls.control(maxiter = 100, warnOnly = TRUE)
-        )
-      },
+      stats::nls(
+        y ~ amplitude * exp(-(x - mu)^2 / (2 * sigma^2)),
+        data = data.frame(x = x, y = y / y_max),
+        start = list(amplitude = 1, mu = x_max, sigma = start_sigma),
+        control = stats::nls.control(maxiter = 100, scaleOffset = 1e-6)
+      ),
       error = function(e) NULL
     )
 
@@ -589,7 +591,8 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
       cli::cli_warn(
         "Gaussian fit failed; using FWHM method instead."
       )
-      sigma <- fwhm / 2.355
+      sigma <- start_sigma
+      method <- "fwhm"
     }
     tau <- NA_real_
   }
@@ -664,17 +667,17 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
   }
 
   # Ensure non-negative (physical constraint for concentration)
-  n_negative <- sum(corrected < 0, na.rm = TRUE)
-  if (n_negative > 0) {
-    pct_negative <- round(100 * n_negative / length(corrected), 1)
-    if (pct_negative > 5) {
-      cli::cli_warn(
-        c(
-          "Clipped {n_negative} negative values ({pct_negative}% of points).",
-          "i" = "This may indicate over-correction. Consider reducing sigma or damping."
-        )
+  # Judge clipping by area. Tails around zero can hold most of the points and
+  # almost none of the signal.
+  clipped_area <- -sum(corrected[corrected < 0], na.rm = TRUE)
+  if (clipped_area > 0.01 * abs(original_area)) {
+    pct_clipped <- signif(100 * clipped_area / abs(original_area), 2)
+    cli::cli_warn(
+      c(
+        "Clipped negative values equal to {pct_clipped}% of the peak area.",
+        "i" = "This may indicate over-correction or amplified noise. Consider reducing sigma or damping."
       )
-    }
+    )
   }
   corrected[corrected < 0] <- 0
 
