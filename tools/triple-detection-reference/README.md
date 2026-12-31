@@ -79,3 +79,101 @@ viscosity or recovered mass of the standards had been.
 
 **If a comparison misses its limit**, it is reported as a miss, and neither the
 calculation nor the limit is changed to rescue it.
+
+## Result
+
+Run on 31 December 2026. Every comparison with a limit is inside it, and nothing
+in the calculation changed afterward.
+
+**A and B. Dextran, calibrated on the pullulan of the same night**
+
+| Session | Mw (g/mol) | Against OMNISEC | Against nominal | Intrinsic viscosity (dL/g) | Against OMNISEC |
+|---|---|---|---|---|---|
+| 12 Sep 2017 | 71,249 | +0.5% | +4.8% | 0.263 | −1.2% |
+| 21 Feb 2018 | 66,233 | +0.6% | −2.6% | 0.267 | +0.7% |
+| 20 Mar 2018 | 67,263 | +1.9% | −1.1% | 0.257 | −1.6% |
+| 27 Mar 2018 | 66,757 | −0.1% | −1.8% | 0.260 | −0.7% |
+
+**C. The 2017 pullulan with constants from February 2018**
+
+73,100 g/mol against the assigned 72,812, a difference of +0.4%.
+
+**Reported without a limit**
+
+| Session | Mn against OMNISEC | Dispersity against OMNISEC | Recovered mass | OMNISEC |
+|---|---|---|---|---|
+| 12 Sep 2017 | +3.6% | −3.0% | 93.0% | 92.7% |
+| 21 Feb 2018 | +7.1% | −6.0% | 66.3% | 66.7% |
+| 20 Mar 2018 | +7.5% | −5.2% | 88.4% | 88.5% |
+| 27 Mar 2018 | +6.2% | −5.9% | 107.7% | 107.6% |
+
+Across the four sessions Mw varies by 3.4% and intrinsic viscosity by 1.7%
+(coefficients of variation). OMNISEC's own results vary by 3.5% and 1.0%.
+
+What to make of it:
+
+- Mw and intrinsic viscosity depend on whole-peak areas, and they agree well. Mn
+  and dispersity depend on the ends of the peak and on how each program treats
+  broadening. There the package gives a narrower distribution than OMNISEC, for
+  a reason not yet examined.
+- Only two thirds of the dextran was recovered on 21 February 2018. OMNISEC finds
+  the same, so the loss is in the injection or the recorded concentration. Mw
+  does not depend on it, because light scattering and refractive index lose the
+  same share.
+- The package warned once per run that negative concentration readings were
+  clipped to zero. They lie at the edges of the window.
+- Peak areas taken without `measure.sec`, with the same baseline and windows, give
+  Mw within 1% and intrinsic viscosity within 1% of the package.
+- Taking 0.4 or 0.6 for the column slope, or 670 nm for the laser, changes Mw and
+  intrinsic viscosity by less than 0.05%.
+
+The first three sessions were calculated before OMNISEC's results were read. The
+fourth was still downloading at that point, so its OMNISEC result was seen first.
+
+## What this covers
+
+- One laboratory and one OMNISEC system over six months, two column sets, one
+  aqueous buffer, and polysaccharides from 53,000 to 73,000 g/mol.
+- `step_sec_viscometer()`, `measure_sec_detector_calibration()`, detector delay
+  and broadening, `step_sec_ri()`, `step_sec_triple_detection()` at 90 degrees,
+  and `step_sec_mw_averages()`.
+
+It does not cover:
+
+- a test polymer with a certificate at hand
+- the low angle, or large molecules: the size correction is at most 5% in any
+  slice of these samples
+- organic solvents, or highly branched and very broad polymers
+- exports from OMNISEC v11 or later, or triple detection exports from ASTRA
+
+## Run it again
+
+```sh
+Rscript tools/triple-detection-reference/compare.R results.csv
+```
+
+The script stops with an error if a comparison is outside its limit. CI runs it on
+every pull request.
+
+`data/` holds OMNISEC's filtered signals from 12.0 to 20.1 mL, before any
+correction. `extract.py` reads them from the archives with the Python standard
+library:
+
+| Archive | Session | SHA-256 |
+|---|---|---|
+| `Table 6 - pectin source data.OmnisecArchiveV20` | 12 Sep 2017 | `0162937f359ec9a3898deca33c8c9def0b78957e4af38fe3331aee333c8e5f10` |
+| `Table 6 - fibersol-2 source data.OmnisecArchiveV20` | 21 Feb 2018 | `219b530e8db70f3be50771355edbf4a4d145cbb40757d6fde35cae79aebb3854` |
+| `Table 4 - source data 1.OmnisecArchiveV20` | 20 Mar 2018 | `212a9e12b9eb186e2d1fe92b1228987001ebe5cb5414a1cbbaeb3063852a1bbc` |
+| `Table 7 - source data 1.OmnisecArchiveV20` | 27 Mar 2018 | `b08cbf349d405954ebb5a12573eb7a9cefd32c5d2cc36968dffbc5aa1fa539fe` |
+
+The format is not documented. The reader was checked against the spreadsheet the
+authors published for the Fibersol-2 run. Refractive index and both light
+scattering signals match to the last printed digit. Differential pressure
+differs by up to 0.24, on a peak of about 40 for the standards.
+
+`omnisec.csv` holds results stored in `ChromeData.xml` in each archive, under
+number codes: 1 is Mn, 2 Mw, 5 intrinsic viscosity, 10 dispersity and 15
+recovered mass. Codes 2 and 10 return the paper's values for pectin and
+Fibersol-2 (table 6), and code 5 returns the assigned value of each pullulan.
+Codes 1 and 15 are inferred: Mw divided by code 1 is the dispersity, and code 15
+follows from the refractive index areas and injected masses.

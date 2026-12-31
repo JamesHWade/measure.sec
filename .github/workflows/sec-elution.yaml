@@ -44,6 +44,10 @@ jobs:
           Rscript "$RUNNER_TEMP/qualification tools/sec-elution/qualify.R" "$RUNNER_TEMP/sec elution copied"
           python3 "$RUNNER_TEMP/qualification tools/sec-elution/verify.py" "$RUNNER_TEMP/sec elution copied"
 
+      - name: Compare triple detection with measured dextran
+        run: |
+          Rscript tools/triple-detection-reference/compare.R "$RUNNER_TEMP/triple-detection-reference.csv"
+
       - name: Replay shipped fixtures and qualify calibration and delay
         run: |
           Rscript tools/fixture-qualification/standards.R . "$RUNNER_TEMP/sec-fixtures"
@@ -58,4 +62,5 @@ jobs:
             ${{ runner.temp }}/sec-fixtures
             ${{ runner.temp }}/sec-elution
             ${{ runner.temp }}/sec elution copied
+            ${{ runner.temp }}/triple-detection-reference.csv
           if-no-files-found: ignore

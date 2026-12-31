@@ -19,6 +19,11 @@
   signals only, and a partial `specs` list keeps the defaults for the rest
   (#157).
 
+* Triple detection has been compared with measured data. For dextran runs from
+  four sessions on an OMNISEC system, each calibrated on a pullulan injected the
+  same night, Mw was within 2% and intrinsic viscosity within 1.6% of OMNISEC's
+  own results (#123).
+
 * `step_sec_triple_detection()` reports the molecular weight from each scattering
   angle (`mw_by_angle` in the summary) and warns when they differ by more than
   10%. `step_sec_viscometer()` warns when its two pressures cannot be in the same
