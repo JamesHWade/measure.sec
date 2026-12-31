@@ -10,7 +10,7 @@ suppressPackageStartupMessages({
 })
 
 args <- commandArgs()
-script <- sub("^--file=", "", grep("^--file=", args, value = TRUE))
+script <- sub("^--file=", "", args[startsWith(args, "--file=")])
 folder <- dirname(normalizePath(script))
 output <- commandArgs(trailingOnly = TRUE)
 
@@ -67,7 +67,7 @@ calibration <- measure_sec_detector_calibration(
 print(calibration)
 
 measure_run <- function(run) {
-  warnings <- character()
+  seen <- new.env()
   shift <- run$ls_to_ri_ml
   window <- c(run$window_start_min, run$window_end_min) * flow_rate + shift
   result <- withCallingHandlers(
@@ -105,7 +105,7 @@ measure_run <- function(run) {
       bake(new_data = NULL),
     warning = function(w) {
       text <- cli::ansi_strip(conditionMessage(w))
-      warnings <<- c(warnings, strsplit(text, "\n")[[1]][1])
+      seen$warnings <- c(seen$warnings, strsplit(text, "\n")[[1]][1])
       invokeRestart("muffleWarning")
     }
   )
@@ -116,7 +116,7 @@ measure_run <- function(run) {
     mw = result$mw_mw,
     residual_pct = 100 * (result$mw_mw / run$expected_mw - 1),
     dispersity = result$mw_dispersity,
-    flags = paste(unique(warnings), collapse = "; ")
+    flags = paste(unique(seen$warnings), collapse = "; ")
   )
 }
 
