@@ -725,6 +725,25 @@ test_that("integral method recovers a known curve at any sample spacing", {
   }
 })
 
+test_that("names on the known averages do not reach the coefficients", {
+  standard <- create_known_standard(function(volume) 10 - 0.35 * volume, 0.05)
+  standard$mn <- c(Mn = standard$mn)
+  standard$mw <- c(Mw = standard$mw)
+
+  for (fit_type in c("linear", "quadratic")) {
+    coefs <- fit_known_standard(
+      standard,
+      fit_type = fit_type,
+      method = "integral",
+      reference_mwd = standard$reference
+    )
+    expect_named(
+      coefs,
+      c("intercept", "slope", "quadratic")[seq_along(coefs)]
+    )
+  }
+})
+
 test_that("linear Hamielec and integral fits recover a known line", {
   log_mw_at <- function(volume) 10 - 0.35 * volume
   standard <- create_known_standard(log_mw_at, spacing = 0.05)

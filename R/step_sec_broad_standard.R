@@ -613,6 +613,8 @@ step_sec_broad_standard_new <- function(
 #' Convert polynomial coefficients from (V - center) / half_width back to V
 #' @noRd
 .unscale_coefficients <- function(params, center, half_width) {
+  # Named averages pass their names on to the starting values
+  params <- unname(params)
   slope <- params[2] / half_width
   if (length(params) == 2) {
     return(c(intercept = params[1] - slope * center, slope = slope))
