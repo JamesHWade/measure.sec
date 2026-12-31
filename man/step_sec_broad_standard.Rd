@@ -109,7 +109,8 @@ calibration relationship:
 
 The algorithm simultaneously optimizes coefficients C1 and C2 using
 Nelder-Mead optimization to minimize the squared relative errors between
-calculated and known Mn and Mw values.
+calculated and known Mn and Mw values. Both methods assume that molecular
+weight falls as elution volume rises, so C2 is always negative.
 
 Two averages can fix two coefficients. A quadratic curve has three, so many
 different curves would match Mn and Mw equally well, and this combination is

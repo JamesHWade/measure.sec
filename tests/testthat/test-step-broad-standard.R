@@ -241,28 +241,27 @@ test_that("step_sec_broad_standard produces reasonable diagnostics", {
   expect_equal(diag$known_dispersity, 150000 / 50000) # 3.0
 })
 
-test_that("step_sec_broad_standard warns on poor fit", {
-  skip_if_not_installed("measure")
+test_that("a narrow peak with a high dispersity is matched", {
+  # A line can match any two averages. The slope is from a root finder, because
+  # the dispersity depends on the slope alone.
+  time <- seq(14.5, 15.5, by = 0.01)
+  signal <- dnorm(time, mean = 15, sd = 0.1)
 
-  test_data <- create_test_sec_data()
-
-  # Create a very narrow standard that won't fit well with given Mn/Mw
-  narrow_std <- data.frame(
-    time = seq(14.5, 15.5, by = 0.01),
-    signal = dnorm(seq(14.5, 15.5, by = 0.01), mean = 15, sd = 0.1)
+  expect_no_warning(
+    fit <- .fit_hamielec(time, signal, 10000, 500000, NULL)
   )
+  expect_equal(fit$coefficients[["slope"]], -9.650842, tolerance = 1e-4)
+  expect_equal(fit$diagnostics$calculated_mn, 10000, tolerance = 1e-3)
+  expect_equal(fit$diagnostics$calculated_mw, 500000, tolerance = 1e-3)
+})
 
-  rec <- recipes::recipe(~., data = test_data) |>
-    step_sec_broad_standard(
-      broad_standard = narrow_std,
-      known_mn = 10000,
-      known_mw = 500000, # Very high dispersity
-      extrapolation = "none"
-    )
+test_that("a fit that misses the known averages gives a warning", {
+  broad_std <- create_broad_standard(mn = 50000, mw = 150000)
+  # So far from the answer that the optimizer gets stuck
+  local_mocked_bindings(.broad_standard_start = function(...) c(20, 0))
 
-  # Should warn about poor fit
   expect_warning(
-    recipes::prep(rec),
+    .fit_hamielec(broad_std$time, broad_std$signal, 50000, 150000, NULL),
     ">5% error"
   )
 })
@@ -760,6 +759,35 @@ test_that("linear Hamielec and integral fits recover a known line", {
   for (coefs in list(hamielec, integral)) {
     fitted <- coefs["intercept"] + coefs["slope"] * volume
     expect_lt(max(abs(10^(fitted - log_mw_at(volume)) - 1)), 0.01)
+  }
+})
+
+test_that("the fitted line falls for narrow and broad standards", {
+  # A symmetric peak gives the same Mn and Mw for a rising line. The slopes give
+  # dispersities of 1.05, 1.2, 1.5 and 3.
+  volume <- seq(11, 17, by = 0.5)
+
+  for (slope in c(-0.1, -0.2, -0.28, -0.45)) {
+    log_mw_at <- function(volume) 5 + slope * (volume - 14)
+    standard <- create_known_standard(log_mw_at, spacing = 0.05)
+    fits <- list(
+      fit_known_standard(standard),
+      fit_known_standard(
+        standard,
+        method = "integral",
+        reference_mwd = standard$reference
+      ),
+      fit_known_standard(
+        standard,
+        fit_type = "quadratic",
+        method = "integral",
+        reference_mwd = standard$reference
+      )
+    )
+    for (coefs in fits) {
+      fitted <- outer(volume, seq_along(coefs) - 1, `^`) %*% coefs
+      expect_lt(max(abs(10^(fitted - log_mw_at(volume)) - 1)), 0.01)
+    }
   }
 })
 

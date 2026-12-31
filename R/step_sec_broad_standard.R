@@ -64,7 +64,8 @@
 #'
 #' The algorithm simultaneously optimizes coefficients C1 and C2 using
 #' Nelder-Mead optimization to minimize the squared relative errors between
-#' calculated and known Mn and Mw values.
+#' calculated and known Mn and Mw values. Both methods assume that molecular
+#' weight falls as elution volume rises, so C2 is always negative.
 #'
 #' Two averages can fix two coefficients. A quadratic curve has three, so many
 #' different curves would match Mn and Mw equally well, and this combination is
@@ -423,6 +424,32 @@ step_sec_broad_standard_new <- function(
   list(mn = mn, mw = mw_calc, dispersity = dispersity)
 }
 
+#' Starting values for a broad standard fit on an axis from -1 to 1
+#'
+#' A peak that is symmetric in volume gives the same Mn and Mw for a line that
+#' rises and one that falls. Larger molecules elute first, so the fit works with
+#' the logarithm of the slope's size, which cannot change sign.
+#'
+#' The start is the exact line for a log-normal polymer. Its ln(M) has variance
+#' ln(Mw / Mn) and a mean halfway between ln(Mn) and ln(Mw).
+#' @noRd
+.broad_standard_start <- function(scaled, signal, known_mn, known_mw) {
+  w <- pmax(signal, 0) / sum(pmax(signal, 0))
+  center <- sum(w * scaled)
+  spread <- sqrt(sum(w * (scaled - center)^2))
+  # A dispersity of exactly 1 would give a flat line
+  dispersity <- max(known_mw / known_mn, 1 + 1e-6)
+  slope <- sqrt(log(dispersity)) / log(10) / spread
+  unname(c(mean(log10(c(known_mn, known_mw))) + slope * center, log(slope)))
+}
+
+#' Turn fitted parameters into polynomial coefficients with a falling slope
+#' @noRd
+.falling_slope <- function(params) {
+  params[2] <- -exp(params[2])
+  params
+}
+
 #' Objective function for Hamielec optimization
 #' @noRd
 .hamielec_objective <- function(
@@ -432,6 +459,7 @@ step_sec_broad_standard_new <- function(
   known_mn,
   known_mw
 ) {
+  params <- .falling_slope(params)
   result <- .calc_mw_from_coefficients(location, signal, params, "linear")
 
   if (is.na(result$mn) || is.na(result$mw)) {
@@ -474,29 +502,16 @@ step_sec_broad_standard_new <- function(
   }
 
   known_dispersity <- known_mw / known_mn
-  known_log_mw <- log10(known_mw)
-  known_log_mn <- log10(known_mn)
 
-  # Initial guess for coefficients
-  # Typical SEC: log(MW) decreases with elution time
-  # Rough estimate: MW range spans calibration range
-  v_range <- range(location)
-  v_mid <- mean(v_range)
-
-  # log10(M) = C1 + C2*V
-  # At v_mid, estimate log10(MW) as average of log10(Mn) and log10(Mw)
-  # This equals log10(geometric_mean(Mn, Mw)), not log10(arithmetic_mean)
-  avg_log_mw <- (known_log_mn + known_log_mw) / 2
-
-  # Slope is typically negative (higher MW elutes first)
-  # Estimate slope from MW range and elution range
-  c2_init <- -(known_log_mw - known_log_mn) / diff(v_range) * 2
-  c1_init <- avg_log_mw - c2_init * v_mid
+  # Fit on an axis scaled to -1..1, as in .fit_integral()
+  v_mid <- mean(range(location))
+  v_half <- diff(range(location)) / 2
+  scaled <- (location - v_mid) / v_half
 
   result <- stats::optim(
-    par = c(c1_init, c2_init),
+    par = .broad_standard_start(scaled, signal, known_mn, known_mw),
     fn = .hamielec_objective,
-    location = location,
+    location = scaled,
     signal = signal,
     known_mn = known_mn,
     known_mw = known_mw,
@@ -504,8 +519,11 @@ step_sec_broad_standard_new <- function(
     control = list(maxit = 1000)
   )
 
-  coefficients <- result$par
-  names(coefficients) <- c("intercept", "slope")
+  coefficients <- .unscale_coefficients(
+    .falling_slope(result$par),
+    v_mid,
+    v_half
+  )
 
   # Calculate final MW values with fitted coefficients
   final_result <- .calc_mw_from_coefficients(
@@ -564,6 +582,8 @@ step_sec_broad_standard_new <- function(
   reference_mwd,
   fit_type
 ) {
+  params <- .falling_slope(params)
+
   # Apply calibration to get log10(MW)
   if (fit_type == "linear") {
     log_mw <- params[1] + params[2] * location
@@ -613,8 +633,6 @@ step_sec_broad_standard_new <- function(
 #' Convert polynomial coefficients from (V - center) / half_width back to V
 #' @noRd
 .unscale_coefficients <- function(params, center, half_width) {
-  # Named averages pass their names on to the starting values
-  params <- unname(params)
   slope <- params[2] / half_width
   if (length(params) == 2) {
     return(c(intercept = params[1] - slope * center, slope = slope))
@@ -662,17 +680,14 @@ step_sec_broad_standard_new <- function(
   reference_mwd <- reference_mwd[ref_ord, ]
 
   known_dispersity <- known_mw / known_mn
-  known_log_mw <- log10(known_mw)
-  known_log_mn <- log10(known_mn)
 
   # Fit on an axis scaled to -1..1. On the elution axis itself the coefficients
   # are so strongly coupled that Nelder-Mead can stop far from the best curve.
   v_mid <- mean(range(location))
   v_half <- diff(range(location)) / 2
+  scaled <- (location - v_mid) / v_half
 
-  # Initial guess: straight line through the averages (same as Hamielec)
-  avg_log_mw <- (known_log_mn + known_log_mw) / 2
-  initial_params <- c(avg_log_mw, -(known_log_mw - known_log_mn))
+  initial_params <- .broad_standard_start(scaled, signal, known_mn, known_mw)
   if (fit_type == "quadratic") {
     initial_params <- c(initial_params, 0)
   }
@@ -680,7 +695,7 @@ step_sec_broad_standard_new <- function(
   result <- stats::optim(
     par = initial_params,
     fn = .integral_objective,
-    location = (location - v_mid) / v_half,
+    location = scaled,
     signal = signal,
     reference_mwd = reference_mwd,
     fit_type = fit_type,
@@ -688,7 +703,11 @@ step_sec_broad_standard_new <- function(
     control = list(maxit = 2000)
   )
 
-  coefficients <- .unscale_coefficients(result$par, v_mid, v_half)
+  coefficients <- .unscale_coefficients(
+    .falling_slope(result$par),
+    v_mid,
+    v_half
+  )
 
   # Calculate final MW values with fitted coefficients
   final_result <- .calc_mw_from_coefficients(
