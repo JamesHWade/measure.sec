@@ -20,6 +20,8 @@ mass normalization, delay correction, missing samples and serialization. It
 does not establish detector calibration, actual flow accuracy, sample
 recovery, baseline suitability or instrument performance. Every declared
 value below is for software qualification, not a recommended method setting.
+The [last section](#compare-with-measured-proteins) compares one detector route
+with measured proteins of known molecular weight.
 
 ## Check signed RI conversion before normalization
 
@@ -676,3 +678,34 @@ The last molecular-weight point is `NA` because the positive delay requests a
 target value beyond the supported RI range. The scattering curve and location
 vectors remain unchanged, and the unit tag survives the delay operation for
 the downstream LALS calculation.
+
+## Compare with measured proteins
+
+The checks above use synthetic signals. This one uses measured runs from the
+[Small Angle Scattering Biological Data Bank](https://www.sasbdb.org/), collected
+by [Graewert et al. (2020)](https://doi.org/10.3390/cryst10110975) on one day
+with a refractive index detector and a three-angle light scattering detector.
+
+The BSA monomer calibrated the detectors through
+`measure_sec_detector_calibration()`. The other four proteins were then measured
+with those constants. Their reference molecular weights follow from their amino
+acid sequences.
+
+| Protein | Reference (g/mol) | Measured Mw (g/mol) | Difference |
+|---|---|---|---|
+| Carbonic anhydrase | 29,113 | 29,606 | +1.7% |
+| BSA dimer | 132,864 | 132,820 | −0.03% |
+| Alcohol dehydrogenase | 147,396 | 146,420 | −0.7% |
+| Apoferritin | 479,448 | 486,122 | +1.4% |
+
+All four are within 5%, the accuracy
+[Folta-Stogniew and Williams (1999)](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2291588/)
+reported for 14 proteins measured the same way. That limit and the calculation
+were written down before the comparison was run. The steps gave no warnings.
+
+This supports molecular weights measured relative to a known protein, in aqueous
+buffer, from 29 to 479 kDa, on one instrument. It does not test detector
+constants taken from the manufacturer, broad polymers, organic solvents,
+viscometers or the angular fit for large molecules. The
+[data, script and full record](https://github.com/JamesHWade/measure.sec/tree/main/tools/mals-reference)
+are in the repository.

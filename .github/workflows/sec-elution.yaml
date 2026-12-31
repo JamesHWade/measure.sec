@@ -50,12 +50,16 @@ jobs:
           Rscript tools/fixture-qualification/unknowns.R . "$RUNNER_TEMP/sec-fixtures"
           Rscript tools/fixture-qualification/delays.R . "$RUNNER_TEMP/sec-fixtures"
 
+      - name: Compare light scattering with measured proteins
+        run: Rscript tools/mals-reference/compare.R "$RUNNER_TEMP/mals-reference.csv"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: sec-elution-${{ github.sha }}
           path: |
             ${{ runner.temp }}/sec-fixtures
+            ${{ runner.temp }}/mals-reference.csv
             ${{ runner.temp }}/sec-elution
             ${{ runner.temp }}/sec elution copied
           if-no-files-found: ignore

@@ -55,3 +55,66 @@ tolerance comes from the 1999 study and was not adjusted to these runs.
 
 **If a run misses the tolerance**, it is reported as a miss, and neither the
 calculation nor the tolerance is changed to rescue it.
+
+## Result
+
+First run of `compare.R`, on 31 December 2026, with nothing changed since.
+
+| Protein | SASBDB entry | Reference (g/mol) | `measure.sec` Mw (g/mol) | Difference |
+|---|---|---|---|---|
+| Carbonic anhydrase | [SASDFP8](https://www.sasbdb.org/data/SASDFP8/) | 29,113 | 29,606 | +1.7% |
+| BSA dimer | [SASDFR8](https://www.sasbdb.org/data/SASDFR8/) | 132,864 | 132,820 | −0.03% |
+| Alcohol dehydrogenase | [SASDFS8](https://www.sasbdb.org/data/SASDFS8/) | 147,396 | 146,420 | −0.7% |
+| Apoferritin | [SASDFN8](https://www.sasbdb.org/data/SASDFN8/) | 479,448 | 486,122 | +1.4% |
+| BSA monomer (calibration) | [SASDFQ8](https://www.sasbdb.org/data/SASDFQ8/) | 66,432 | 66,490 | +0.1% |
+
+All four test proteins are within the declared 5%. The package gave no warnings
+for any run.
+
+A separate calculation without `measure.sec`, from the ratio of whole-peak areas
+at each angle, gave differences between −1.4% and +3.7%.
+
+## What this covers
+
+- One instrument, one day, one aqueous buffer, and proteins from 29 to 479 kDa.
+- `measure_sec_detector_calibration()`, detector delay and broadening,
+  `step_sec_ri()`, `step_sec_mals()` and `step_sec_mw_averages()`.
+- Molecular weight relative to a protein of known mass.
+
+It does not cover:
+
+- a detector constant taken from toluene or from ASTRA
+- the angular fit for large molecules: these proteins are too small for the three
+  angles to differ much
+- radius of gyration, viscosity, broad polymers, organic solvents or 90/7 degree
+  detectors
+- other instruments or laboratories
+
+## Run it again
+
+```sh
+Rscript tools/mals-reference/compare.R results.csv
+```
+
+The script stops with an error if a test protein is outside the tolerance. CI
+runs it on every pull request.
+
+`data/` holds the detector signals between 10 and 35 minutes, before any
+correction. They were extracted from these files, which are in the full archive
+of each entry:
+
+| File | SHA-256 |
+|---|---|
+| `BSA_monomer_SASBDB_S200_Increase_HEPES.afe7` | `0535c3eaa323c72ca7945a88ff825d5ea8882ab2548f1f96a7a4fc4501573a04` |
+| `Carbonic_anhydrase_SASBDB_S75_Increase_HEPES.afe7` | `02f6e1b09ab6534dbae4eb884b31385eec8a65153882c6c539768f38111b2df2` |
+| `BSA_dimers_SASBDB_S200_Increase_HEPES_2.afe7` | `0b20d9c45f92a8a0476908b9fc5170af8544b2960c9312eafe2cd9b7a5f4260f` |
+| `Alcohol_dehydrogenase_SASBDB_S200_Increase_HEPES.afe7` | `fac109b31ee508b4c01b31a95bbed25a89f24f1c91e0ba8f2e9f8292a2b46c28` |
+| `Apoferritin_SASBDB_S200_Increase_HEPES_2.afe7` | `e5c8088f325cb8f0ef4e67ae6f9632191e87435b0056a37a5261642e0a1bab62` |
+
+`extract.py` reads one of them with the Python standard library. Its output was
+cut to 10 to 35 minutes and compressed. The original files hold account names,
+so they are not kept here.
+
+```sh
+python3 tools/mals-reference/extract.py BSA_monomer_SASBDB_S200_Increase_HEPES.afe7 bsa_monomer.csv
+```
