@@ -24,6 +24,14 @@
   10%. `step_sec_viscometer()` warns when its two pressures cannot be in the same
   unit.
 
+* `step_sec_band_broadening()` applies the right amount of Tung's correction. It
+  used twice the coefficient, which the default `damping = 0.5` cancelled. The
+  coefficient is now correct and the default is the full correction, so results
+  with default settings do not change. An explicit `damping` now gives half the
+  correction it used to. More `iterations` now approach the true peak; they used
+  to sharpen it without limit. Prep saved recipes again before baking them
+  (#144).
+
 * `measure_branching_index()` counts branch points with the Zimm-Stockmayer
   relation. It used a linear shortcut that gave less than half the branch points
   at g = 0.7, and disagreed with `measure_branching_frequency()`. That function

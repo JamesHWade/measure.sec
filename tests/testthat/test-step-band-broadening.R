@@ -299,6 +299,102 @@ test_that("step_sec_band_broadening works with EMG method", {
   expect_true("ri" %in% names(result))
 })
 
+# -- Known-answer tests for Tung's method --------------------------------------
+
+# Gaussian spreading adds its variance to that of the peak, so a peak with
+# variance 0.64 broadened with sigma = 0.3 has variance 0.64 + 0.09 = 0.73.
+broadened_peak <- function(volume) dnorm(volume, mean = 10, sd = sqrt(0.73))
+
+peak_variance <- function(volume, signal) {
+  weight <- signal / sum(signal)
+  center <- sum(weight * volume)
+  sum(weight * (volume - center)^2)
+}
+
+test_that("step_sec_band_broadening removes the instrumental variance", {
+  # The window ends where the signal is negligible and nothing is clipped
+  volume <- seq(6.5, 13.5, by = 0.01)
+  data <- tibble::tibble(sample_id = "known")
+  data$ri <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = volume, value = broadened_peak(volume))
+  ))
+
+  corrected <- recipes::recipe(~., data = data) |>
+    step_sec_band_broadening(sigma = 0.3) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+
+  expect_equal(
+    peak_variance(volume, corrected$ri[[1]]$value),
+    0.64,
+    tolerance = 2e-3
+  )
+})
+
+test_that("Tung's correction removes the set share of the variance", {
+  for (spacing in c(0.01, 0.1)) {
+    volume <- seq(0, 20, by = spacing)
+    for (damping in c(1, 0.5)) {
+      for (iterations in c(1, 2, 5, 20)) {
+        corrected <- .tung_correction(
+          broadened_peak(volume),
+          sigma = 0.3,
+          dx = spacing,
+          iterations = iterations,
+          damping = damping
+        )
+        expect_equal(
+          peak_variance(volume, corrected),
+          0.73 - 0.09 * (1 - (1 - damping)^iterations),
+          tolerance = 1e-5
+        )
+      }
+    }
+  }
+})
+
+test_that("further passes of Tung's method approach the true peak", {
+  volume <- seq(0, 20, by = 0.01)
+  truth <- dnorm(volume, mean = 10, sd = 0.8)
+  largest_error <- function(iterations) {
+    corrected <- .tung_correction(
+      broadened_peak(volume),
+      sigma = 0.3,
+      dx = 0.01,
+      iterations = iterations,
+      damping = 1
+    )
+    max(abs(corrected - truth)) / max(truth)
+  }
+
+  errors <- vapply(c(1, 2, 5, 20), largest_error, numeric(1))
+
+  expect_true(all(diff(errors) < 0))
+  expect_lt(errors[1], 0.01)
+  expect_lt(errors[4], 1e-5)
+})
+
+test_that("broadening leaves a constant offset alone", {
+  expect_equal(.gaussian_broaden(rep(2, 50), sigma = 0.3, dx = 0.1), rep(2, 50))
+})
+
+test_that("default damping depends on the correction that runs", {
+  expect_equal(.default_damping("tung", sigma = 0.1, tau = NULL), 1)
+  expect_equal(.default_damping("emg", sigma = 0.1, tau = 0.05), 0.5)
+  # Without a usable tau the EMG method falls back to Tung's
+  expect_equal(.default_damping("emg", sigma = 0.1, tau = NULL), 1)
+  expect_equal(.default_damping("emg", sigma = 0.1, tau = 0.005), 1)
+})
+
+test_that("tidy reports the damping that was used", {
+  test_data <- create_test_sec_data(create_broadened_peak_data())
+  rec <- recipes::recipe(~., data = test_data) |>
+    step_sec_band_broadening(sigma = 0.1, method = "emg", tau = 0.05)
+
+  expect_equal(recipes::tidy(rec, number = 1)$damping, NA_real_)
+  expect_equal(recipes::tidy(recipes::prep(rec), number = 1)$damping, 0.5)
+})
+
 # -- estimate_sigma tests ------------------------------------------------------
 
 test_that("estimate_sigma works with Gaussian fit method", {
