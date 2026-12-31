@@ -106,6 +106,8 @@ Two formats are supported:
 | RDS | `.rds` | Default. Preserves all R objects exactly |
 | YAML | `.yaml` | Human-readable, good for version control |
 
+YAML files store polynomial coefficients. Save a `"gam"` calibration as `.rds`.
+
 ```{r save-yaml, eval=FALSE}
 # Save as YAML for human readability
 save_sec_calibration(prepped, "calibration.yaml")

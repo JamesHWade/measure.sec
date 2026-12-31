@@ -120,6 +120,12 @@
   `scope = "training"` for one shared window. The step warns when signal reaches
   the end of the trace or when no signal is found.
 
+* `save_sec_calibration()` no longer writes a `"gam"` calibration to YAML, which
+  `load_sec_calibration()` could not read. Use `.rds`. Calibrations loaded from
+  YAML also keep their residual error when the standards name their molecular
+  weights `log_m`, `m`, `mol_weight` or `molecular_weight`. The uncertainty of
+  the averages calculated from them was wrong (#145).
+
 * RI, UV and mass-normalized concentration curves now declare their quantity
   and unit for use in measure recipes. A smoothed concentration can feed a
   scattering calculation directly. A curve divided by its peak height is

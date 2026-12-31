@@ -159,6 +159,112 @@ test_that("save/load roundtrip with YAML format", {
   expect_true(cal$diagnostics$r_squared > 0.99)
 })
 
+# Standards that scatter around a line, so every fit type has a residual error
+scattered_standards <- function() {
+  volume <- seq(10, 20, length.out = 9)
+  data.frame(
+    volume = volume,
+    log_mw = 7.5 - 0.25 * volume + 0.004 * c(1, -2, 0, 2, -1, 1, -1, 2, -2)
+  )
+}
+
+prep_calibration <- function(...) {
+  volume <- seq(10, 20, by = 0.1)
+  data <- tibble::tibble(sample_id = "sample")
+  data$ri <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = volume, value = dnorm(volume, 15, 1))
+  ))
+  suppressMessages(
+    recipes::recipe(~., data = data) |>
+      step_sec_conventional_cal(measures = "ri", ...) |>
+      recipes::prep()
+  )
+}
+
+save_and_load <- function(prepped, extension) {
+  file <- withr::local_tempfile(fileext = extension)
+  suppressMessages({
+    save_sec_calibration(prepped, file)
+    load_sec_calibration(file)
+  })
+}
+
+expect_same_calibration <- function(loaded, original) {
+  reused <- prep_calibration(calibration = loaded)
+  log_mw <- function(x) recipes::bake(x, new_data = NULL)$mw[[1]]$value
+  expect_equal(log_mw(reused), log_mw(original), tolerance = 1e-6)
+  expect_equal(
+    stats::sigma(reused$steps[[1]]$calibration_fit),
+    stats::sigma(original$steps[[1]]$calibration_fit),
+    tolerance = 1e-3
+  )
+}
+
+test_that("every fit type gives the same molecular weights after a round trip", {
+  skip_if_not_installed("yaml")
+  skip_if_not_installed("mgcv")
+
+  polynomial <- c("linear", "quadratic", "cubic", "fifth")
+  formats <- list(.rds = c(polynomial, "gam"), .yaml = polynomial)
+
+  for (extension in names(formats)) {
+    for (fit_type in formats[[extension]]) {
+      original <- prep_calibration(
+        standards = scattered_standards(),
+        fit_type = fit_type
+      )
+      loaded <- save_and_load(original, extension)
+      expect_equal(loaded$fit_type, fit_type)
+      expect_same_calibration(loaded, original)
+    }
+  }
+})
+
+test_that("YAML keeps the residual error for any molecular weight column", {
+  skip_if_not_installed("yaml")
+
+  standards <- scattered_standards()
+  columns <- list(
+    mw = 10^standards$log_mw,
+    log_m = standards$log_mw,
+    m = 10^standards$log_mw,
+    mol_weight = 10^standards$log_mw,
+    molecular_weight = 10^standards$log_mw
+  )
+  for (name in names(columns)) {
+    named <- data.frame(name = letters[1:9], volume = standards$volume)
+    named[[name]] <- columns[[name]]
+    original <- prep_calibration(standards = named, fit_type = "linear")
+    expect_same_calibration(save_and_load(original, ".yaml"), original)
+  }
+})
+
+test_that("a GAM calibration is refused as YAML before a file is written", {
+  skip_if_not_installed("yaml")
+  skip_if_not_installed("mgcv")
+
+  prepped <- prep_calibration(
+    standards = scattered_standards(),
+    fit_type = "gam"
+  )
+  for (extension in c(".yaml", ".yml")) {
+    file <- withr::local_tempfile(fileext = extension)
+    expect_error(save_sec_calibration(prepped, file), "cannot be saved as YAML")
+    expect_false(file.exists(file))
+  }
+})
+
+test_that("a YAML file written from a GAM by an earlier version is explained", {
+  skip_if_not_installed("yaml")
+
+  file <- withr::local_tempfile(fileext = ".yaml")
+  yaml::write_yaml(
+    list(sec_calibration = list(fit_type = "gam", degree = NULL)),
+    file
+  )
+  expect_error(load_sec_calibration(file), "does not hold the fitted curve")
+})
+
 test_that("step_sec_conventional_cal accepts pre-loaded calibration", {
   skip_if_not_installed("measure")
 
