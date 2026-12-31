@@ -24,11 +24,12 @@
 #' @param tau Exponential time constant for EMG method. If `NULL` with EMG
 
 #'   method, estimated from `calibration_peak`.
-#' @param iterations Number of iterations for iterative correction. Default is 1
-#'   for Tung's method (single pass). Higher values may improve correction but
-#'   can introduce instability.
-#' @param damping Damping factor (0-1) to prevent over-correction and
-#'   instability. Default is 0.5. Lower values are more conservative.
+#' @param iterations Number of passes. Default is 1. Further passes of Tung's
+#'   method remove the error left by the first one, and amplify noise. See
+#'   Details.
+#' @param damping Fraction of the correction to apply in each pass, above 0 and
+#'   up to 1. If `NULL` (default), uses 1 (the full correction) for Tung's method
+#'   and 0.5 for the EMG method.
 #' @param role Role for generated columns.
 #' @param trained Logical indicating if the step has been trained.
 #' @param skip Logical. Should the step be skipped when baking?
@@ -57,8 +58,21 @@
 #' \deqn{F(V) = \int W(V') G(V - V') dV'}
 #'
 #' where G is a Gaussian spreading function with standard deviation sigma.
-#' Tung's linear correction approximates:
-#' \deqn{W(V) \approx F(V) - \sigma^2 \frac{d^2 F(V)}{dV^2}}
+#' Tung's linear correction keeps the first two terms of the expansion of this
+#' integral:
+#' \deqn{W(V) \approx F(V) - \frac{\sigma^2}{2} \frac{d^2 F(V)}{dV^2}}
+#'
+#' This removes exactly \eqn{\sigma^2} from the peak variance. The peak shape is
+#' approximate, and the approximation is good when sigma is small compared with
+#' the peak width.
+#'
+#' With `iterations > 1`, each further pass broadens the current estimate with G,
+#' compares it with the observed chromatogram and adds the difference. The
+#' estimate then approaches the signal that G would broaden into the observed
+#' one, and the peak variance stays correct. Every pass also adds noise, so use
+#' the fewest that change the result. `damping` below 1 applies only part of the
+#' correction: after `n` passes, `1 - (1 - damping)^n` of the variance has been
+#' removed.
 #'
 #' **EMG Method**:
 #'
@@ -77,6 +91,9 @@
 #'   \item Large corrections (> 50% change in peak width) may indicate
 #'     unreliable sigma or poor chromatographic conditions
 #'   \item This step preserves the area under the curve (mass conservation)
+#'   \item Tung's method uses a second derivative, which amplifies noise by about
+#'     `1.2 * (sigma / spacing)^2` when neighbouring readings are independent.
+#'     Smooth a noisy trace first
 #' }
 #'
 #' @references
@@ -116,7 +133,7 @@ step_sec_band_broadening <- function(
   calibration_peak = NULL,
   tau = NULL,
   iterations = 1,
-  damping = 0.5,
+  damping = NULL,
   role = NA,
   trained = FALSE,
 
@@ -146,7 +163,10 @@ step_sec_band_broadening <- function(
     cli::cli_abort("{.arg iterations} must be a positive integer.")
   }
 
-  if (!is.numeric(damping) || damping <= 0 || damping > 1) {
+  if (
+    !is.null(damping) &&
+      (!is.numeric(damping) || damping <= 0 || damping > 1)
+  ) {
     cli::cli_abort("{.arg damping} must be between 0 and 1.")
   }
 
@@ -265,7 +285,8 @@ prep.step_sec_band_broadening <- function(x, training, info = NULL, ...) {
     calibration_peak = x$calibration_peak,
     tau = x$tau,
     iterations = x$iterations,
-    damping = x$damping,
+    damping = x$damping %||%
+      .default_damping(x$method, estimated_sigma, estimated_tau),
     estimated_sigma = estimated_sigma,
     estimated_tau = estimated_tau,
     role = x$role,
@@ -350,7 +371,7 @@ tidy.step_sec_band_broadening <- function(x, ...) {
     sigma = x$estimated_sigma %||% x$sigma %||% NA_real_,
     tau = x$estimated_tau %||% x$tau %||% NA_real_,
     iterations = x$iterations,
-    damping = x$damping,
+    damping = x$damping %||% NA_real_,
     id = x$id
   )
 }
@@ -660,42 +681,63 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
   corrected
 }
 
+#' Whether the EMG method has a usable exponential time constant
+#'
+#' Without one the correction falls back to Tung's method.
+#' @noRd
+.has_usable_tau <- function(sigma, tau) {
+  !is.null(tau) && !is.na(tau) && tau >= sigma * 0.1
+}
+
+#' Damping for the correction that will run
+#' @noRd
+.default_damping <- function(method, sigma, tau) {
+  if (method == "emg" && .has_usable_tau(sigma, tau)) 0.5 else 1
+}
+
 #' Tung's linear correction method
+#'
+#' The first pass is the second-order expansion. Repeating it would subtract the
+#' broadening again from a signal that no longer has it, so later passes add back
+#' what the current estimate, once broadened, fails to explain (Van Cittert).
 #' @noRd
 .tung_correction <- function(value, sigma, dx, iterations, damping) {
-  corrected <- value
+  n <- length(value)
 
-  for (iter in seq_len(iterations)) {
-    # Calculate second derivative using central differences
-    n <- length(corrected)
-    d2y <- numeric(n)
+  # Central differences, one-sided at the ends
+  d2y <- diff(value, differences = 2) / dx^2
+  d2y <- c(d2y[1], d2y, d2y[n - 2])
 
-    # Central difference for interior points
-    for (i in seq(2, n - 1)) {
-      d2y[i] <- (corrected[i + 1] - 2 * corrected[i] + corrected[i - 1]) / dx^2
-    }
+  corrected <- value - damping * (sigma^2 / 2) * d2y
 
-    # Forward/backward difference for endpoints
-    if (n >= 3) {
-      d2y[1] <- (corrected[3] - 2 * corrected[2] + corrected[1]) / dx^2
-      d2y[n] <- (corrected[n] - 2 * corrected[n - 1] + corrected[n - 2]) / dx^2
-    }
-
-    # Tung's correction: W(V) = F(V) - sigma^2 * d2F/dV2
-    correction <- sigma^2 * d2y
-
-    # Apply with damping
-    corrected <- corrected - damping * correction
+  for (iter in seq_len(iterations - 1)) {
+    unexplained <- value - .gaussian_broaden(corrected, sigma, dx)
+    corrected <- corrected + damping * unexplained
   }
 
   corrected
+}
+
+#' Broaden a signal with a Gaussian of standard deviation sigma
+#'
+#' The ends are extended with their own values, so a constant offset is unchanged.
+#' @noRd
+.gaussian_broaden <- function(value, sigma, dx) {
+  half <- ceiling(6 * sigma / dx)
+  kernel <- stats::dnorm(seq(-half, half) * dx, sd = sigma)
+  kernel <- kernel / sum(kernel)
+
+  n <- length(value)
+  padded <- c(rep(value[1], half), value, rep(value[n], half))
+  broadened <- stats::filter(padded, kernel, sides = 2)
+  as.numeric(broadened)[seq(half + 1, half + n)]
 }
 
 #' EMG (Exponentially Modified Gaussian) correction
 #' @noRd
 .emg_correction <- function(value, sigma, tau, dx, iterations, damping) {
   # If tau is not available or very small, fall back to Tung's method
-  if (is.null(tau) || is.na(tau) || tau < sigma * 0.1) {
+  if (!.has_usable_tau(sigma, tau)) {
     cli::cli_warn(
       c(
         "EMG method requested but tau is unavailable or too small.",
