@@ -263,6 +263,39 @@ test_that("measure_branching_frequency handles star_f with arms parameter", {
   expect_equal(bf_star6$branches_per_molecule[1], 1)
 })
 
+test_that("a missing g gives a missing branch count for every architecture", {
+  # Branch counts at g = 0.5. For a comb, 3 * (1 / 0.5 - 1) / 2 = 1.5.
+  expected <- c(star_3 = 1, star_4 = 1, star_f = 1, comb = 1.5)
+  g <- c(0.5, NA)
+
+  for (architecture in c("random", names(expected))) {
+    expect_warning(
+      result <- measure_branching_frequency(
+        g,
+        architecture = architecture,
+        arms = 4,
+        mw = c(1e5, 1e5)
+      ),
+      "1 g value could not be converted"
+    )
+    expect_identical(is.na(result$branches_per_molecule), c(FALSE, TRUE))
+    expect_identical(is.na(result$branch_density), c(FALSE, TRUE))
+    if (architecture != "random") {
+      expect_equal(result$branches_per_molecule[1], expected[[architecture]])
+    }
+  }
+})
+
+test_that("star_f separates stars from linear polymers by g", {
+  # A 4-arm star has g = (3 * 4 - 2) / 4^2 = 0.625
+  result <- measure_branching_frequency(
+    c(0.3, 0.6, 0.7, 0.8, 1),
+    architecture = "star_f",
+    arms = 4
+  )
+  expect_equal(result$branches_per_molecule, c(1, 1, 1, 0, 0))
+})
+
 test_that("measure_branching_frequency validates arms parameter", {
   expect_error(
     measure_branching_frequency(0.5, architecture = "star_f", arms = 2),

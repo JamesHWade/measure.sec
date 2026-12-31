@@ -32,7 +32,8 @@ calculating total branches in sample.}
 A data frame of class \code{branching_frequency} containing:
 \describe{
 \item{g}{Input branching ratio}
-\item{branches_per_molecule}{Estimated branch points per molecule}
+\item{branches_per_molecule}{Estimated branch points per molecule, \code{NA}
+with a warning where \code{g} is missing}
 \item{branch_density}{Branches per unit MW (if \code{mw} provided)}
 }
 }
