@@ -332,14 +332,20 @@ prep.step_sec_flow_marker <- function(x, training, info = NULL, ...) {
 
   value <- .sec_without_spikes(value)
 
-  curvature <- lapply(half_widths, function(half) {
+  weights <- lapply(half_widths, function(half) {
     offset <- seq(-half, half)
     weight <- mean(offset^2) - offset^2
-    weight <- 2 * weight / abs(sum(weight * offset^2))
+    2 * weight / abs(sum(weight * offset^2))
+  })
+  curvature <- lapply(weights, function(weight) {
     as.numeric(stats::filter(value, weight, sides = 2))
   })
-  score <- lapply(curvature, function(bend) {
+  noise <- .sec_noise_sd(value)
+  score <- Map(curvature, weights, f = function(bend, weight) {
     scatter <- stats::mad(bend, na.rm = TRUE)
+    if (.sec_peak_fills_trace(bend, eligible, length(weight))) {
+      scatter <- min(scatter, noise * sqrt(sum(weight^2)))
+    }
     # Rounding error in a noise-free trace is not a peak
     bend / max(scatter, 1e-9 * max(abs(bend), na.rm = TRUE))
   })
@@ -396,6 +402,32 @@ prep.step_sec_flow_marker <- function(x, training, info = NULL, ...) {
   }
   position <- location[peak] + shift * (location[2] - location[1])
   min(max(position, min(location[eligible])), max(location[eligible]))
+}
+
+#' Whether the sharpest peak covers too much of the trace to judge the noise
+#'
+#' A peak bends the trace over about seven of its standard deviations, and curves
+#' downward over two of them. When that is most of the trace, as after cropping
+#' close to the marker, the usual curvature is the peak's own.
+#'
+#' The downward part must be wider than the window, because noise rarely bends
+#' further than that. A hump or wave in the baseline is ruled out in two ways:
+#' the downward part must end on both sides within the trace, and it must be
+#' narrower than half the eligible region.
+#' @noRd
+.sec_peak_fills_trace <- function(bend, eligible, window) {
+  known <- !is.na(bend)
+  bend <- bend[known]
+  runs <- rle(bend > 0)
+  run <- rep(seq_along(runs$lengths), runs$lengths)
+  peak <- run[which.max(ifelse(eligible[known], bend, -Inf))]
+  downward <- runs$lengths[peak]
+  peak > 1 &&
+    peak < length(runs$lengths) &&
+    runs$values[peak] &&
+    downward > window &&
+    downward > length(eligible) / 6 &&
+    downward < sum(eligible) / 2
 }
 
 #' @export

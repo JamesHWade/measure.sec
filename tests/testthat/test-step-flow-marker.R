@@ -396,6 +396,33 @@ test_that("a peak outside marker_range is never the marker", {
 
 # -- print method --------------------------------------------------------------
 
+test_that("a trace cropped close to the marker still gives its position", {
+  detect <- function(reach, noise = 0) {
+    volume <- seq(19 - reach, 19 + reach, by = 0.02)
+    signal <- exp(-(volume - 19.1)^2 / (2 * 0.12^2)) +
+      stats::rnorm(length(volume), sd = noise)
+    .detect_flow_marker(volume, signal, marker_range = c(18, 20))
+  }
+
+  # The shortest trace ends 3.3 standard deviations from the marker
+  expect_equal(detect(0.4), 19.1, tolerance = 1e-6)
+  expect_equal(detect(0.6), 19.1, tolerance = 1e-6)
+
+  withr::local_seed(1)
+  noisy <- replicate(50, detect(0.6, noise = 0.01))
+  expect_false(anyNA(noisy))
+  expect_lt(max(abs(noisy - 19.1)), 0.05)
+})
+
+test_that("a baseline hump in a cropped trace is not taken for the marker", {
+  volume <- seq(18, 20, by = 0.02)
+  edge_of_hump <- exp(-(volume - 20)^2 / (2 * 0.5^2))
+  wide_hump <- exp(-(volume - 19)^2 / (2 * 0.8^2))
+
+  expect_true(is.na(.detect_flow_marker(volume, edge_of_hump, c(18, 20))))
+  expect_true(is.na(.detect_flow_marker(volume, wide_hump, c(18, 20))))
+})
+
 test_that("print method works for trained and untrained steps", {
   skip_if_not_installed("measure")
 
