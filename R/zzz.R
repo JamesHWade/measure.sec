@@ -63,6 +63,11 @@
       "preprocessing",
       "Correct inter-detector volume delays"
     ),
+    list(
+      "step_sec_flow_marker",
+      "alignment",
+      "Align elution between runs using a flow marker"
+    ),
 
     # Detector processing
     list("step_sec_ri", "detector", "RI detector with dn/dc handling"),
@@ -174,6 +179,11 @@
       "calibration",
       "Universal calibration using Mark-Houwink"
     ),
+    list(
+      "step_sec_broad_standard",
+      "calibration",
+      "Calibration using one broad standard with known averages"
+    ),
 
     # Peak detection
     list(
@@ -260,7 +270,6 @@
           c(
             "step_sec_baseline",
             "step_sec_band_broadening",
-            "step_sec_broad_standard",
             "step_sec_peaks_detect"
           )
       ) {
@@ -300,6 +309,7 @@
       }
       effect <- switch(
         category,
+        alignment = "align_axis",
         baseline = "baseline_correct",
         calibration = "calibrate_axis",
         peaks = if (identical(step_name, "step_sec_peaks_detect")) {

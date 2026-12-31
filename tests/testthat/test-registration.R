@@ -37,3 +37,25 @@ test_that("SEC steps have correct categories", {
   mw_avg_step <- steps[steps$step_name == "step_sec_mw_averages", ]
   expect_equal(mw_avg_step$category, "calculation")
 })
+
+exported_sec_steps <- function() {
+  grepv("^step_sec_", getNamespaceExports("measure.sec"))
+}
+
+test_that("every exported SEC step is registered exactly once", {
+  registered <- measure::measure_steps(packs = "measure.sec")$step_name
+
+  # There are no deliberate exceptions. Add a new step to .register_sec_steps().
+  expect_setequal(registered, exported_sec_steps())
+  expect_identical(anyDuplicated(registered), 0L)
+})
+
+test_that("reloading the pack does not duplicate entries", {
+  before <- measure::measure_steps(packs = "measure.sec")
+
+  .onLoad(NULL, "measure.sec")
+
+  after <- measure::measure_steps(packs = "measure.sec")
+  expect_identical(sort(after$step_name), sort(before$step_name))
+  expect_identical(sum(measure::measure_packs()$name == "measure.sec"), 1L)
+})

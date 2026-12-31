@@ -139,3 +139,61 @@ test_that("measure.sec registers applicability metadata when measure supports it
     "not_applicable"
   )
 })
+
+test_that("flow marker and broad standard declare what their input needs", {
+  skip_if_not(
+    "include_applicability" %in% names(formals(measure::measure_steps)),
+    "Installed measure does not yet support step applicability metadata"
+  )
+
+  steps <- measure::measure_steps(
+    packs = "measure.sec",
+    include_applicability = TRUE
+  )
+  row_of <- function(step) steps[steps$step_name == step, ]
+  marker <- row_of("step_sec_flow_marker")
+  broad <- row_of("step_sec_broad_standard")
+
+  expect_identical(marker$category, "alignment")
+  expect_identical(marker$applicability[[1]]$effect, "align_axis")
+  expect_identical(broad$category, "calibration")
+  expect_identical(broad$applicability[[1]]$effect, "calibrate_axis")
+
+  status_with <- function(points) {
+    data <- tibble::tibble(id = "s1")
+    data$ri <- measure::new_measure_list(list(
+      measure::new_measure_tbl(seq_len(points), rep(1, points))
+    ))
+    result <- measure::measure_applicable_steps(data, packs = "measure.sec")
+    rlang::set_names(result$status, result$step_name)
+  }
+
+  # A marker peak needs three readings. A calibration converts any number: the
+  # minimum of ten readings applies to the standard, not to the sample.
+  two <- status_with(2)
+  expect_identical(two[["step_sec_flow_marker"]], "not_applicable")
+  expect_identical(two[["step_sec_broad_standard"]], "applicable")
+  expect_identical(status_with(3)[["step_sec_flow_marker"]], "applicable")
+})
+
+test_that("a broad standard calibrates a two-point sample as declared", {
+  volume <- seq(10, 20, by = 0.1)
+  sample <- tibble::tibble(id = "s1")
+  sample$ri <- measure::new_measure_list(list(
+    measure::new_measure_tbl(c(14, 15), c(1, 1))
+  ))
+
+  result <- recipes::recipe(~., data = sample) |>
+    step_sec_broad_standard(
+      broad_standard = data.frame(
+        volume = volume,
+        signal = dnorm(volume, mean = 15, sd = 1)
+      ),
+      known_mn = 50000,
+      known_mw = 100000
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+
+  expect_true(all(is.finite(result$mw[[1]]$value)))
+})
