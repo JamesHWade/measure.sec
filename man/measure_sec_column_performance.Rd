@@ -18,7 +18,8 @@ measure_sec_column_performance(
 \itemize{
 \item \code{retention} or \code{retention_time}: Retention time/volume
 \item \code{mw} or \code{molecular_weight}: Molecular weight
-\item \code{width}: Peak width (optional, for plate calculation)
+\item \code{width}: Peak width at half height, in the same unit as retention
+(optional, for plate count and resolution)
 }}
 
 \item{column_length}{Column length in cm. Default is 30 cm.}
@@ -36,11 +37,12 @@ A list of class \code{sec_column_performance} containing:
 \describe{
 \item{separation_range}{MW range (exclusion limit to total permeation)}
 \item{selectivity}{Slope of log(MW) vs retention (mL^-1)}
-\item{hetp}{Height equivalent to theoretical plate (mm)}
+\item{hetp_mm}{Height equivalent to theoretical plate (mm)}
 \item{plates_per_meter}{Theoretical plates per meter}
 \item{reduced_hetp}{HETP/particle_size (if particle_size provided)}
 \item{peak_capacity}{Estimated peak capacity in separation range}
-\item{resolution_factor}{Resolution per decade of MW}
+\item{resolution_per_decade}{Resolution between two peaks whose molecular
+weights differ tenfold, or \code{NA} without \code{width}}
 }
 }
 \description{
@@ -59,7 +61,15 @@ Optimal h ~ 2-3 for well-packed columns.
 
 \strong{Selectivity (D):}
 \deqn{D = \frac{d \log M}{dV_R}}
-Higher D means better MW resolution.
+Smaller D means better MW resolution, because more volume separates the same
+change in molecular weight.
+
+\strong{Resolution per Decade:}
+\deqn{R_s = \frac{1.18 \, \Delta V}{W_1 + W_2} = \frac{0.59}{D \, \bar{W}}}
+where \eqn{\Delta V = 1 / D} is the retention that separates a tenfold change
+in molecular weight and \eqn{\bar{W}} is the mean half-height width of the
+standards. D is the slope of a straight line through all standards, so the
+value is an average when the calibration is curved.
 
 \strong{Peak Capacity:}
 \deqn{n_c = 1 + \frac{\sqrt{N}}{4} \ln\left(\frac{V_{exclusion}}{V_{total}}\right)}

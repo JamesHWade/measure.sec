@@ -397,6 +397,41 @@ test_that("measure_sec_column_performance calculates plate metrics with width", 
   expect_false(is.na(perf$peak_capacity))
 })
 
+test_that("resolution per decade follows the calibration slope and peak width", {
+  # The deviations cancel in a straight-line fit, so the slope is exact
+  standards <- function(slope, width) {
+    retention <- seq(10, 18, by = 2)
+    log_mw <- 12 - slope * retention + 1e-3 * c(1, -2, 0, 2, -1)
+    data.frame(retention = retention, mw = 10^log_mw, width = width)
+  }
+  resolution <- function(...) {
+    measure_sec_column_performance(standards(...))$resolution_per_decade
+  }
+
+  # By hand: 1.18 * (volume per decade) / (width + width)
+  expect_equal(resolution(slope = 0.2, width = 0.3), 1.18 * 5 / 0.6)
+  expect_equal(resolution(slope = 0.4, width = 0.3), 1.18 * 2.5 / 0.6)
+  expect_equal(resolution(slope = 0.2, width = 0.6), 1.18 * 5 / 1.2)
+
+  # The same as the resolution function gives for two such peaks
+  expect_equal(
+    resolution(slope = 0.2, width = 0.3),
+    measure_sec_resolution(11, 16, 0.3, 0.3, width_type = "half_height")
+  )
+})
+
+test_that("resolution per decade is missing without peak widths", {
+  cal_data <- data.frame(
+    retention = c(5.2, 6.1, 7.0),
+    mw = c(1200000, 400000, 100000)
+  )
+
+  expect_identical(
+    measure_sec_column_performance(cal_data)$resolution_per_decade,
+    NA
+  )
+})
+
 test_that("measure_sec_column_performance handles different column names", {
   # Using retention_time and molecular_weight
   cal_data <- data.frame(

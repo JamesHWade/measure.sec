@@ -828,7 +828,8 @@ print.rg_mw_scaling <- function(x, ...) {
 #'   \itemize{
 #'     \item `retention` or `retention_time`: Retention time/volume
 #'     \item `mw` or `molecular_weight`: Molecular weight
-#'     \item `width`: Peak width (optional, for plate calculation)
+#'     \item `width`: Peak width at half height, in the same unit as retention
+#'       (optional, for plate count and resolution)
 #'   }
 #' @param column_length Column length in cm. Default is 30 cm.
 #' @param column_diameter Column inner diameter in mm. Default is 7.8 mm.
@@ -840,11 +841,12 @@ print.rg_mw_scaling <- function(x, ...) {
 #'   \describe{
 #'     \item{separation_range}{MW range (exclusion limit to total permeation)}
 #'     \item{selectivity}{Slope of log(MW) vs retention (mL^-1)}
-#'     \item{hetp}{Height equivalent to theoretical plate (mm)}
+#'     \item{hetp_mm}{Height equivalent to theoretical plate (mm)}
 #'     \item{plates_per_meter}{Theoretical plates per meter}
 #'     \item{reduced_hetp}{HETP/particle_size (if particle_size provided)}
 #'     \item{peak_capacity}{Estimated peak capacity in separation range}
-#'     \item{resolution_factor}{Resolution per decade of MW}
+#'     \item{resolution_per_decade}{Resolution between two peaks whose molecular
+#'       weights differ tenfold, or `NA` without `width`}
 #'   }
 #'
 #' @details
@@ -859,7 +861,15 @@ print.rg_mw_scaling <- function(x, ...) {
 #'
 #' **Selectivity (D):**
 #' \deqn{D = \frac{d \log M}{dV_R}}
-#' Higher D means better MW resolution.
+#' Smaller D means better MW resolution, because more volume separates the same
+#' change in molecular weight.
+#'
+#' **Resolution per Decade:**
+#' \deqn{R_s = \frac{1.18 \, \Delta V}{W_1 + W_2} = \frac{0.59}{D \, \bar{W}}}
+#' where \eqn{\Delta V = 1 / D} is the retention that separates a tenfold change
+#' in molecular weight and \eqn{\bar{W}} is the mean half-height width of the
+#' standards. D is the slope of a straight line through all standards, so the
+#' value is an average when the calibration is curved.
 #'
 #' **Peak Capacity:**
 #' \deqn{n_c = 1 + \frac{\sqrt{N}}{4} \ln\left(\frac{V_{exclusion}}{V_{total}}\right)}
@@ -987,7 +997,6 @@ measure_sec_column_performance <- function(
   }
 
   # Estimate peak capacity
-  retention_range <- max(retention, na.rm = TRUE) - min(retention, na.rm = TRUE)
   if (!is.na(avg_plates) && avg_plates > 0) {
     # Peak capacity = 1 + (sqrt(N)/4) * ln(V2/V1)
     peak_capacity <- 1 +
@@ -997,15 +1006,14 @@ measure_sec_column_performance <- function(
     peak_capacity <- NA
   }
 
-  # Resolution per decade of MW
-  # Rs ~ 0.25 * sqrt(N) * D
+  # Resolution per decade of MW: half-height formula for two peaks one decade
+  # apart, each as wide as the standards are on average
+  resolution_per_decade <- NA
   if (!is.na(avg_plates)) {
-    resolution_per_decade <- 0.25 *
-      sqrt(avg_plates) *
-      selectivity *
-      (retention_range / separation_range$log_range)
-  } else {
-    resolution_per_decade <- NA
+    volume_per_decade <- 1 / as.numeric(selectivity)
+    resolution_per_decade <- 1.18 *
+      volume_per_decade /
+      (2 * mean(width, na.rm = TRUE))
   }
 
   # Calculate linear velocity if flow rate provided
