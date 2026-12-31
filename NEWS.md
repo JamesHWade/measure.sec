@@ -37,6 +37,10 @@
   at g = 0.7, and disagreed with `measure_branching_frequency()`. That function
   no longer stops counting at 100 branch points.
 
+* `measure_branching_frequency()` returns `NA` with a warning where `g` is
+  missing. `star_f` used to stop with an error and `comb` reported 0 branches
+  (#146).
+
 * `step_sec_oligomer()`, `step_sec_protein()` and `step_sec_aggregates()` no
   longer count baseline noise as species or area. Peaks must stand out from the
   noise, and noise keeps its sign during integration so that it cancels. In

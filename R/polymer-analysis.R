@@ -474,7 +474,8 @@ measure_conformation_data <- function(
 #' @return A data frame of class `branching_frequency` containing:
 #'   \describe{
 #'     \item{g}{Input branching ratio}
-#'     \item{branches_per_molecule}{Estimated branch points per molecule}
+#'     \item{branches_per_molecule}{Estimated branch points per molecule, `NA`
+#'       with a warning where `g` is missing}
 #'     \item{branch_density}{Branches per unit MW (if `mw` provided)}
 #'   }
 #'
@@ -561,42 +562,26 @@ measure_branching_frequency <- function(
       # For f-arm star with specified arms, check if g is consistent
       # All star polymers have exactly 1 branch point (the central junction)
       g_theoretical <- (3 * arms - 2) / arms^2
-      sapply(g, function(gi) {
-        if (gi >= 1 || gi <= 0) {
-          return(0)
-        }
-        # If g is close to theoretical value for this star, return 1 branch point
-        if (abs(gi - g_theoretical) < 0.1) {
-          return(1)
-        }
-        # If g is higher (closer to 1), essentially linear
-        if (gi > g_theoretical + 0.1) {
-          return(0)
-        }
-        # If g is lower, could indicate multiple stars or more complex architecture
-        # Still report 1 for star architecture interpretation
-        1
-      })
+      # Up to 0.1 above the theoretical value, or anywhere below it, counts as
+      # a star. Closer to 1 is essentially linear.
+      ifelse(g <= g_theoretical + 0.1, 1, 0)
     },
     "comb" = {
       # Comb polymer approximation
       # g ~ 1 / (1 + 2*n_b/3) for uniform comb
-      sapply(g, function(gi) {
-        if (is.na(gi) || gi >= 1) {
-          return(0)
-        }
-        max(0, 3 * (1 / gi - 1) / 2)
-      })
+      3 * (1 / g - 1) / 2
     }
   )
 
-  # Warn about impossible configurations
+  # Warn about missing values and impossible configurations
   na_count <- sum(is.na(branches))
   if (na_count > 0) {
     cli::cli_warn(
       c(
         "!" = "{na_count} g value{?s} could not be converted to branch counts.",
-        "i" = "These may represent physically impossible configurations for the {.val {architecture}} architecture.",
+        "i" = if (any(is.na(branches) & !is.na(g))) {
+          "These may represent physically impossible configurations for the {.val {architecture}} architecture."
+        },
         "i" = "NA values returned for these entries."
       )
     )
