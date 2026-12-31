@@ -248,9 +248,9 @@ test_that("a narrow peak with a high dispersity is matched", {
   signal <- dnorm(time, mean = 15, sd = 0.1)
 
   expect_no_warning(
-    fit <- .fit_hamielec(time, signal, 10000, 500000, NULL)
+    fit <- .fit_hamielec(time, signal, 10000, 500000, c(14.5, 15.5))
   )
-  expect_equal(fit$coefficients[["slope"]], -9.650842, tolerance = 1e-4)
+  expect_equal(fit$coefficients[["slope"]], -8.592166, tolerance = 1e-4)
   expect_equal(fit$diagnostics$calculated_mn, 10000, tolerance = 1e-3)
   expect_equal(fit$diagnostics$calculated_mw, 500000, tolerance = 1e-3)
 })
