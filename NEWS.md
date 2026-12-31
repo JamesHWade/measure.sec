@@ -66,6 +66,13 @@
   `step_sec_integration_window()` warns when that exceeds 2.5% of the highest
   signal, which usually means the baseline correction does not fit.
 
+* `step_sec_flow_marker()` finds the marker in noisy traces. With
+  `auto_detect = TRUE`, the default, it could pick a noise spike: at noise of 1%
+  of the marker height the correction was off by about 0.5 mL in simulated
+  traces, and is now within about 0.002 mL. Marker positions are interpolated
+  between readings, so corrections change slightly for clean traces too. A
+  sample without a clear marker is left uncorrected with a warning (#140).
+
 * `step_sec_mw_averages(include_uncertainty = TRUE)` now propagates the
   covariance of the calibration fit and the detector noise. The earlier formula
   ignored that calibration error is shared between slices, which overstated the
