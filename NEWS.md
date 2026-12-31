@@ -45,6 +45,11 @@
   elution stored in either direction. Traces without signal now give `NA` with a
   warning instead of 0% (#141).
 
+* `measure_sec_column_performance()` calculates `resolution_per_decade` from the
+  calibration slope and the peak width. It used to give the same value for any
+  slope, for example 28 instead of 4.9 at 0.4 decades per mL and a width of
+  0.3 mL (#143).
+
 * New `step_sec_triple_detection()` combines a concentration curve, light
   scattering at one or two angles and a viscometer. It returns molecular weight,
   intrinsic viscosity, radius of gyration and hydrodynamic radius at each slice.
