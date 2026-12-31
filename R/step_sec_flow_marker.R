@@ -311,10 +311,13 @@ prep.step_sec_flow_marker <- function(x, training, info = NULL, ...) {
 #' tried and the curvature has to exceed `min_z` times its usual scatter over the
 #' whole trace.
 #'
-#' Each width proposes its sharpest significant point. The window there is then
+#' Each width proposes its sharpest significant peak. The window there is then
 #' widened while the peak stands out better from the noise, which averages more
 #' readings into its position. Widening stops before the window reaches far past
 #' the peak, where a tail or a neighbour would pull the position away.
+#'
+#' The side of a peak outside the eligible region can reach into it. Only tops
+#' count, and a proposal whose widened window settles outside is passed over.
 #'
 #' @param eligible Points where the peak may be.
 #' @return Position of the peak, interpolated between readings, or `NA`.
@@ -365,10 +368,15 @@ prep.step_sec_flow_marker <- function(x, training, info = NULL, ...) {
 
   proposals <- list()
   for (width in seq_along(half_widths)) {
-    significant <- which(eligible & score[[width]] >= min_z)
-    if (length(significant) > 0) {
-      sharpest <- significant[which.max(curvature[[width]][significant])]
-      proposals[[length(proposals) + 1]] <- refine(width, sharpest)
+    bend <- curvature[[width]]
+    is_top <- bend >= c(NA, bend[-n]) & bend >= c(bend[-1], NA)
+    tops <- which(eligible & is_top & score[[width]] >= min_z)
+    for (top in tops[order(bend[tops], decreasing = TRUE)]) {
+      proposal <- refine(width, top)
+      if (eligible[proposal[["peak"]]]) {
+        proposals[[length(proposals) + 1]] <- proposal
+        break
+      }
     }
   }
   if (length(proposals) == 0) {
@@ -386,7 +394,8 @@ prep.step_sec_flow_marker <- function(x, training, info = NULL, ...) {
   } else {
     0
   }
-  location[peak] + shift * (location[2] - location[1])
+  position <- location[peak] + shift * (location[2] - location[1])
+  min(max(position, min(location[eligible])), max(location[eligible]))
 }
 
 #' @export

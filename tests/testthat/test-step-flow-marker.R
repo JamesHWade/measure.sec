@@ -378,6 +378,22 @@ test_that("tidy method returns expected columns", {
   expect_equal(tidy_result$target_volume, 19.0)
 })
 
+test_that("a peak outside marker_range is never the marker", {
+  volume <- seq(8, 22, by = 0.02)
+  peak <- function(center, height = 1) {
+    height * exp(-(volume - center)^2 / (2 * 0.12^2))
+  }
+  detect <- function(value) .detect_flow_marker(volume, value, c(18, 20))
+
+  # The side of each of these peaks reaches into the range
+  expect_equal(detect(peak(17.9)), NA_real_)
+  expect_equal(detect(peak(20.08)), NA_real_)
+
+  # It does not hide a marker inside the range, even a smaller one
+  expect_equal(detect(peak(17.9) + peak(19, 0.5)), 19, tolerance = 1e-6)
+  expect_equal(detect(peak(18.05)), 18.05, tolerance = 1e-6)
+})
+
 # -- print method --------------------------------------------------------------
 
 test_that("print method works for trained and untrained steps", {
