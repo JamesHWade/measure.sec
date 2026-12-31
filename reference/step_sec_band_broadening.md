@@ -16,7 +16,7 @@ step_sec_band_broadening(
   calibration_peak = NULL,
   tau = NULL,
   iterations = 1,
-  damping = 0.5,
+  damping = NULL,
   role = NA,
   trained = FALSE,
   skip = FALSE,
@@ -61,14 +61,14 @@ step_sec_band_broadening(
 
 - iterations:
 
-  Number of iterations for iterative correction. Default is 1 for Tung's
-  method (single pass). Higher values may improve correction but can
-  introduce instability.
+  Number of passes. Default is 1. Further passes of Tung's method remove
+  the error left by the first one, and amplify noise. See Details.
 
 - damping:
 
-  Damping factor (0-1) to prevent over-correction and instability.
-  Default is 0.5. Lower values are more conservative.
+  Fraction of the correction to apply in each pass, above 0 and up to 1.
+  If `NULL` (default), uses 1 (the full correction) for Tung's method
+  and 0.5 for the EMG method.
 
 - role:
 
@@ -114,8 +114,21 @@ The observed chromatogram F(V) is related to the true distribution W(V)
 by: \$\$F(V) = \int W(V') G(V - V') dV'\$\$
 
 where G is a Gaussian spreading function with standard deviation sigma.
-Tung's linear correction approximates: \$\$W(V) \approx F(V) - \sigma^2
-\frac{d^2 F(V)}{dV^2}\$\$
+Tung's linear correction keeps the first two terms of the expansion of
+this integral: \$\$W(V) \approx F(V) - \frac{\sigma^2}{2} \frac{d^2
+F(V)}{dV^2}\$\$
+
+This removes exactly \\\sigma^2\\ from the peak variance. The peak shape
+is approximate, and the approximation is good when sigma is small
+compared with the peak width.
+
+With `iterations > 1`, each further pass broadens the current estimate
+with G, compares it with the observed chromatogram and adds the
+difference. The estimate then approaches the signal that G would broaden
+into the observed one, and the peak variance stays correct. Every pass
+also adds noise, so use the fewest that change the result. `damping`
+below 1 applies only part of the correction: after `n` passes,
+`1 - (1 - damping)^n` of the variance has been removed.
 
 **EMG Method**:
 
@@ -137,6 +150,10 @@ to calculate sigma from such a standard.
   unreliable sigma or poor chromatographic conditions
 
 - This step preserves the area under the curve (mass conservation)
+
+- Tung's method uses a second derivative, which amplifies noise by about
+  `1.2 * (sigma / spacing)^2` when neighbouring readings are
+  independent. Smooth a noisy trace first
 
 ## References
 
