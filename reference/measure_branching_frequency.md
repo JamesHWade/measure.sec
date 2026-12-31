@@ -54,7 +54,8 @@ A data frame of class `branching_frequency` containing:
 
 - branches_per_molecule:
 
-  Estimated branch points per molecule
+  Estimated branch points per molecule, `NA` with a warning where `g` is
+  missing
 
 - branch_density:
 

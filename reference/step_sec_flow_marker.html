@@ -3,7 +3,7 @@
 detects a flow marker peak (typically toluene or other small molecule) and
 applies a linear correction to align retention times/volumes across runs."><meta property="og:description" content="step_sec_flow_marker() creates a specification of a recipe step that
 detects a flow marker peak (typically toluene or other small molecule) and
-applies a linear correction to align retention times/volumes across runs."><meta property="og:image" content="https://jameshwade.github.io/measure.sec/logo.svg"></head><body>
+applies a linear correction to align retention times/volumes across runs."><meta property="og:image" content="https://jameshwade.github.io/measure.sec/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -53,7 +53,7 @@ applies a linear correction to align retention times/volumes across runs."><meta
 </nav><div class="container template-reference-topic">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.svg" class="logo" alt=""><h1>Flow Marker Correction for SEC/GPC</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>Flow Marker Correction for SEC/GPC</h1>
       <small class="dont-index">Source: <a href="https://github.com/JamesHWade/measure.sec/blob/main/R/step_sec_flow_marker.R" class="external-link"><code>R/step_sec_flow_marker.R</code></a></small>
       <div class="d-none name"><code>step_sec_flow_marker.Rd</code></div>
     </div>
@@ -106,9 +106,8 @@ If <code>NULL</code> (default), uses the first value of <code>marker_range</code
 
 
 <dt id="arg-auto-detect">auto_detect<a class="anchor" aria-label="anchor" href="#arg-auto-detect"></a></dt>
-<dd><p>Logical. If <code>TRUE</code>, automatically detect the flow marker
-peak within <code>marker_range</code>. If <code>FALSE</code>, uses the peak maximum within range.
-Default is <code>TRUE</code>.</p></dd>
+<dd><p>Logical. If <code>TRUE</code> (default), finds the sharpest peak within
+<code>marker_range</code>. If <code>FALSE</code>, uses the largest signal within range.</p></dd>
 
 
 <dt id="arg-min-peak-height">min_peak_height<a class="anchor" aria-label="anchor" href="#arg-min-peak-height"></a></dt>
@@ -147,13 +146,21 @@ as a column named <code>flow_marker_correction</code>. Default is <code>TRUE</co
     <p>Flow marker correction compensates for small variations in flow rate between
 runs. A flow marker is a small molecule (often toluene) that elutes near the
 total permeation volume and provides a reference point for alignment.</p>
-<p><strong>Correction Algorithm:</strong></p><ol><li><p>Find the flow marker peak maximum within <code>marker_range</code></p></li>
+<p><strong>Correction Algorithm:</strong></p><ol><li><p>Find the flow marker peak within <code>marker_range</code></p></li>
 <li><p>Calculate the shift: <code>correction = observed_volume - target_volume</code></p></li>
 <li><p>Apply linear correction: <code>corrected_volume = original_volume - correction</code></p></li>
 </ol><p><strong>Auto-Detection:</strong></p>
-<p>When <code>auto_detect = TRUE</code>, the step uses second-derivative analysis to find
-the sharpest peak in the specified range, which is typically the flow marker.
-This is more robust than simply finding the maximum signal.</p>
+<p>When <code>auto_detect = TRUE</code>, the step looks for the sharpest upward peak in the
+range that stands clear of the noise. It judges sharpness from parabolas
+fitted to windows of several widths, and compares it with the scatter over the
+whole trace. The tail of a polymer peak or a broad hump can therefore be taller
+than the marker. The marker position is interpolated between readings.</p>
+<p>If no peak stands clear of the noise, the step warns and leaves that sample
+uncorrected.</p>
+<p>The marker must be a positive peak. For a negative one use
+<code>auto_detect = FALSE</code>, which takes the largest signal in either direction.
+Spikes of one reading are ignored, but longer ones can be mistaken for the
+marker.</p>
 <p><strong>Prerequisites:</strong></p><ul><li><p>Should be applied before calibration and MW calculations</p></li>
 <li><p>Best applied after baseline correction</p></li>
 </ul></div>

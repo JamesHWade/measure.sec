@@ -51,7 +51,8 @@ A list with components:
 
 - method:
 
-  The method used for estimation
+  The method that gave `sigma`. This is `"fwhm"` when a Gaussian fit was
+  requested but did not converge
 
 ## Details
 

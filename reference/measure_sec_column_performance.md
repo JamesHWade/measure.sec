@@ -26,7 +26,8 @@ measure_sec_column_performance(
 
   - `mw` or `molecular_weight`: Molecular weight
 
-  - `width`: Peak width (optional, for plate calculation)
+  - `width`: Peak width at half height, in the same unit as retention
+    (optional, for plate count and resolution)
 
 - column_length:
 
@@ -60,7 +61,7 @@ A list of class `sec_column_performance` containing:
 
   Slope of log(MW) vs retention (mL^-1)
 
-- hetp:
+- hetp_mm:
 
   Height equivalent to theoretical plate (mm)
 
@@ -76,9 +77,10 @@ A list of class `sec_column_performance` containing:
 
   Estimated peak capacity in separation range
 
-- resolution_factor:
+- resolution_per_decade:
 
-  Resolution per decade of MW
+  Resolution between two peaks whose molecular weights differ tenfold,
+  or `NA` without `width`
 
 ## Details
 
@@ -90,8 +92,16 @@ A list of class `sec_column_performance` containing:
 **Reduced HETP (h):** \$\$h = \frac{HETP}{d_p}\$\$ Optimal h ~ 2-3 for
 well-packed columns.
 
-**Selectivity (D):** \$\$D = \frac{d \log M}{dV_R}\$\$ Higher D means
-better MW resolution.
+**Selectivity (D):** \$\$D = \frac{d \log M}{dV_R}\$\$ Smaller D means
+better MW resolution, because more volume separates the same change in
+molecular weight.
+
+**Resolution per Decade:** \$\$R_s = \frac{1.18 \\ \Delta V}{W_1 + W_2}
+= \frac{0.59}{D \\ \bar{W}}\$\$ where \\\Delta V = 1 / D\\ is the
+retention that separates a tenfold change in molecular weight and
+\\\bar{W}\\ is the mean half-height width of the standards. D is the
+slope of a straight line through all standards, so the value is an
+average when the calibration is curved.
 
 **Peak Capacity:** \$\$n_c = 1 + \frac{\sqrt{N}}{4}
 \ln\left(\frac{V\_{exclusion}}{V\_{total}}\right)\$\$
@@ -150,7 +160,7 @@ print(perf)
 #> 
 #> Resolution:
 #>   Peak capacity: 12.9
-#>   Resolution/decade: 15.99
+#>   Resolution/decade: 3.25
 #> 
 #> Column: 300 x 7.8 mm
 #> Standards used: 6

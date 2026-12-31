@@ -118,7 +118,7 @@ save_sec_calibration(
     notes = "<method notes>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/RtmpRXT6Tq/file29c044f44372.rds
+#> ✔ Saved cubic calibration to /tmp/RtmpE4r3nd/file29ce23ff7085.rds
 ```
 
 ### File formats
@@ -129,6 +129,9 @@ Two formats are supported:
 |--------|-----------|------------------------------------------|
 | RDS    | `.rds`    | Default. Preserves all R objects exactly |
 | YAML   | `.yaml`   | Human-readable, good for version control |
+
+YAML files store polynomial coefficients. Save a `"gam"` calibration as
+`.rds`.
 
 ``` r
 
@@ -168,7 +171,7 @@ print(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2026-12-31 22:09:34
+#> Created: 2026-12-31 23:34:29
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata
@@ -236,7 +239,7 @@ summary(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2026-12-31 22:09:34
+#> Created: 2026-12-31 23:34:29
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata

@@ -80,7 +80,7 @@
 
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.svg" class="logo" alt=""><h1>Calibrated triple detection: RI, light scattering and viscometer</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>Calibrated triple detection: RI, light scattering and viscometer</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/JamesHWade/measure.sec/blob/main/vignettes/calibrated-triple-detection.Rmd" class="external-link"><code>vignettes/calibrated-triple-detection.Rmd</code></a></small>
@@ -360,11 +360,18 @@ straight into every result. Check with a second standard.</li>
 <li>With two angles, the step reports the molecular weight from each one
 and warns when they differ by more than 10%. Find the cause before using
 the averages.</li>
-<li>The data here are simulated. On a public OmniSEC run of a broad
-hydroxyethylcellulose, calibrated on a pullulan measured eight months
-earlier, Mw came out 13% below the reported value and the two angles
-differed by 13%. Confirm the method on your instrument with a certified
-reference polymer.</li>
+<li>The data here are simulated. The package has also been compared with
+<a href="https://github.com/JamesHWade/measure.sec/tree/main/tools/triple-detection-reference" class="external-link">measured
+dextran runs</a> from four sessions on one OMNISEC system. Each was
+calibrated on a pullulan injected the same night. Mw was within 2% and
+intrinsic viscosity within 1.6% of OMNISEC’s own results, and Mw within
+5% of the dextran’s nominal 68,000 g/mol. Those runs used only the
+90-degree angle, and the chains were too small to test the size
+correction.</li>
+<li>On another public OmniSEC run, of a broad hydroxyethylcellulose,
+calibrated on a pullulan measured eight months earlier, Mw came out 13%
+below the reported value and the two angles differed by 13%. Confirm the
+method on your instrument with a certified reference polymer.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

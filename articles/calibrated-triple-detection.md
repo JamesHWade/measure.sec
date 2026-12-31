@@ -301,8 +301,16 @@ c(
 - With two angles, the step reports the molecular weight from each one
   and warns when they differ by more than 10%. Find the cause before
   using the averages.
-- The data here are simulated. On a public OmniSEC run of a broad
-  hydroxyethylcellulose, calibrated on a pullulan measured eight months
-  earlier, Mw came out 13% below the reported value and the two angles
-  differed by 13%. Confirm the method on your instrument with a
-  certified reference polymer.
+- The data here are simulated. The package has also been compared with
+  [measured dextran
+  runs](https://github.com/JamesHWade/measure.sec/tree/main/tools/triple-detection-reference)
+  from four sessions on one OMNISEC system. Each was calibrated on a
+  pullulan injected the same night. Mw was within 2% and intrinsic
+  viscosity within 1.6% of OMNISEC’s own results, and Mw within 5% of
+  the dextran’s nominal 68,000 g/mol. Those runs used only the 90-degree
+  angle, and the chains were too small to test the size correction.
+- On another public OmniSEC run, of a broad hydroxyethylcellulose,
+  calibrated on a pullulan measured eight months earlier, Mw came out
+  13% below the reported value and the two angles differed by 13%.
+  Confirm the method on your instrument with a certified reference
+  polymer.

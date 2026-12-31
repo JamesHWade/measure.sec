@@ -3,7 +3,7 @@
 fits a calibration curve using a polydisperse (broad) molecular weight
 standard with known Mn and Mw values."><meta property="og:description" content="step_sec_broad_standard() creates a specification of a recipe step that
 fits a calibration curve using a polydisperse (broad) molecular weight
-standard with known Mn and Mw values."><meta property="og:image" content="https://jameshwade.github.io/measure.sec/logo.svg"></head><body>
+standard with known Mn and Mw values."><meta property="og:image" content="https://jameshwade.github.io/measure.sec/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -53,7 +53,7 @@ standard with known Mn and Mw values."><meta property="og:image" content="https:
 </nav><div class="container template-reference-topic">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.svg" class="logo" alt=""><h1>Broad Standard Calibration for SEC/GPC</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>Broad Standard Calibration for SEC/GPC</h1>
       <small class="dont-index">Source: <a href="https://github.com/JamesHWade/measure.sec/blob/main/R/step_sec_broad_standard.R" class="external-link"><code>R/step_sec_broad_standard.R</code></a></small>
       <div class="d-none name"><code>step_sec_broad_standard.Rd</code></div>
     </div>
@@ -116,7 +116,8 @@ If <code>NULL</code>, uses all measure columns.</p></dd>
 
 <dt id="arg-fit-type">fit_type<a class="anchor" aria-label="anchor" href="#arg-fit-type"></a></dt>
 <dd><p>Type of calibration curve:</p><ul><li><p><code>"linear"</code> (default): log10(M) = C1 + C2*V (classic Hamielec)</p></li>
-<li><p><code>"quadratic"</code>: log10(M) = C1 + C2<em>V + C3</em>V^2</p></li>
+<li><p><code>"quadratic"</code>: log10(M) = C1 + C2<em>V + C3</em>V^2. Requires
+<code>method = "integral"</code></p></li>
 </ul></dd>
 
 
@@ -182,13 +183,15 @@ log10(MW). If <code>FALSE</code>, output contains MW in Daltons.</p></dd>
 use a single polydisperse standard with known molecular weight averages
 instead of multiple narrow standards.</p>
 <p><strong>Hamielec Method:</strong></p>
-<p>Based on Balke, Hamielec, LeClair, and Pearce (1969). The original method
-assumes a linear calibration relationship, though this implementation also
-supports a quadratic extension for better fit over wide MW ranges:</p>
+<p>Based on Balke, Hamielec, LeClair, and Pearce (1969). It assumes a linear
+calibration relationship:</p>
 <p>$$\log_{10}(M) = C_1 + C_2 \cdot V$$</p>
-<p>The algorithm simultaneously optimizes coefficients C1 and C2 (and C3 for
-quadratic fits) using Nelder-Mead optimization to minimize the squared
-relative errors between calculated and known Mn and Mw values.</p>
+<p>The algorithm simultaneously optimizes coefficients C1 and C2 using
+Nelder-Mead optimization to minimize the squared relative errors between
+calculated and known Mn and Mw values.</p>
+<p>Two averages can fix two coefficients. A quadratic curve has three, so many
+different curves would match Mn and Mw equally well, and this combination is
+an error.</p>
 <p><strong>Integral/Cumulative Match Method:</strong></p>
 <p>The integral method matches the entire cumulative MWD shape rather than just
 Mn and Mw. This requires a reference cumulative distribution (<code>reference_mwd</code>)
@@ -198,7 +201,8 @@ minimize the sum of squared differences between the calculated and reference
 cumulative distributions.</p>
 <p>The integral method uses the supplied cumulative distribution, while the
 Hamielec method matches Mn and Mw. Choose integral matching when a reference
-distribution is available and appropriate for the standard.</p>
+distribution is available and appropriate for the standard. It is the only
+method here that can fit a quadratic curve.</p>
 <p><strong>When to Use Broad Standard Calibration:</strong></p><ul><li><p>QC labs running the same polymer type repeatedly</p></li>
 <li><p>When narrow standards aren't available for your polymer</p></li>
 <li><p>When you have a well-characterized in-house reference material</p></li>

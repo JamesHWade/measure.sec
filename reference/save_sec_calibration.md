@@ -66,7 +66,8 @@ The saved calibration includes:
 
 RDS format preserves all R objects exactly and is recommended for most
 uses. YAML format is human-readable and useful for documentation or
-version control.
+version control. It stores polynomial coefficients, so a `"gam"`
+calibration can only be saved as RDS.
 
 ## See also
 

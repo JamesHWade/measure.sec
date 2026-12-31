@@ -62,7 +62,8 @@ step_sec_broad_standard(
 
   - `"linear"` (default): log10(M) = C1 + C2\*V (classic Hamielec)
 
-  - `"quadratic"`: log10(M) = C1 + C2*V + C3*V^2
+  - `"quadratic"`: log10(M) = C1 + C2*V + C3*V^2. Requires
+    `method = "integral"`
 
 - method:
 
@@ -135,16 +136,18 @@ averages instead of multiple narrow standards.
 
 **Hamielec Method:**
 
-Based on Balke, Hamielec, LeClair, and Pearce (1969). The original
-method assumes a linear calibration relationship, though this
-implementation also supports a quadratic extension for better fit over
-wide MW ranges:
+Based on Balke, Hamielec, LeClair, and Pearce (1969). It assumes a
+linear calibration relationship:
 
 \$\$\log\_{10}(M) = C_1 + C_2 \cdot V\$\$
 
-The algorithm simultaneously optimizes coefficients C1 and C2 (and C3
-for quadratic fits) using Nelder-Mead optimization to minimize the
-squared relative errors between calculated and known Mn and Mw values.
+The algorithm simultaneously optimizes coefficients C1 and C2 using
+Nelder-Mead optimization to minimize the squared relative errors between
+calculated and known Mn and Mw values.
+
+Two averages can fix two coefficients. A quadratic curve has three, so
+many different curves would match Mn and Mw equally well, and this
+combination is an error.
 
 **Integral/Cumulative Match Method:**
 
@@ -157,7 +160,8 @@ between the calculated and reference cumulative distributions.
 
 The integral method uses the supplied cumulative distribution, while the
 Hamielec method matches Mn and Mw. Choose integral matching when a
-reference distribution is available and appropriate for the standard.
+reference distribution is available and appropriate for the standard. It
+is the only method here that can fit a quadratic curve.
 
 **When to Use Broad Standard Calibration:**
 

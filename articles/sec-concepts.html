@@ -80,7 +80,7 @@
 
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.svg" class="logo" alt=""><h1>SEC Concepts: A Practical Guide</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>SEC Concepts: A Practical Guide</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/JamesHWade/measure.sec/blob/main/vignettes/sec-concepts.Rmd" class="external-link"><code>vignettes/sec-concepts.Rmd</code></a></small>
@@ -340,9 +340,10 @@ the reported molecular weight; branching is one possible cause.</p>
 </h3>
 <p><strong>Use when</strong>: You have a broad reference standard with
 known number- and weight-average molecular weights.</p>
-<p>The Hamielec method fits from the broad-standard chromatogram and its
-supplied averages. The integral method also needs a reference cumulative
-molecular-weight distribution.</p>
+<p>The Hamielec method fits a straight line from the broad-standard
+chromatogram and its supplied averages. The integral method also needs a
+reference cumulative molecular-weight distribution, and can fit a
+quadratic curve.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/step_sec_broad_standard.html">step_sec_broad_standard</a></span><span class="op">(</span></span>
 <span>  measures <span class="op">=</span> <span class="st">"ri"</span>,</span>

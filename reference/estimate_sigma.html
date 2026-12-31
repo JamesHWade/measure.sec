@@ -3,7 +3,7 @@
 molecular weight standard peak. This sigma value can then be used in
 step_sec_band_broadening() to correct for band broadening."><meta property="og:description" content="Estimates the instrumental spreading parameter (sigma) from a narrow
 molecular weight standard peak. This sigma value can then be used in
-step_sec_band_broadening() to correct for band broadening."><meta property="og:image" content="https://jameshwade.github.io/measure.sec/logo.svg"></head><body>
+step_sec_band_broadening() to correct for band broadening."><meta property="og:image" content="https://jameshwade.github.io/measure.sec/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -53,7 +53,7 @@ step_sec_band_broadening() to correct for band broadening."><meta property="og:i
 </nav><div class="container template-reference-topic">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.svg" class="logo" alt=""><h1>Estimate Spreading Parameter from Narrow Standard</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>Estimate Spreading Parameter from Narrow Standard</h1>
       <small class="dont-index">Source: <a href="https://github.com/JamesHWade/measure.sec/blob/main/R/step_sec_band_broadening.R" class="external-link"><code>R/step_sec_band_broadening.R</code></a></small>
       <div class="d-none name"><code>estimate_sigma.Rd</code></div>
     </div>
@@ -100,7 +100,8 @@ columns representing a chromatographic peak from a narrow MW standard.</p></dd>
 <dd><p>Peak asymmetry factor (&gt; 1 indicates tailing)</p></dd>
 
 <dt>method</dt>
-<dd><p>The method used for estimation</p></dd>
+<dd><p>The method that gave <code>sigma</code>. This is <code>"fwhm"</code> when a
+Gaussian fit was requested but did not converge</p></dd>
 
 
 </dl></div>

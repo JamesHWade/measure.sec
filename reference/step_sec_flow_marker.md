@@ -47,9 +47,8 @@ step_sec_flow_marker(
 
 - auto_detect:
 
-  Logical. If `TRUE`, automatically detect the flow marker peak within
-  `marker_range`. If `FALSE`, uses the peak maximum within range.
-  Default is `TRUE`.
+  Logical. If `TRUE` (default), finds the sharpest peak within
+  `marker_range`. If `FALSE`, uses the largest signal within range.
 
 - min_peak_height:
 
@@ -91,7 +90,7 @@ for alignment.
 
 **Correction Algorithm:**
 
-1.  Find the flow marker peak maximum within `marker_range`
+1.  Find the flow marker peak within `marker_range`
 
 2.  Calculate the shift: `correction = observed_volume - target_volume`
 
@@ -100,9 +99,20 @@ for alignment.
 
 **Auto-Detection:**
 
-When `auto_detect = TRUE`, the step uses second-derivative analysis to
-find the sharpest peak in the specified range, which is typically the
-flow marker. This is more robust than simply finding the maximum signal.
+When `auto_detect = TRUE`, the step looks for the sharpest upward peak
+in the range that stands clear of the noise. It judges sharpness from
+parabolas fitted to windows of several widths, and compares it with the
+scatter over the whole trace. The tail of a polymer peak or a broad hump
+can therefore be taller than the marker. The marker position is
+interpolated between readings.
+
+If no peak stands clear of the noise, the step warns and leaves that
+sample uncorrected.
+
+The marker must be a positive peak. For a negative one use
+`auto_detect = FALSE`, which takes the largest signal in either
+direction. Spikes of one reading are ignored, but longer ones can be
+mistaken for the marker.
 
 **Prerequisites:**
 

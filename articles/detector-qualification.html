@@ -80,7 +80,7 @@
 
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.svg" class="logo" alt=""><h1>Qualify SEC detector units, delays and clipped signal</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>Qualify SEC detector units, delays and clipped signal</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/JamesHWade/measure.sec/blob/main/vignettes/detector-qualification.Rmd" class="external-link"><code>vignettes/detector-qualification.Rmd</code></a></small>
@@ -94,7 +94,8 @@ conversion, mass normalization, delay correction, missing samples and
 serialization. It does not establish detector calibration, actual flow
 accuracy, sample recovery, baseline suitability or instrument
 performance. Every declared value below is for software qualification,
-not a recommended method setting.</p>
+not a recommended method setting. The <a href="#compare-with-measured-proteins">last section</a> compares one
+detector route with measured proteins of known molecular weight.</p>
 <div class="section level2">
 <h2 id="check-signed-ri-conversion-before-normalization">Check signed RI conversion before normalization<a class="anchor" aria-label="anchor" href="#check-signed-ri-conversion-before-normalization"></a>
 </h2>
@@ -1022,6 +1023,63 @@ positive delay requests a target value beyond the supported RI range.
 The scattering curve and location vectors remain unchanged, and the unit
 tag survives the delay operation for the downstream LALS
 calculation.</p>
+</div>
+<div class="section level2">
+<h2 id="compare-with-measured-proteins">Compare with measured proteins<a class="anchor" aria-label="anchor" href="#compare-with-measured-proteins"></a>
+</h2>
+<p>The checks above use synthetic signals. This one uses measured runs
+from the <a href="https://www.sasbdb.org/" class="external-link">Small Angle Scattering
+Biological Data Bank</a>, collected by <a href="https://doi.org/10.3390/cryst10110975" class="external-link">Graewert et al. (2020)</a>
+on one day with a refractive index detector and a three-angle light
+scattering detector.</p>
+<p>The BSA monomer calibrated the detectors through
+<code><a href="../reference/measure_sec_detector_calibration.html">measure_sec_detector_calibration()</a></code>. The other four proteins
+were then measured with those constants. Their reference molecular
+weights follow from their amino acid sequences.</p>
+<table class="table">
+<thead><tr class="header">
+<th>Protein</th>
+<th>Reference (g/mol)</th>
+<th>Measured Mw (g/mol)</th>
+<th>Difference</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Carbonic anhydrase</td>
+<td>29,113</td>
+<td>29,606</td>
+<td>+1.7%</td>
+</tr>
+<tr class="even">
+<td>BSA dimer</td>
+<td>132,864</td>
+<td>132,820</td>
+<td>−0.03%</td>
+</tr>
+<tr class="odd">
+<td>Alcohol dehydrogenase</td>
+<td>147,396</td>
+<td>146,420</td>
+<td>−0.7%</td>
+</tr>
+<tr class="even">
+<td>Apoferritin</td>
+<td>479,448</td>
+<td>486,122</td>
+<td>+1.4%</td>
+</tr>
+</tbody>
+</table>
+<p>All four are within 5%, the accuracy <a href="https://www.ncbi.nlm.nih.gov/pmc/articles/PMC2291588/" class="external-link">Folta-Stogniew
+and Williams (1999)</a> reported for 14 proteins measured the same way.
+That limit and the calculation were written down before the comparison
+was run. The steps gave no warnings.</p>
+<p>This supports molecular weights measured relative to a known protein,
+in aqueous buffer, from 29 to 479 kDa, on one instrument. It does not
+test detector constants taken from the manufacturer, broad polymers,
+organic solvents, viscometers or the angular fit for large molecules.
+The <a href="https://github.com/JamesHWade/measure.sec/tree/main/tools/mals-reference" class="external-link">data,
+script and full record</a> are in the repository.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

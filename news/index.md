@@ -39,6 +39,12 @@
   for the rest
   ([\#157](https://github.com/JamesHWade/measure.sec/issues/157)).
 
+- Triple detection has been compared with measured data. For dextran
+  runs from four sessions on an OMNISEC system, each calibrated on a
+  pullulan injected the same night, Mw was within 2% and intrinsic
+  viscosity within 1.6% of OMNISEC’s own results
+  ([\#123](https://github.com/JamesHWade/measure.sec/issues/123)).
+
 - [`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md)
   reports the molecular weight from each scattering angle (`mw_by_angle`
   in the summary) and warns when they differ by more than 10%.
@@ -62,6 +68,11 @@
   [`measure_branching_frequency()`](https://jameshwade.github.io/measure.sec/reference/measure_branching_frequency.md).
   That function no longer stops counting at 100 branch points.
 
+- [`measure_branching_frequency()`](https://jameshwade.github.io/measure.sec/reference/measure_branching_frequency.md)
+  returns `NA` with a warning where `g` is missing. `star_f` used to
+  stop with an error and `comb` reported 0 branches
+  ([\#146](https://github.com/JamesHWade/measure.sec/issues/146)).
+
 - [`step_sec_oligomer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_oligomer.md),
   [`step_sec_protein()`](https://jameshwade.github.io/measure.sec/reference/step_sec_protein.md)
   and
@@ -74,6 +85,12 @@
   also give the same result for elution stored in either direction.
   Traces without signal now give `NA` with a warning instead of 0%
   ([\#141](https://github.com/JamesHWade/measure.sec/issues/141)).
+
+- [`measure_sec_column_performance()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_column_performance.md)
+  calculates `resolution_per_decade` from the calibration slope and the
+  peak width. It used to give the same value for any slope, for example
+  28 instead of 4.9 at 0.4 decades per mL and a width of 0.3 mL
+  ([\#143](https://github.com/JamesHWade/measure.sec/issues/143)).
 
 - New
   [`step_sec_triple_detection()`](https://jameshwade.github.io/measure.sec/reference/step_sec_triple_detection.md)
@@ -91,6 +108,19 @@
   [`step_sec_detector_broadening()`](https://jameshwade.github.io/measure.sec/reference/step_sec_detector_broadening.md)
   applies the last.
 
+- [`estimate_sigma()`](https://jameshwade.github.io/measure.sec/reference/estimate_sigma.md)
+  says when it did not use the Gaussian fit. If the fit does not
+  converge, it now returns the width at half maximum with a warning, and
+  `method` is `"fwhm"`. It used to return the last trial value as a
+  Gaussian fit. An exact peak no longer gives a warning
+  ([\#134](https://github.com/JamesHWade/measure.sec/issues/134)).
+
+- [`step_sec_band_broadening()`](https://jameshwade.github.io/measure.sec/reference/step_sec_band_broadening.md)
+  warns about clipping when the clipped values add more than 1% to the
+  peak area. It used to count points, so near-zero tails set it off even
+  when the correction was exact
+  ([\#134](https://github.com/JamesHWade/measure.sec/issues/134)).
+
 - [`step_sec_lals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_lals.md),
   [`step_sec_rals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_rals.md)
   and
@@ -101,6 +131,16 @@
   then stopped with an error. Weak slices follow the trend of the
   trusted ones; set `tails = "none"` to leave them missing. The steps
   warn when more than 10% of the mass depends on the trend.
+
+- [`step_sec_broad_standard()`](https://jameshwade.github.io/measure.sec/reference/step_sec_broad_standard.md)
+  rejects `fit_type = "quadratic"` with `method = "hamielec"`. Mn and Mw
+  cannot determine three coefficients, so the molecular weights depended
+  on where the optimizer started. In one simulated standard they were up
+  to 27% low while the reported errors stayed below 0.01%.
+  `method = "integral"` still fits a quadratic, and is more accurate for
+  both curve types: its optimizer could stop early, and its cumulative
+  curve was shifted by half a data point
+  ([\#142](https://github.com/JamesHWade/measure.sec/issues/142)).
 
 - The Mark-Houwink constants and intrinsic viscosities of the bundled
   standards are in dL/g. The documentation said mL/g.
@@ -118,6 +158,15 @@
   warns when that exceeds 2.5% of the highest signal, which usually
   means the baseline correction does not fit.
 
+- [`step_sec_flow_marker()`](https://jameshwade.github.io/measure.sec/reference/step_sec_flow_marker.md)
+  finds the marker in noisy traces. With `auto_detect = TRUE`, the
+  default, it could pick a noise spike: at noise of 1% of the marker
+  height the correction was off by about 0.5 mL in simulated traces, and
+  is now within about 0.002 mL. Marker positions are interpolated
+  between readings, so corrections change slightly for clean traces too.
+  A sample without a clear marker is left uncorrected with a warning
+  ([\#140](https://github.com/JamesHWade/measure.sec/issues/140)).
+
 - `step_sec_mw_averages(include_uncertainty = TRUE)` now propagates the
   covariance of the calibration fit and the detector noise. The earlier
   formula ignored that calibration error is shared between slices, which
@@ -125,6 +174,14 @@
   of 2. `calibration_error` is now optional after
   [`step_sec_conventional_cal()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conventional_cal.md).
   Without a calibration fit the uncertainty of dispersity is `NA`.
+
+- [`measure::measure_steps()`](https://jameshwade.github.io/measure/reference/measure_steps.html)
+  lists
+  [`step_sec_flow_marker()`](https://jameshwade.github.io/measure.sec/reference/step_sec_flow_marker.md)
+  and
+  [`step_sec_broad_standard()`](https://jameshwade.github.io/measure.sec/reference/step_sec_broad_standard.md),
+  which were exported but not registered
+  ([\#132](https://github.com/JamesHWade/measure.sec/issues/132)).
 
 - [`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
   warns when the averages depend on molecular weights outside the
@@ -143,6 +200,15 @@
   sample that elutes away from the training data is no longer cut off;
   use `scope = "training"` for one shared window. The step warns when
   signal reaches the end of the trace or when no signal is found.
+
+- [`save_sec_calibration()`](https://jameshwade.github.io/measure.sec/reference/save_sec_calibration.md)
+  no longer writes a `"gam"` calibration to YAML, which
+  [`load_sec_calibration()`](https://jameshwade.github.io/measure.sec/reference/load_sec_calibration.md)
+  could not read. Use `.rds`. Calibrations loaded from YAML also keep
+  their residual error when the standards name their molecular weights
+  `log_m`, `m`, `mol_weight` or `molecular_weight`. The uncertainty of
+  the averages calculated from them was wrong
+  ([\#145](https://github.com/JamesHWade/measure.sec/issues/145)).
 
 - RI, UV and mass-normalized concentration curves now declare their
   quantity and unit for use in measure recipes. A smoothed concentration
@@ -209,6 +275,13 @@
   readings within the selected edges. Short or entirely missing curves
   still return unchanged with a warning
   ([\#89](https://github.com/JamesHWade/measure.sec/issues/89)).
+
+- The detector qualification guide now includes measured data. With
+  detectors calibrated on BSA,
+  [`step_sec_mals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mals.md)
+  gave the molecular weights of four proteins from 29 to 479 kDa within
+  2% of the values from their sequences
+  ([\#60](https://github.com/JamesHWade/measure.sec/issues/60)).
 
 - The new detector qualification guide uses fixed synthetic traces to
   check signed RI conversion, retained raw outputs, mg/mL versus g/mL

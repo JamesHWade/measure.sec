@@ -3,7 +3,7 @@
 file for later reuse. This allows calibrations to be established once and
 applied to future analyses without re-fitting."><meta property="og:description" content="Extracts calibration parameters from a prepped recipe and saves them to a
 file for later reuse. This allows calibrations to be established once and
-applied to future analyses without re-fitting."><meta property="og:image" content="https://jameshwade.github.io/measure.sec/logo.svg"></head><body>
+applied to future analyses without re-fitting."><meta property="og:image" content="https://jameshwade.github.io/measure.sec/logo.png"></head><body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
 
 
@@ -53,7 +53,7 @@ applied to future analyses without re-fitting."><meta property="og:image" conten
 </nav><div class="container template-reference-topic">
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
-      <img src="../logo.svg" class="logo" alt=""><h1>Save SEC Calibration Parameters</h1>
+      <img src="../logo.png" class="logo" alt=""><h1>Save SEC Calibration Parameters</h1>
       <small class="dont-index">Source: <a href="https://github.com/JamesHWade/measure.sec/blob/main/R/calibration-io.R" class="external-link"><code>R/calibration-io.R</code></a></small>
       <div class="d-none name"><code>save_sec_calibration.Rd</code></div>
     </div>
@@ -117,7 +117,9 @@ format: <code>.rds</code> for RDS format (default), <code>.yaml</code> or <code>
 <li><p>Timestamp and version information</p></li>
 <li><p>Optional user-provided metadata</p></li>
 </ul><p>RDS format preserves all R objects exactly and is recommended for most uses.
-YAML format is human-readable and useful for documentation or version control.</p>
+YAML format is human-readable and useful for documentation or version control.
+It stores polynomial coefficients, so a <code>"gam"</code> calibration can only be saved
+as RDS.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

@@ -183,9 +183,10 @@ the reported molecular weight; branching is one possible cause.
 **Use when**: You have a broad reference standard with known number- and
 weight-average molecular weights.
 
-The Hamielec method fits from the broad-standard chromatogram and its
-supplied averages. The integral method also needs a reference cumulative
-molecular-weight distribution.
+The Hamielec method fits a straight line from the broad-standard
+chromatogram and its supplied averages. The integral method also needs a
+reference cumulative molecular-weight distribution, and can fit a
+quadratic curve.
 
 ``` r
 
