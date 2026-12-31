@@ -21,7 +21,8 @@
 #' @param known_mw Known weight-average molecular weight (Mw) in Daltons.
 #' @param fit_type Type of calibration curve:
 #'   - `"linear"` (default): log10(M) = C1 + C2*V (classic Hamielec)
-#'   - `"quadratic"`: log10(M) = C1 + C2*V + C3*V^2
+#'   - `"quadratic"`: log10(M) = C1 + C2*V + C3*V^2. Requires
+#'     `method = "integral"`
 #' @param method Calibration method:
 #'   - `"hamielec"` (default): Optimize to match Mn and Mw
 #'   - `"integral"`: Use cumulative MWD matching (requires `reference_mwd`)
@@ -56,15 +57,18 @@
 #'
 #' **Hamielec Method:**
 #'
-#' Based on Balke, Hamielec, LeClair, and Pearce (1969). The original method
-#' assumes a linear calibration relationship, though this implementation also
-#' supports a quadratic extension for better fit over wide MW ranges:
+#' Based on Balke, Hamielec, LeClair, and Pearce (1969). It assumes a linear
+#' calibration relationship:
 #'
 #' \deqn{\log_{10}(M) = C_1 + C_2 \cdot V}
 #'
-#' The algorithm simultaneously optimizes coefficients C1 and C2 (and C3 for
-#' quadratic fits) using Nelder-Mead optimization to minimize the squared
-#' relative errors between calculated and known Mn and Mw values.
+#' The algorithm simultaneously optimizes coefficients C1 and C2 using
+#' Nelder-Mead optimization to minimize the squared relative errors between
+#' calculated and known Mn and Mw values.
+#'
+#' Two averages can fix two coefficients. A quadratic curve has three, so many
+#' different curves would match Mn and Mw equally well, and this combination is
+#' an error.
 #'
 #' **Integral/Cumulative Match Method:**
 #'
@@ -77,7 +81,8 @@
 #'
 #' The integral method uses the supplied cumulative distribution, while the
 #' Hamielec method matches Mn and Mw. Choose integral matching when a reference
-#' distribution is available and appropriate for the standard.
+#' distribution is available and appropriate for the standard. It is the only
+#' method here that can fit a quadratic curve.
 #'
 #' **When to Use Broad Standard Calibration:**
 #'
@@ -154,6 +159,16 @@ step_sec_broad_standard <- function(
   fit_type <- match.arg(fit_type)
   method <- match.arg(method)
   extrapolation <- match.arg(extrapolation)
+
+  if (method == "hamielec" && fit_type == "quadratic") {
+    cli::cli_abort(
+      c(
+        "{.code fit_type = \"quadratic\"} cannot be used with {.code method = \"hamielec\"}.",
+        "x" = "Mn and Mw cannot determine three coefficients. Many curves match them equally well.",
+        "i" = "Use {.code fit_type = \"linear\"}, or {.code method = \"integral\"} with a {.arg reference_mwd}."
+      )
+    )
+  }
 
   # Validate required parameters
   if (is.null(broad_standard)) {
@@ -415,10 +430,9 @@ step_sec_broad_standard_new <- function(
   location,
   signal,
   known_mn,
-  known_mw,
-  fit_type
+  known_mw
 ) {
-  result <- .calc_mw_from_coefficients(location, signal, params, fit_type)
+  result <- .calc_mw_from_coefficients(location, signal, params, "linear")
 
   if (is.na(result$mn) || is.na(result$mw)) {
     return(1e10)
@@ -431,14 +445,13 @@ step_sec_broad_standard_new <- function(
   err_mn + err_mw
 }
 
-#' Fit Hamielec calibration
+#' Fit a linear Hamielec calibration
 #' @noRd
 .fit_hamielec <- function(
   location,
   signal,
   known_mn,
   known_mw,
-  fit_type,
   integration_range
 ) {
   # Apply integration range if specified
@@ -470,65 +483,36 @@ step_sec_broad_standard_new <- function(
   v_range <- range(location)
   v_mid <- mean(v_range)
 
-  if (fit_type == "linear") {
-    # log10(M) = C1 + C2*V
-    # At v_mid, estimate log10(MW) as average of log10(Mn) and log10(Mw)
-    # This equals log10(geometric_mean(Mn, Mw)), not log10(arithmetic_mean)
-    avg_log_mw <- (known_log_mn + known_log_mw) / 2
+  # log10(M) = C1 + C2*V
+  # At v_mid, estimate log10(MW) as average of log10(Mn) and log10(Mw)
+  # This equals log10(geometric_mean(Mn, Mw)), not log10(arithmetic_mean)
+  avg_log_mw <- (known_log_mn + known_log_mw) / 2
 
-    # Slope is typically negative (higher MW elutes first)
-    # Estimate slope from MW range and elution range
-    c2_init <- -(known_log_mw - known_log_mn) / diff(v_range) * 2
-    c1_init <- avg_log_mw - c2_init * v_mid
+  # Slope is typically negative (higher MW elutes first)
+  # Estimate slope from MW range and elution range
+  c2_init <- -(known_log_mw - known_log_mn) / diff(v_range) * 2
+  c1_init <- avg_log_mw - c2_init * v_mid
 
-    initial_params <- c(c1_init, c2_init)
+  result <- stats::optim(
+    par = c(c1_init, c2_init),
+    fn = .hamielec_objective,
+    location = location,
+    signal = signal,
+    known_mn = known_mn,
+    known_mw = known_mw,
+    method = "Nelder-Mead",
+    control = list(maxit = 1000)
+  )
 
-    # Optimize
-    result <- stats::optim(
-      par = initial_params,
-      fn = .hamielec_objective,
-      location = location,
-      signal = signal,
-      known_mn = known_mn,
-      known_mw = known_mw,
-      fit_type = fit_type,
-      method = "Nelder-Mead",
-      control = list(maxit = 1000)
-    )
-
-    coefficients <- result$par
-    names(coefficients) <- c("intercept", "slope")
-  } else {
-    # Quadratic fit
-    avg_log_mw <- (known_log_mn + known_log_mw) / 2
-    c2_init <- -(known_log_mw - known_log_mn) / diff(v_range) * 2
-    c1_init <- avg_log_mw - c2_init * v_mid
-    c3_init <- 0
-
-    initial_params <- c(c1_init, c2_init, c3_init)
-
-    result <- stats::optim(
-      par = initial_params,
-      fn = .hamielec_objective,
-      location = location,
-      signal = signal,
-      known_mn = known_mn,
-      known_mw = known_mw,
-      fit_type = fit_type,
-      method = "Nelder-Mead",
-      control = list(maxit = 2000)
-    )
-
-    coefficients <- result$par
-    names(coefficients) <- c("intercept", "slope", "quadratic")
-  }
+  coefficients <- result$par
+  names(coefficients) <- c("intercept", "slope")
 
   # Calculate final MW values with fitted coefficients
   final_result <- .calc_mw_from_coefficients(
     location,
     signal,
     coefficients,
-    fit_type
+    "linear"
   )
 
   # Calculate diagnostics
@@ -609,9 +593,9 @@ step_sec_broad_standard_new <- function(
   mw_sorted <- mw[ord]
   w_sorted <- w[ord]
 
-  # Calculate cumulative weight fraction
-  cum_w <- cumsum(w_sorted)
-  cum_frac <- cum_w / sum(w_sorted)
+  # Cumulative weight fraction at each slice's own molecular weight, which has
+  # half of that slice below it
+  cum_frac <- (cumsum(w_sorted) - w_sorted / 2) / sum(w_sorted)
 
   # Interpolate reference cumulative at calculated MW values
   # Use log-scale for interpolation (MW values span orders of magnitude)
@@ -624,6 +608,23 @@ step_sec_broad_standard_new <- function(
 
   # Sum of squared differences between calculated and reference cumulative
   sum((cum_frac - ref_cum_interp)^2)
+}
+
+#' Convert polynomial coefficients from (V - center) / half_width back to V
+#' @noRd
+.unscale_coefficients <- function(params, center, half_width) {
+  # Named averages pass their names on to the starting values
+  params <- unname(params)
+  slope <- params[2] / half_width
+  if (length(params) == 2) {
+    return(c(intercept = params[1] - slope * center, slope = slope))
+  }
+  quadratic <- params[3] / half_width^2
+  c(
+    intercept = params[1] - slope * center + quadratic * center^2,
+    slope = slope - 2 * quadratic * center,
+    quadratic = quadratic
+  )
 }
 
 #' Fit integral/cumulative match calibration
@@ -664,48 +665,30 @@ step_sec_broad_standard_new <- function(
   known_log_mw <- log10(known_mw)
   known_log_mn <- log10(known_mn)
 
-  # Initial guess for coefficients (same as Hamielec)
-  v_range <- range(location)
-  v_mid <- mean(v_range)
+  # Fit on an axis scaled to -1..1. On the elution axis itself the coefficients
+  # are so strongly coupled that Nelder-Mead can stop far from the best curve.
+  v_mid <- mean(range(location))
+  v_half <- diff(range(location)) / 2
+
+  # Initial guess: straight line through the averages (same as Hamielec)
   avg_log_mw <- (known_log_mn + known_log_mw) / 2
-  c2_init <- -(known_log_mw - known_log_mn) / diff(v_range) * 2
-  c1_init <- avg_log_mw - c2_init * v_mid
-
-  if (fit_type == "linear") {
-    initial_params <- c(c1_init, c2_init)
-
-    result <- stats::optim(
-      par = initial_params,
-      fn = .integral_objective,
-      location = location,
-      signal = signal,
-      reference_mwd = reference_mwd,
-      fit_type = fit_type,
-      method = "Nelder-Mead",
-      control = list(maxit = 1000)
-    )
-
-    coefficients <- result$par
-    names(coefficients) <- c("intercept", "slope")
-  } else {
-    # Quadratic fit
-    c3_init <- 0
-    initial_params <- c(c1_init, c2_init, c3_init)
-
-    result <- stats::optim(
-      par = initial_params,
-      fn = .integral_objective,
-      location = location,
-      signal = signal,
-      reference_mwd = reference_mwd,
-      fit_type = fit_type,
-      method = "Nelder-Mead",
-      control = list(maxit = 2000)
-    )
-
-    coefficients <- result$par
-    names(coefficients) <- c("intercept", "slope", "quadratic")
+  initial_params <- c(avg_log_mw, -(known_log_mw - known_log_mn))
+  if (fit_type == "quadratic") {
+    initial_params <- c(initial_params, 0)
   }
+
+  result <- stats::optim(
+    par = initial_params,
+    fn = .integral_objective,
+    location = (location - v_mid) / v_half,
+    signal = signal,
+    reference_mwd = reference_mwd,
+    fit_type = fit_type,
+    method = "Nelder-Mead",
+    control = list(maxit = 2000)
+  )
+
+  coefficients <- .unscale_coefficients(result$par, v_mid, v_half)
 
   # Calculate final MW values with fitted coefficients
   final_result <- .calc_mw_from_coefficients(
@@ -794,7 +777,6 @@ prep.step_sec_broad_standard <- function(x, training, info = NULL, ...) {
       signal = signal,
       known_mn = x$known_mn,
       known_mw = x$known_mw,
-      fit_type = x$fit_type,
       integration_range = x$integration_range
     )
   }

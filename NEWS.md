@@ -66,6 +66,14 @@
   follow the trend of the trusted ones; set `tails = "none"` to leave them
   missing. The steps warn when more than 10% of the mass depends on the trend.
 
+* `step_sec_broad_standard()` rejects `fit_type = "quadratic"` with
+  `method = "hamielec"`. Mn and Mw cannot determine three coefficients, so the
+  molecular weights depended on where the optimizer started. In one simulated
+  standard they were up to 27% low while the reported errors stayed below 0.01%.
+  `method = "integral"` still fits a quadratic, and is more accurate for both
+  curve types: its optimizer could stop early, and its cumulative curve was
+  shifted by half a data point (#142).
+
 * The Mark-Houwink constants and intrinsic viscosities of the bundled standards
   are in dL/g. The documentation said mL/g. `plot_sec_conformation()` now labels
   viscosity with the unit of the data instead of always mL/g.

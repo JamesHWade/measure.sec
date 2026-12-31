@@ -412,30 +412,18 @@ test_that("step_sec_broad_standard works with linear fit", {
   expect_true(all(c("intercept", "slope") %in% names(coefs)))
 })
 
-test_that("step_sec_broad_standard works with quadratic fit", {
-  skip_if_not_installed("measure")
-
-  test_data <- create_test_sec_data()
-  broad_std <- create_broad_standard(mn = 50000, mw = 150000)
-
-  rec <- recipes::recipe(~., data = test_data) |>
-    step_sec_broad_standard(
-      broad_standard = broad_std,
-      known_mn = 50000,
-      known_mw = 150000,
-      fit_type = "quadratic",
-      extrapolation = "none"
-    )
-
-  suppressWarnings(prepped <- recipes::prep(rec))
-  result <- recipes::bake(prepped, new_data = NULL)
-
-  expect_true("mw" %in% names(result))
-
-  # Check coefficients
-  coefs <- prepped$steps[[1]]$calibration_coefficients
-  expect_equal(length(coefs), 3)
-  expect_true(all(c("intercept", "slope", "quadratic") %in% names(coefs)))
+test_that("Hamielec calibration rejects a quadratic fit", {
+  # Two averages cannot determine three coefficients
+  expect_error(
+    recipes::recipe(~., data = create_test_sec_data()) |>
+      step_sec_broad_standard(
+        broad_standard = create_broad_standard(),
+        known_mn = 50000,
+        known_mw = 150000,
+        fit_type = "quadratic"
+      ),
+    "cannot determine three coefficients"
+  )
 })
 
 # -- Column name flexibility ---------------------------------------------------
@@ -669,6 +657,109 @@ test_that("step_sec_broad_standard integral method works with valid reference", 
   # Check that tidy returns correct method
   tidy_result <- recipes::tidy(prepped, number = 1)
   expect_equal(tidy_result$method, "integral")
+})
+
+# A standard with a known calibration curve. The reference distribution comes from
+# the normal distribution function, not from the package's own summation.
+create_known_standard <- function(log_mw_at, spacing) {
+  volume <- seq(8, 20, by = spacing)
+  fine <- seq(8, 20, by = 0.001)
+  weight <- dnorm(fine, mean = 14, sd = 1)
+  known <- seq(8, 20, length.out = 200)
+
+  list(
+    trace = data.frame(volume = volume, signal = dnorm(volume, 14, 1)),
+    mn = sum(weight) / sum(weight / 10^log_mw_at(fine)),
+    mw = sum(weight * 10^log_mw_at(fine)) / sum(weight),
+    reference = data.frame(
+      mw = 10^log_mw_at(known),
+      cumulative = pnorm(known, mean = 14, sd = 1, lower.tail = FALSE)
+    )
+  )
+}
+
+fit_known_standard <- function(standard, ...) {
+  data <- tibble::tibble(sample_id = "test")
+  data$ri <- measure::new_measure_list(list(
+    measure::new_measure_tbl(
+      location = standard$trace$volume,
+      value = standard$trace$signal
+    )
+  ))
+  prepped <- recipes::recipe(~., data = data) |>
+    step_sec_broad_standard(
+      broad_standard = standard$trace,
+      known_mn = standard$mn,
+      known_mw = standard$mw,
+      integration_range = c(8, 20),
+      ...
+    ) |>
+    recipes::prep()
+  prepped$steps[[1]]$calibration_coefficients
+}
+
+test_that("integral method recovers a known curve at any sample spacing", {
+  curves <- list(
+    linear = function(volume) 10 - 0.35 * volume,
+    quadratic = function(volume) 12.2 - 0.65 * volume + 0.0105 * volume^2
+  )
+  # Three standard deviations either side of the peak
+  volume <- seq(11, 17, by = 0.5)
+
+  for (truth in names(curves)) {
+    log_mw_at <- curves[[truth]]
+    for (spacing in c(0.02, 0.1)) {
+      coefs <- fit_known_standard(
+        create_known_standard(log_mw_at, spacing),
+        fit_type = "quadratic",
+        method = "integral",
+        reference_mwd = create_known_standard(log_mw_at, spacing)$reference
+      )
+      fitted <- coefs["intercept"] +
+        coefs["slope"] * volume +
+        coefs["quadratic"] * volume^2
+
+      # Within 1% in molecular weight
+      expect_lt(max(abs(10^(fitted - log_mw_at(volume)) - 1)), 0.01)
+    }
+  }
+})
+
+test_that("names on the known averages do not reach the coefficients", {
+  standard <- create_known_standard(function(volume) 10 - 0.35 * volume, 0.05)
+  standard$mn <- c(Mn = standard$mn)
+  standard$mw <- c(Mw = standard$mw)
+
+  for (fit_type in c("linear", "quadratic")) {
+    coefs <- fit_known_standard(
+      standard,
+      fit_type = fit_type,
+      method = "integral",
+      reference_mwd = standard$reference
+    )
+    expect_named(
+      coefs,
+      c("intercept", "slope", "quadratic")[seq_along(coefs)]
+    )
+  }
+})
+
+test_that("linear Hamielec and integral fits recover a known line", {
+  log_mw_at <- function(volume) 10 - 0.35 * volume
+  standard <- create_known_standard(log_mw_at, spacing = 0.05)
+  volume <- seq(11, 17, by = 0.5)
+
+  hamielec <- fit_known_standard(standard)
+  integral <- fit_known_standard(
+    standard,
+    method = "integral",
+    reference_mwd = standard$reference
+  )
+
+  for (coefs in list(hamielec, integral)) {
+    fitted <- coefs["intercept"] + coefs["slope"] * volume
+    expect_lt(max(abs(10^(fitted - log_mw_at(volume)) - 1)), 0.01)
+  }
 })
 
 # -- Additional coverage tests -------------------------------------------------

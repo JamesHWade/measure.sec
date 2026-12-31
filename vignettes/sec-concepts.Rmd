@@ -201,7 +201,7 @@ Inspect residuals and the standards' range before applying the fit. A difference
 
 **Use when**: You have a broad reference standard with known number- and weight-average molecular weights.
 
-The Hamielec method fits from the broad-standard chromatogram and its supplied averages. The integral method also needs a reference cumulative molecular-weight distribution.
+The Hamielec method fits a straight line from the broad-standard chromatogram and its supplied averages. The integral method also needs a reference cumulative molecular-weight distribution, and can fit a quadratic curve.
 
 ```r
 step_sec_broad_standard(
