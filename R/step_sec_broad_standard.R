@@ -16,7 +16,8 @@
 #' @param broad_standard A data frame containing the broad standard chromatogram:
 #'   - `location` (or `time`, `volume`, `retention`, `elution_time`,
 #'     `elution_volume`): Elution position
-#'   - `value` (or `signal`, `response`, `intensity`, `ri`, `uv`): Detector response
+#'   - `value` (or `signal`, `response`, `intensity`, `ri`, `uv`): Detector
+#'     response, with the baseline already corrected
 #' @param known_mn Known number-average molecular weight (Mn) in Daltons.
 #' @param known_mw Known weight-average molecular weight (Mw) in Daltons.
 #' @param fit_type Type of calibration curve:
@@ -34,8 +35,9 @@
 #'   Required when `method = "integral"`. Can be obtained from the standard's
 #'   certificate of analysis or determined by light scattering/viscometry.
 #' @param integration_range Optional numeric vector `c(min, max)` specifying
-#'   the elution range to use for the broad standard. If `NULL`, auto-detects
-#'   peak region.
+#'   the elution range to use for the broad standard. If `NULL` (the default),
+#'   uses the whole peak, down to the baseline noise. See **Range of the broad
+#'   standard**.
 #' @param extrapolation How to handle data outside the calibration range:
 #'   - `"warn"` (default): Extrapolate but warn
 #'   - `"none"`: Return NA for out-of-range values
@@ -85,6 +87,24 @@
 #' distribution is available and appropriate for the standard. It is the only
 #' method here that can fit a quadratic curve.
 #'
+#' **Range of the broad standard:**
+#'
+#' The known averages describe the whole polymer, so the range must hold all of
+#' it. If the tails are cut off, the fitted line tilts to make up for them, and
+#' the calculated Mn and Mw still match. By default the range is found as in
+#' [step_sec_integration_window()].
+#'
+#' Correct the baseline of `broad_standard` first. Small offsets matter, because
+#' they add area where molecular weight is highest and lowest. In simulated
+#' standards with a dispersity of 2, an offset of 0.3% of the peak height put
+#' molecular weights near the ends of the peak off by 25% to 90%. Longer traces
+#' did worse. There is a warning when:
+#'
+#' - the baseline beside the peak is more than 0.15% of the peak height from zero
+#' - the signal reaches the end of the trace
+#' - there is more than one peak. Set `integration_range` to leave out a solvent
+#'   or marker peak
+#'
 #' **When to Use Broad Standard Calibration:**
 #'
 #' - QC labs running the same polymer type repeatedly
@@ -117,8 +137,8 @@
 #'
 #' # Create broad standard chromatogram data
 #' broad_std <- data.frame(
-#'   time = seq(10, 20, by = 0.1),
-#'   signal = dnorm(seq(10, 20, by = 0.1), mean = 15, sd = 1.5)
+#'   time = seq(8, 22, by = 0.1),
+#'   signal = dnorm(seq(8, 22, by = 0.1), mean = 15, sd = 1.5)
 #' )
 #'
 #' # Apply broad standard calibration
@@ -450,6 +470,80 @@ step_sec_broad_standard_new <- function(
   params
 }
 
+#' Points of the broad standard to fit
+#'
+#' The known averages describe the whole polymer, so the default is the whole
+#' detected peak. Leaving out its tails tilts the fitted line to compensate, and
+#' the calculated averages still match. An uncorrected baseline does the same,
+#' so signs of one give a warning.
+#' @noRd
+.broad_standard_points <- function(location, signal, integration_range) {
+  finite <- is.finite(location) & is.finite(signal)
+  if (!is.null(integration_range)) {
+    return(which(
+      finite &
+        location >= integration_range[1] &
+        location <= integration_range[2]
+    ))
+  }
+
+  # Too few points for a fit, which the caller reports
+  if (sum(finite) < 10) {
+    return(which(finite))
+  }
+
+  span <- .sec_signal_span(location, signal)
+  if (is.null(span)) {
+    cli::cli_warn(c(
+      "No peak rises above the noise in {.arg broad_standard}.",
+      "i" = "The whole trace is used. Plot it, and set {.arg integration_range} if it holds a peak."
+    ))
+    return(which(finite))
+  }
+
+  # Signal at an end of the trace leaves no baseline there to check
+  cut_off <- span$start <= min(location[finite]) ||
+    span$end >= max(location[finite])
+  level <- .baseline_beside_peak(location[finite], signal[finite], span)
+
+  problem <- if (cut_off) {
+    "The signal of {.arg broad_standard} reaches the end of its trace."
+  } else if (abs(level) > 0.0015) {
+    "The baseline beside the peak of {.arg broad_standard} is at {signif(100 * level, 2)}% of the highest signal instead of zero."
+  } else if (span$populations > 1) {
+    "{.arg broad_standard} has {span$populations} separate peaks, and all of them are used."
+  }
+  if (!is.null(problem)) {
+    cli::cli_warn(
+      c(
+        problem,
+        "x" = "The calibration can be far off even when Mn and Mw match, because they describe the whole polymer and nothing else.",
+        "i" = "Correct the baseline, or set {.arg integration_range} to the limits of the polymer peak."
+      ),
+      class = "measure_sec_broad_standard_range"
+    )
+  }
+
+  inside <- which(finite & location >= span$start & location <= span$end)
+  # A sparsely sampled trace can have too few points inside the peak
+  if (length(inside) > 10) inside else which(finite)
+}
+
+#' Baseline level beside a detected peak, as a fraction of the highest signal
+#'
+#' Each side has its own level, so that a slope shows. The median leaves out
+#' small peaks. Returns the level furthest from zero.
+#' @noRd
+.baseline_beside_peak <- function(location, signal, span) {
+  sides <- list(location < span$start, location > span$end)
+  levels <- vapply(
+    sides,
+    function(side) if (sum(side) < 10) 0 else stats::median(signal[side]),
+    numeric(1)
+  )
+  levels[which.max(abs(levels))] / max(signal)
+}
+
 #' Objective function for Hamielec optimization
 #' @noRd
 .hamielec_objective <- function(
@@ -482,20 +576,9 @@ step_sec_broad_standard_new <- function(
   known_mw,
   integration_range
 ) {
-  # Apply integration range if specified
-  if (!is.null(integration_range)) {
-    idx <- location >= integration_range[1] & location <= integration_range[2]
-    location <- location[idx]
-    signal <- signal[idx]
-  } else {
-    # Auto-detect peak region (above 5% of max)
-    threshold <- 0.05 * max(signal, na.rm = TRUE)
-    idx <- signal > threshold
-    if (sum(idx) > 10) {
-      location <- location[idx]
-      signal <- signal[idx]
-    }
-  }
+  idx <- .broad_standard_points(location, signal, integration_range)
+  location <- location[idx]
+  signal <- signal[idx]
 
   if (length(location) < 10) {
     cli::cli_abort("Insufficient data points in broad standard chromatogram.")
@@ -656,20 +739,9 @@ step_sec_broad_standard_new <- function(
   fit_type,
   integration_range
 ) {
-  # Apply integration range if specified
-  if (!is.null(integration_range)) {
-    idx <- location >= integration_range[1] & location <= integration_range[2]
-    location <- location[idx]
-    signal <- signal[idx]
-  } else {
-    # Auto-detect peak region (above 5% of max)
-    threshold <- 0.05 * max(signal, na.rm = TRUE)
-    idx <- signal > threshold
-    if (sum(idx) > 10) {
-      location <- location[idx]
-      signal <- signal[idx]
-    }
-  }
+  idx <- .broad_standard_points(location, signal, integration_range)
+  location <- location[idx]
+  signal <- signal[idx]
 
   if (length(location) < 10) {
     cli::cli_abort("Insufficient data points in broad standard chromatogram.")

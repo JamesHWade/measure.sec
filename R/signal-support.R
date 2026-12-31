@@ -85,8 +85,8 @@
 #'   peak would set the scale and hide the polymer.
 #' @return `NULL` when nothing rises above noise. Otherwise a list with `start`
 #'   and `end` in axis units, `truncated`, which is `TRUE` when significant
-#'   signal reaches an end of the trace, and `below_zero`, the lowest local mean
-#'   as a fraction of the tallest.
+#'   signal reaches an end of the trace, `below_zero`, the lowest local mean as a
+#'   fraction of the tallest, and `populations`, the number of runs kept.
 #' @noRd
 .sec_signal_span <- function(
   location,
@@ -160,6 +160,7 @@
     start = max(location[1], start - pad),
     end = min(location[n], end + pad),
     truncated = start == ends[1] || end == ends[2],
-    below_zero = max(0, -min(local_mean)) / max(local_mean)
+    below_zero = max(0, -min(local_mean)) / max(local_mean),
+    populations = sum(keep)
   )
 }

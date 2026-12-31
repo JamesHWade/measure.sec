@@ -33,7 +33,8 @@ If \code{NULL}, uses all measure columns.}
 \itemize{
 \item \code{location} (or \code{time}, \code{volume}, \code{retention}, \code{elution_time},
 \code{elution_volume}): Elution position
-\item \code{value} (or \code{signal}, \code{response}, \code{intensity}, \code{ri}, \code{uv}): Detector response
+\item \code{value} (or \code{signal}, \code{response}, \code{intensity}, \code{ri}, \code{uv}): Detector
+response, with the baseline already corrected
 }}
 
 \item{known_mn}{Known number-average molecular weight (Mn) in Daltons.}
@@ -64,8 +65,9 @@ Required when \code{method = "integral"}. Can be obtained from the standard's
 certificate of analysis or determined by light scattering/viscometry.}
 
 \item{integration_range}{Optional numeric vector \code{c(min, max)} specifying
-the elution range to use for the broad standard. If \code{NULL}, auto-detects
-peak region.}
+the elution range to use for the broad standard. If \code{NULL} (the default),
+uses the whole peak, down to the baseline noise. See \strong{Range of the broad
+standard}.}
 
 \item{extrapolation}{How to handle data outside the calibration range:
 \itemize{
@@ -130,6 +132,25 @@ Hamielec method matches Mn and Mw. Choose integral matching when a reference
 distribution is available and appropriate for the standard. It is the only
 method here that can fit a quadratic curve.
 
+\strong{Range of the broad standard:}
+
+The known averages describe the whole polymer, so the range must hold all of
+it. If the tails are cut off, the fitted line tilts to make up for them, and
+the calculated Mn and Mw still match. By default the range is found as in
+\code{\link[=step_sec_integration_window]{step_sec_integration_window()}}.
+
+Correct the baseline of \code{broad_standard} first. Small offsets matter, because
+they add area where molecular weight is highest and lowest. In simulated
+standards with a dispersity of 2, an offset of 0.3\% of the peak height put
+molecular weights near the ends of the peak off by 25\% to 90\%. Longer traces
+did worse. There is a warning when:
+\itemize{
+\item the baseline beside the peak is more than 0.15\% of the peak height from zero
+\item the signal reaches the end of the trace
+\item there is more than one peak. Set \code{integration_range} to leave out a solvent
+or marker peak
+}
+
 \strong{When to Use Broad Standard Calibration:}
 \itemize{
 \item QC labs running the same polymer type repeatedly
@@ -155,8 +176,8 @@ data(sec_triple_detect)
 
 # Create broad standard chromatogram data
 broad_std <- data.frame(
-  time = seq(10, 20, by = 0.1),
-  signal = dnorm(seq(10, 20, by = 0.1), mean = 15, sd = 1.5)
+  time = seq(8, 22, by = 0.1),
+  signal = dnorm(seq(8, 22, by = 0.1), mean = 15, sd = 1.5)
 )
 
 # Apply broad standard calibration
