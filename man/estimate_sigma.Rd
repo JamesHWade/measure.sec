@@ -24,7 +24,8 @@ A list with components:
 \item{tau}{Exponential tail parameter (for EMG model), NA if not applicable}
 \item{fwhm}{Full width at half maximum}
 \item{asymmetry}{Peak asymmetry factor (> 1 indicates tailing)}
-\item{method}{The method used for estimation}
+\item{method}{The method that gave \code{sigma}. This is \code{"fwhm"} when a
+Gaussian fit was requested but did not converge}
 }
 }
 \description{

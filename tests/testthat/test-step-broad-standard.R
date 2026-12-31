@@ -660,7 +660,8 @@ test_that("step_sec_broad_standard integral method works with valid reference", 
       known_mn = 50000,
       known_mw = 150000,
       method = "integral",
-      reference_mwd = reference_mwd
+      reference_mwd = reference_mwd,
+      extrapolation = "none"
     )
 
   prepped <- recipes::prep(rec)

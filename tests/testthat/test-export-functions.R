@@ -400,14 +400,17 @@ test_that("measure_sec_compare errors with no valid metrics", {
   sample1 <- tibble::tibble(mw_mn = 10000)
   sample2 <- tibble::tibble(mw_mn = 12000)
 
-  expect_error(
-    measure_sec_compare(
-      sample1,
-      sample2,
-      metrics = "not_a_real_metric",
-      plot = FALSE
+  expect_warning(
+    expect_error(
+      measure_sec_compare(
+        sample1,
+        sample2,
+        metrics = "not_a_real_metric",
+        plot = FALSE
+      ),
+      "No valid metrics specified"
     ),
-    "No valid metrics specified"
+    "Unrecognized metrics ignored"
   )
 })
 
@@ -485,14 +488,17 @@ test_that("measure_sec_compare warns when samples lack mw column for plot", {
   sample2 <- tibble::tibble(mw_mn = 12000)
 
   expect_warning(
-    measure_sec_compare(
-      sample1,
-      sample2,
-      samples = c("A", "B"),
-      metrics = "mwd",
-      plot = TRUE
+    expect_warning(
+      measure_sec_compare(
+        sample1,
+        sample2,
+        samples = c("A", "B"),
+        metrics = "mwd",
+        plot = TRUE
+      ),
+      "excluded from plot"
     ),
-    "excluded from plot"
+    "No valid MW data found"
   )
 })
 

@@ -241,7 +241,8 @@ test_that("step_sec_dad applies extinction coefficients and ratios", {
 test_that("step_sec_lals computes MW and validates angle", {
   skip_if_not_installed("measure")
 
-  time <- seq(1, 10, by = 0.5)
+  # Coarser points make the curve of the peak look like noise
+  time <- seq(1, 10, by = 0.05)
   lals_signal <- dnorm(time, mean = 5, sd = 1)
   ri_signal <- dnorm(time, mean = 5, sd = 1)
 
@@ -284,7 +285,8 @@ test_that("step_sec_lals computes MW and validates angle", {
 test_that("step_sec_rals computes MW", {
   skip_if_not_installed("measure")
 
-  time <- seq(1, 10, by = 0.5)
+  # Coarser points make the curve of the peak look like noise
+  time <- seq(1, 10, by = 0.05)
   rals_signal <- dnorm(time, mean = 5, sd = 1)
   ri_signal <- dnorm(time, mean = 5, sd = 1)
 
@@ -622,7 +624,8 @@ test_that("tidy.step_sec_dls returns expected structure", {
 test_that("step_sec_lals warns when calibration_constant is NULL", {
   skip_if_not_installed("measure")
 
-  time <- seq(1, 10, by = 0.5)
+  # Coarser points make the curve of the peak look like noise
+  time <- seq(1, 10, by = 0.05)
   test_data <- tibble::tibble(sample_id = "test")
   test_data$lals <- measure::new_measure_list(
     list(measure::new_measure_tbl(location = time, value = dnorm(time, 5, 1)))
@@ -649,7 +652,8 @@ test_that("step_sec_lals warns when calibration_constant is NULL", {
 test_that("step_sec_rals warns when calibration_constant is NULL", {
   skip_if_not_installed("measure")
 
-  time <- seq(1, 10, by = 0.5)
+  # Coarser points make the curve of the peak look like noise
+  time <- seq(1, 10, by = 0.05)
   test_data <- tibble::tibble(sample_id = "test")
   test_data$rals <- measure::new_measure_list(
     list(measure::new_measure_tbl(location = time, value = dnorm(time, 5, 1)))

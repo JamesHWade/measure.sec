@@ -2,22 +2,33 @@
 # Tests for polymer analysis functions
 # ==============================================================================
 
+# `k * mw^exponent` with about 1% scatter. The scatter has no offset or slope in
+# log space, so a log-log fit still returns `k` and `exponent` exactly. Without
+# it, `summary.lm()` warns about an essentially perfect fit.
+power_law <- function(mw, k, exponent, weights = rep(1, length(mw))) {
+  alternating <- rep_len(c(1, -1), length(mw))
+  scatter <- stats::residuals(
+    stats::lm(alternating ~ log10(mw), weights = weights)
+  )
+  k * mw^exponent * 10^(0.004 * scatter)
+}
+
 test_that("measure_mh_parameters fits Mark-Houwink equation", {
   # Test with synthetic data: [eta] = 0.0001 * M^0.7
   mw <- c(10000, 25000, 50000, 100000, 250000)
-  iv <- 0.0001 * mw^0.7
+  iv <- power_law(mw, 0.0001, 0.7)
 
   mh <- measure_mh_parameters(mw, iv)
 
   expect_s3_class(mh, "mh_parameters")
-  expect_equal(mh$K, 0.0001, tolerance = 0.0001)
-  expect_equal(mh$a, 0.7, tolerance = 0.01)
+  expect_equal(mh$K, 0.0001)
+  expect_equal(mh$a, 0.7)
   expect_gt(mh$r_squared, 0.99)
 })
 
 test_that("measure_mh_parameters respects MW range", {
   mw <- c(1000, 5000, 10000, 50000, 100000, 500000)
-  iv <- 0.0001 * mw^0.7
+  iv <- power_law(mw, 0.0001, 0.7)
 
   mh_full <- measure_mh_parameters(mw, iv)
   mh_subset <- measure_mh_parameters(mw, iv, mw_range = c(10000, 100000))
@@ -28,13 +39,16 @@ test_that("measure_mh_parameters respects MW range", {
 
 test_that("measure_mh_parameters handles weighted regression", {
   mw <- c(10000, 25000, 50000, 100000, 250000)
-  iv <- 0.0001 * mw^0.7
-  weights <- c(0.1, 0.5, 1.0, 0.5, 0.1)
+  weights <- c(1, 1, 0.5, 0.2, 0.1)
+  iv <- power_law(mw, 0.0001, 0.7, weights)
 
   mh <- measure_mh_parameters(mw, iv, weights = weights)
 
   expect_s3_class(mh, "mh_parameters")
-  expect_true(!is.null(mh$K))
+  expect_equal(mh$K, 0.0001)
+  expect_equal(mh$a, 0.7)
+  # The same scatter tilts an unweighted fit
+  expect_gt(abs(measure_mh_parameters(mw, iv)$a - 0.7), 1e-5)
 })
 
 test_that("measure_mh_parameters requires minimum data points", {
@@ -46,7 +60,7 @@ test_that("measure_mh_parameters requires minimum data points", {
 
 test_that("measure_mh_parameters print method works", {
   mw <- c(10000, 50000, 100000)
-  iv <- 0.0001 * mw^0.7
+  iv <- power_law(mw, 0.0001, 0.7)
 
   mh <- measure_mh_parameters(mw, iv)
 
@@ -282,12 +296,12 @@ test_that("measure_branching_frequency validates arms parameter", {
 test_that("measure_rg_mw_scaling fits power law relationship", {
   # Test with nu = 0.588 (good solvent)
   mw <- c(10000, 50000, 100000, 500000, 1000000)
-  rg <- 0.05 * mw^0.588
+  rg <- power_law(mw, 0.05, 0.588)
 
   scaling <- measure_rg_mw_scaling(mw, rg)
 
   expect_s3_class(scaling, "rg_mw_scaling")
-  expect_equal(scaling$nu, 0.588, tolerance = 0.01)
+  expect_equal(scaling$nu, 0.588)
   expect_gt(scaling$r_squared, 0.99)
   expect_equal(scaling$conformation, "good solvent (swollen coil)")
 })
@@ -296,19 +310,19 @@ test_that("measure_rg_mw_scaling interprets conformations correctly", {
   mw <- c(10000, 50000, 100000, 500000)
 
   # Compact/spherical (nu ~ 0.33)
-  rg_compact <- 0.5 * mw^0.33
+  rg_compact <- power_law(mw, 0.5, 0.33)
   scaling_compact <- measure_rg_mw_scaling(mw, rg_compact)
   expect_equal(scaling_compact$conformation, "compact/spherical")
 
   # Theta solvent (nu ~ 0.50)
-  rg_theta <- 0.1 * mw^0.50
+  rg_theta <- power_law(mw, 0.1, 0.50)
   scaling_theta <- measure_rg_mw_scaling(mw, rg_theta)
   expect_equal(scaling_theta$conformation, "theta solvent (ideal chain)")
 })
 
 test_that("measure_rg_mw_scaling provides confidence intervals", {
   mw <- c(10000, 50000, 100000, 500000, 1000000)
-  rg <- 0.05 * mw^0.588
+  rg <- power_law(mw, 0.05, 0.588)
 
   scaling <- measure_rg_mw_scaling(mw, rg)
 
@@ -320,7 +334,7 @@ test_that("measure_rg_mw_scaling provides confidence intervals", {
 
 test_that("measure_rg_mw_scaling respects mw_range", {
   mw <- c(1000, 10000, 50000, 100000, 500000)
-  rg <- 0.05 * mw^0.588
+  rg <- power_law(mw, 0.05, 0.588)
 
   scaling <- measure_rg_mw_scaling(mw, rg, mw_range = c(10000, 100000))
 
@@ -337,7 +351,7 @@ test_that("measure_rg_mw_scaling requires minimum data", {
 
 test_that("measure_rg_mw_scaling print method works", {
   mw <- c(10000, 50000, 100000)
-  rg <- 0.05 * mw^0.588
+  rg <- power_law(mw, 0.05, 0.588)
 
   scaling <- measure_rg_mw_scaling(mw, rg)
 
@@ -348,15 +362,15 @@ test_that("measure_rg_mw_scaling print method works", {
 
 test_that("measure_rg_mw_scaling handles weighted regression", {
   mw <- c(10000, 50000, 100000, 500000, 1000000)
-  rg <- 0.05 * mw^0.588
   weights <- c(0.1, 0.5, 1.0, 0.5, 0.1)
+  rg <- power_law(mw, 0.05, 0.588, weights)
 
   scaling <- measure_rg_mw_scaling(mw, rg, weights = weights)
 
   expect_s3_class(scaling, "rg_mw_scaling")
-  expect_true(!is.null(scaling$nu))
-  # Result should still be reasonable
-  expect_equal(scaling$nu, 0.588, tolerance = 0.05)
+  expect_equal(scaling$nu, 0.588)
+  # The same scatter tilts an unweighted fit
+  expect_gt(abs(measure_rg_mw_scaling(mw, rg)$nu - 0.588), 1e-5)
 })
 
 # ==============================================================================

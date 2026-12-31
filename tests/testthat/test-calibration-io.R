@@ -8,8 +8,9 @@ create_test_recipe <- function() {
     sample_id = "test_sample",
     signal = list(
       tibble::tibble(
-        location = seq(10, 18, by = 0.1),
-        value = dnorm(seq(10, 18, by = 0.1), mean = 14, sd = 1)
+        # Stay within the standards, so that nothing is extrapolated
+        location = seq(10.5, 18, by = 0.1),
+        value = dnorm(seq(10.5, 18, by = 0.1), mean = 14, sd = 1)
       )
     )
   )
@@ -174,8 +175,8 @@ test_that("step_sec_conventional_cal accepts pre-loaded calibration", {
     sample_id = "new_sample",
     signal = list(
       tibble::tibble(
-        location = seq(10, 18, by = 0.1),
-        value = dnorm(seq(10, 18, by = 0.1), mean = 13, sd = 0.8)
+        location = seq(10.5, 18, by = 0.1),
+        value = dnorm(seq(10.5, 18, by = 0.1), mean = 13, sd = 0.8)
       )
     )
   )

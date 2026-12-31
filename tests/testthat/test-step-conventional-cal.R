@@ -157,11 +157,19 @@ test_that("step_sec_conventional_cal warns on poor fit quality", {
   )
 
   rec <- recipes::recipe(~., data = test_data) |>
-    step_sec_conventional_cal(standards = bad_standards, fit_type = "cubic")
+    step_sec_conventional_cal(
+      standards = bad_standards,
+      fit_type = "cubic",
+      extrapolation = "none"
+    )
 
+  # lm(log_mw ~ poly(retention, 3)) is 1020% too high for the standard at 13
   expect_warning(
-    recipes::prep(rec),
-    "fit quality is low"
+    expect_warning(
+      recipes::prep(rec),
+      "fit quality is low"
+    ),
+    "Standard at 13 has 1020% MW deviation"
   )
 })
 

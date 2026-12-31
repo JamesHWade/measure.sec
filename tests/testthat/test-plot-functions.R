@@ -257,7 +257,8 @@ test_that("plot_sec_calibration returns ggplot2 object", {
 
   cal_data <- tibble::tibble(
     retention_time = c(8, 9, 10, 11, 12),
-    log_mp = c(6.0, 5.5, 5.0, 4.5, 4.0)
+    # Scatter that a cubic cannot follow. An exact fit makes `lm()` warn.
+    log_mp = c(6.0, 5.5, 5.0, 4.5, 4.0) + 0.005 * c(1, -4, 6, -4, 1)
   )
 
   p <- plot_sec_calibration(cal_data)

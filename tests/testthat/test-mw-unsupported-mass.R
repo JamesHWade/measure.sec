@@ -17,13 +17,12 @@ test_that("extrapolated mass is reported even for linear extrapolation", {
 test_that("a bracketed sample inside a window gives no warning", {
   set.seed(201)
   data <- sec_truth_data(list(sec_truth_signal(5e4, 1.2, noise = 0.002)))
+  # Noise around zero is clipped, and that is the only warning
   expect_no_warning(
-    averages(data, range = c(12, 15)),
-    class = "measure_sec_extrapolated_mass"
-  )
-  expect_no_warning(
-    averages(data, range = c(12, 15)),
-    class = "measure_sec_baseline_mass"
+    expect_warning(
+      averages(data, range = c(12, 15)),
+      "Negative concentration values were clipped"
+    )
   )
 })
 
@@ -31,11 +30,14 @@ test_that("baseline noise in an unlimited integration is reported", {
   set.seed(202)
   data <- sec_truth_data(list(sec_truth_signal(5e4, 1.2, noise = 0.005)))
   expect_warning(
-    suppressWarnings(
-      averages(data),
-      classes = "measure_sec_extrapolated_mass"
+    expect_warning(
+      suppressWarnings(
+        averages(data),
+        classes = "measure_sec_extrapolated_mass"
+      ),
+      class = "measure_sec_baseline_mass"
     ),
-    class = "measure_sec_baseline_mass"
+    "Negative concentration values were clipped"
   )
 })
 
@@ -45,10 +47,13 @@ test_that("a trace without any peak is reported as baseline", {
   prepped <- sec_truth_recipe(data) |>
     step_sec_mw_averages(measures = "ri")
   expect_warning(
-    suppressWarnings(
-      recipes::prep(prepped) |> recipes::bake(new_data = NULL),
-      classes = "measure_sec_extrapolated_mass"
+    expect_warning(
+      suppressWarnings(
+        recipes::prep(prepped) |> recipes::bake(new_data = NULL),
+        classes = "measure_sec_extrapolated_mass"
+      ),
+      class = "measure_sec_baseline_mass"
     ),
-    class = "measure_sec_baseline_mass"
+    "Negative concentration values were clipped"
   )
 })
