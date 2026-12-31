@@ -31,9 +31,8 @@ Required unless \code{auto_detect = TRUE} with \code{expected_volume} specified.
 \item{target_volume}{The target elution volume to align the flow marker to.
 If \code{NULL} (default), uses the first value of \code{marker_range}.}
 
-\item{auto_detect}{Logical. If \code{TRUE}, automatically detect the flow marker
-peak within \code{marker_range}. If \code{FALSE}, uses the peak maximum within range.
-Default is \code{TRUE}.}
+\item{auto_detect}{Logical. If \code{TRUE} (default), finds the sharpest peak within
+\code{marker_range}. If \code{FALSE}, uses the largest signal within range.}
 
 \item{min_peak_height}{Minimum peak height (in signal units) for a valid
 flow marker detection. Peaks below this threshold are ignored.
@@ -65,16 +64,26 @@ total permeation volume and provides a reference point for alignment.
 
 \strong{Correction Algorithm:}
 \enumerate{
-\item Find the flow marker peak maximum within \code{marker_range}
+\item Find the flow marker peak within \code{marker_range}
 \item Calculate the shift: \code{correction = observed_volume - target_volume}
 \item Apply linear correction: \code{corrected_volume = original_volume - correction}
 }
 
 \strong{Auto-Detection:}
 
-When \code{auto_detect = TRUE}, the step uses second-derivative analysis to find
-the sharpest peak in the specified range, which is typically the flow marker.
-This is more robust than simply finding the maximum signal.
+When \code{auto_detect = TRUE}, the step looks for the sharpest upward peak in the
+range that stands clear of the noise. It judges sharpness from parabolas
+fitted to windows of several widths, and compares it with the scatter over the
+whole trace. The tail of a polymer peak or a broad hump can therefore be taller
+than the marker. The marker position is interpolated between readings.
+
+If no peak stands clear of the noise, the step warns and leaves that sample
+uncorrected.
+
+The marker must be a positive peak. For a negative one use
+\code{auto_detect = FALSE}, which takes the largest signal in either direction.
+Spikes of one reading are ignored, but longer ones can be mistaken for the
+marker.
 
 \strong{Prerequisites:}
 \itemize{

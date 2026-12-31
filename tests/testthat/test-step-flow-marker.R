@@ -242,6 +242,97 @@ test_that("step_sec_flow_marker works with auto_detect = FALSE", {
   expect_equal(result$flow_marker_correction, 0.15, tolerance = 0.1)
 })
 
+# -- Detection in noise --------------------------------------------------------
+
+# Marker of height 1 and SD 0.12 mL on the tail of a polymer peak
+marker_trace <- function(shift, spacing, noise) {
+  volume <- seq(8, 22, by = spacing)
+  signal <- exp(-(volume - 19 - shift)^2 / (2 * 0.12^2)) +
+    0.8 * exp(-(volume - 14)^2 / (2 * 1.5^2)) +
+    rnorm(length(volume), sd = noise)
+  data.frame(volume = volume, signal = signal)
+}
+
+find_marker <- function(trace, ...) {
+  .detect_flow_marker(trace$volume, trace$signal, c(18, 20), ...)
+}
+
+test_that("the marker is found in noise at any sampling interval", {
+  # 0.005 mL changes molecular weight by about 0.4% on a calibration of 0.3
+  # decades per mL. No single trace may be off by more than 0.02 mL.
+  withr::local_seed(140)
+  for (spacing in c(0.005, 0.02, 0.05, 0.1)) {
+    error <- replicate(50, {
+      shift <- runif(1, -0.2, 0.2)
+      trace <- marker_trace(shift, spacing, noise = 0.01)
+      find_marker(trace) - (19 + shift)
+    })
+    expect_lt(sqrt(mean(error^2)), 0.005)
+    expect_lt(max(abs(error)), 0.02)
+  }
+})
+
+test_that("the marker position does not snap to the sampling grid", {
+  trace <- marker_trace(shift = 0.013, spacing = 0.05, noise = 0)
+  expect_equal(find_marker(trace), 19.013, tolerance = 1e-4)
+})
+
+test_that("the marker is found beside a taller, broader peak", {
+  withr::local_seed(140)
+  trace <- marker_trace(shift = 0, spacing = 0.02, noise = 0.01)
+  trace$signal <- trace$signal +
+    1.5 * exp(-(trace$volume - 18.3)^2 / (2 * 0.4^2))
+
+  expect_equal(find_marker(trace), 19, tolerance = 0.02 / 19)
+  expect_gt(abs(find_marker(trace, auto_detect = FALSE) - 19), 0.5)
+})
+
+test_that("a one-reading spike is not taken for the marker", {
+  withr::local_seed(140)
+  trace <- marker_trace(shift = 0, spacing = 0.02, noise = 0.01)
+  clean <- find_marker(trace)
+  spike <- which.min(abs(trace$volume - 18.4))
+  trace$signal[spike] <- trace$signal[spike] + 1
+
+  expect_equal(find_marker(trace), clean, tolerance = 1e-4)
+})
+
+test_that("the marker position ignores storage order and uneven spacing", {
+  withr::local_seed(140)
+  trace <- marker_trace(shift = 0.1, spacing = 0.02, noise = 0.01)
+  reversed <- trace[rev(seq_len(nrow(trace))), ]
+  expect_equal(find_marker(reversed), find_marker(trace))
+
+  volume <- sort(runif(700, 8, 22))
+  uneven <- data.frame(
+    volume = volume,
+    signal = exp(-(volume - 19.1)^2 / (2 * 0.12^2))
+  )
+  expect_equal(find_marker(uneven), 19.1, tolerance = 0.02 / 19.1)
+})
+
+test_that("a trace without a marker is left uncorrected with a warning", {
+  withr::local_seed(140)
+  volume <- seq(8, 22, by = 0.02)
+  test_data <- tibble::tibble(sample_id = "blank")
+  test_data$ri <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = volume, value = rnorm(length(volume)))
+  ))
+  prepped <- recipes::recipe(~., data = test_data) |>
+    step_sec_flow_marker(marker_range = c(18, 20), target_volume = 19)
+
+  expect_warning(prepped <- recipes::prep(prepped), "Flow marker not detected")
+  result <- recipes::bake(prepped, new_data = NULL)
+  expect_equal(result$flow_marker_correction, 0)
+  expect_equal(result$ri[[1]]$location, volume)
+})
+
+test_that("min_peak_height excludes smaller peaks", {
+  trace <- marker_trace(shift = 0, spacing = 0.02, noise = 0)
+  expect_equal(find_marker(trace, min_peak_height = 0.5), 19, tolerance = 1e-4)
+  expect_identical(find_marker(trace, min_peak_height = 2), NA_real_)
+})
+
 # -- store_correction option ---------------------------------------------------
 
 test_that("step_sec_flow_marker respects store_correction = FALSE", {
@@ -287,7 +378,50 @@ test_that("tidy method returns expected columns", {
   expect_equal(tidy_result$target_volume, 19.0)
 })
 
+test_that("a peak outside marker_range is never the marker", {
+  volume <- seq(8, 22, by = 0.02)
+  peak <- function(center, height = 1) {
+    height * exp(-(volume - center)^2 / (2 * 0.12^2))
+  }
+  detect <- function(value) .detect_flow_marker(volume, value, c(18, 20))
+
+  # The side of each of these peaks reaches into the range
+  expect_equal(detect(peak(17.9)), NA_real_)
+  expect_equal(detect(peak(20.08)), NA_real_)
+
+  # It does not hide a marker inside the range, even a smaller one
+  expect_equal(detect(peak(17.9) + peak(19, 0.5)), 19, tolerance = 1e-6)
+  expect_equal(detect(peak(18.05)), 18.05, tolerance = 1e-6)
+})
+
 # -- print method --------------------------------------------------------------
+
+test_that("a trace cropped close to the marker still gives its position", {
+  detect <- function(reach, noise = 0) {
+    volume <- seq(19 - reach, 19 + reach, by = 0.02)
+    signal <- exp(-(volume - 19.1)^2 / (2 * 0.12^2)) +
+      stats::rnorm(length(volume), sd = noise)
+    .detect_flow_marker(volume, signal, marker_range = c(18, 20))
+  }
+
+  # The shortest trace ends 3.3 standard deviations from the marker
+  expect_equal(detect(0.4), 19.1, tolerance = 1e-6)
+  expect_equal(detect(0.6), 19.1, tolerance = 1e-6)
+
+  withr::local_seed(1)
+  noisy <- replicate(50, detect(0.6, noise = 0.01))
+  expect_false(anyNA(noisy))
+  expect_lt(max(abs(noisy - 19.1)), 0.05)
+})
+
+test_that("a baseline hump in a cropped trace is not taken for the marker", {
+  volume <- seq(18, 20, by = 0.02)
+  edge_of_hump <- exp(-(volume - 20)^2 / (2 * 0.5^2))
+  wide_hump <- exp(-(volume - 19)^2 / (2 * 0.8^2))
+
+  expect_true(is.na(.detect_flow_marker(volume, edge_of_hump, c(18, 20))))
+  expect_true(is.na(.detect_flow_marker(volume, wide_hump, c(18, 20))))
+})
 
 test_that("print method works for trained and untrained steps", {
   skip_if_not_installed("measure")

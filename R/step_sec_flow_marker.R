@@ -18,11 +18,9 @@
 #'   Required unless `auto_detect = TRUE` with `expected_volume` specified.
 #' @param target_volume The target elution volume to align the flow marker to.
 #'   If `NULL` (default), uses the first value of `marker_range`.
-#' @param auto_detect Logical. If `TRUE`, automatically detect the flow marker
-#'   peak within `marker_range`. If `FALSE`, uses the peak maximum within range.
-#'   Default is `TRUE`.
+#' @param auto_detect Logical. If `TRUE` (default), finds the sharpest peak within
+#'   `marker_range`. If `FALSE`, uses the largest signal within range.
 #' @param min_peak_height Minimum peak height (in signal units) for a valid
-
 #'   flow marker detection. Peaks below this threshold are ignored.
 #'   Default is `NULL` (no minimum).
 #' @param store_correction Logical. If `TRUE`, stores the correction factor
@@ -41,15 +39,25 @@
 #'
 #' **Correction Algorithm:**
 #'
-#' 1. Find the flow marker peak maximum within `marker_range`
+#' 1. Find the flow marker peak within `marker_range`
 #' 2. Calculate the shift: `correction = observed_volume - target_volume`
 #' 3. Apply linear correction: `corrected_volume = original_volume - correction`
 #'
 #' **Auto-Detection:**
 #'
-#' When `auto_detect = TRUE`, the step uses second-derivative analysis to find
-#' the sharpest peak in the specified range, which is typically the flow marker.
-#' This is more robust than simply finding the maximum signal.
+#' When `auto_detect = TRUE`, the step looks for the sharpest upward peak in the
+#' range that stands clear of the noise. It judges sharpness from parabolas
+#' fitted to windows of several widths, and compares it with the scatter over the
+#' whole trace. The tail of a polymer peak or a broad hump can therefore be taller
+#' than the marker. The marker position is interpolated between readings.
+#'
+#' If no peak stands clear of the noise, the step warns and leaves that sample
+#' uncorrected.
+#'
+#' The marker must be a positive peak. For a negative one use
+#' `auto_detect = FALSE`, which takes the largest signal in either direction.
+#' Spikes of one reading are ignored, but longer ones can be mistaken for the
+#' marker.
 #'
 #' **Prerequisites:**
 #' - Should be applied before calibration and MW calculations
@@ -212,10 +220,10 @@ prep.step_sec_flow_marker <- function(x, training, info = NULL, ...) {
 #' @param location Numeric vector of elution positions
 #' @param value Numeric vector of signal values
 #' @param marker_range Numeric vector c(min, max) for search range
-#' @param auto_detect Logical, use second derivative detection
+#' @param auto_detect Logical, find the sharpest peak instead of the maximum
 #' @param min_peak_height Minimum peak height threshold
 #'
-#' @return List with flow_marker_volume, correction, and confidence
+#' @return Position of the marker, or `NA` when there is none
 #' @noRd
 .detect_flow_marker <- function(
   location,
@@ -224,80 +232,202 @@ prep.step_sec_flow_marker <- function(x, training, info = NULL, ...) {
   auto_detect = TRUE,
   min_peak_height = NULL
 ) {
-  # Filter to marker range
-  in_range <- location >= marker_range[1] & location <= marker_range[2]
-  range_location <- location[in_range]
-  range_value <- value[in_range]
+  min_peak_height <- min_peak_height %||% 0
+  is_eligible <- function(location, value) {
+    location >= marker_range[1] &
+      location <= marker_range[2] &
+      abs(value) >= min_peak_height
+  }
 
-  if (length(range_location) < 3) {
+  valid <- is.finite(location) & is.finite(value)
+  location <- location[valid]
+  value <- value[valid]
+  eligible <- is_eligible(location, value)
+  if (sum(eligible) < 3) {
+    return(NA_real_)
+  }
+
+  if (auto_detect && sum(eligible) >= 10) {
+    trace <- .sec_regular_trace(location, value)
     return(
-      list(
-        flow_marker_volume = NA_real_,
-        peak_height = NA_real_,
-        confidence = 0
+      .sec_sharpest_peak(
+        trace$location,
+        trace$value,
+        is_eligible(trace$location, trace$value)
       )
     )
   }
 
-  # Apply minimum height filter if specified
-  if (!is.null(min_peak_height)) {
-    valid <- abs(range_value) >= min_peak_height
-    if (sum(valid) < 3) {
-      return(
-        list(
-          flow_marker_volume = NA_real_,
-          peak_height = NA_real_,
-          confidence = 0
-        )
-      )
-    }
-    # Filter to only valid points that meet threshold
-    range_location <- range_location[valid]
-    range_value <- range_value[valid]
-  }
+  location[eligible][which.max(abs(value[eligible]))]
+}
 
-  if (auto_detect && length(range_value) >= 10) {
-    # Use second derivative to find sharpest peak
-    # This is more robust for finding the flow marker among other features
-    d2_signal <- diff(diff(range_value))
+#' Sort a trace and put it on an even grid, unless it already has one
+#' @noRd
+.sec_regular_trace <- function(location, value) {
+  order <- order(location)
+  location <- location[order]
+  value <- value[order]
 
-    if (length(d2_signal) > 0 && !all(is.na(d2_signal))) {
-      # Find the position with largest negative second derivative (peak)
-      peak_idx <- which.min(d2_signal) + 1
-
-      # Ensure valid index
-      peak_idx <- max(1, min(peak_idx, length(range_location)))
-
-      flow_marker_volume <- range_location[peak_idx]
-      peak_height <- range_value[peak_idx]
-
-      # Calculate confidence based on sharpness
-      d2_range <- max(abs(d2_signal), na.rm = TRUE)
-      if (d2_range > 0) {
-        confidence <- abs(d2_signal[max(1, peak_idx - 1)]) / d2_range
-      } else {
-        confidence <- 0.5
-      }
-    } else {
-      # Fallback to simple maximum
-      peak_idx <- which.max(abs(range_value))
-      flow_marker_volume <- range_location[peak_idx]
-      peak_height <- range_value[peak_idx]
-      confidence <- 0.5
-    }
-  } else {
-    # Simple maximum detection
-    peak_idx <- which.max(abs(range_value))
-    flow_marker_volume <- range_location[peak_idx]
-    peak_height <- range_value[peak_idx]
-    confidence <- 0.5
-  }
-
-  list(
-    flow_marker_volume = flow_marker_volume,
-    peak_height = peak_height,
-    confidence = confidence
+  even <- seq(
+    location[1],
+    location[length(location)],
+    length.out = length(location)
   )
+  spacing <- even[2] - even[1]
+  if (max(abs(diff(location) - spacing)) > 0.01 * spacing) {
+    value <- stats::approx(location, value, even, ties = mean)$y
+    location <- even
+  }
+  list(location = location, value = value)
+}
+
+#' Replace one-reading spikes with the mean of their neighbours
+#'
+#' A spike is sharper than any peak. It departs from its neighbours by far more
+#' than the noise while they agree with the readings beyond them. Beside the top
+#' of a real peak the signal is already falling. Smoothing every reading instead
+#' would change the noise and cause false detections.
+#' @noRd
+.sec_without_spikes <- function(value) {
+  n <- length(value)
+  if (n < 5) {
+    return(value)
+  }
+  inner <- seq(3, n - 2)
+  beside <- (value[inner - 1] + value[inner + 1]) / 2
+  beyond <- (value[inner - 2] + value[inner + 2]) / 2
+  departure <- abs(value[inner] - beside)
+  is_spike <- departure > 6 * .sec_noise_sd(value) &
+    abs(beside - beyond) < 0.2 * departure
+  value[inner[is_spike]] <- beside[is_spike]
+  value
+}
+
+#' Find the sharpest peak that noise cannot explain
+#'
+#' Sharpness is the downward curvature of a parabola fitted to a window around
+#' each point. A sloping or broad background has almost none. Narrow windows
+#' follow a sharp peak best, but noise bends them too, so several widths are
+#' tried and the curvature has to exceed `min_z` times its usual scatter over the
+#' whole trace.
+#'
+#' Each width proposes its sharpest significant peak. The window there is then
+#' widened while the peak stands out better from the noise, which averages more
+#' readings into its position. Widening stops before the window reaches far past
+#' the peak, where a tail or a neighbour would pull the position away.
+#'
+#' The side of a peak outside the eligible region can reach into it. Only tops
+#' count, and a proposal whose widened window settles outside is passed over.
+#'
+#' @param eligible Points where the peak may be.
+#' @return Position of the peak, interpolated between readings, or `NA`.
+#' @noRd
+.sec_sharpest_peak <- function(location, value, eligible, min_z = 5) {
+  n <- length(value)
+  half_widths <- unique(round(2 * 1.4^(0:20)))
+  half_widths <- half_widths[2 * half_widths + 1 <= sum(eligible) / 2]
+  if (length(half_widths) == 0) {
+    return(NA_real_)
+  }
+
+  value <- .sec_without_spikes(value)
+
+  weights <- lapply(half_widths, function(half) {
+    offset <- seq(-half, half)
+    weight <- mean(offset^2) - offset^2
+    2 * weight / abs(sum(weight * offset^2))
+  })
+  curvature <- lapply(weights, function(weight) {
+    as.numeric(stats::filter(value, weight, sides = 2))
+  })
+  noise <- .sec_noise_sd(value)
+  score <- Map(curvature, weights, f = function(bend, weight) {
+    scatter <- stats::mad(bend, na.rm = TRUE)
+    if (.sec_peak_fills_trace(bend, eligible, length(weight))) {
+      scatter <- min(scatter, noise * sqrt(sum(weight^2)))
+    }
+    # Rounding error in a noise-free trace is not a peak
+    bend / max(scatter, 1e-9 * max(abs(bend), na.rm = TRUE))
+  })
+
+  refine <- function(width, peak) {
+    first_bend <- curvature[[width]][peak]
+    while (width < length(half_widths)) {
+      reach <- half_widths[width + 1]
+      near <- seq(max(1, peak - reach), min(n, peak + reach))
+      wider_score <- score[[width + 1]][near]
+      if (all(is.na(wider_score))) {
+        break
+      }
+      candidate <- near[which.max(wider_score)]
+      if (
+        score[[width + 1]][candidate] <= score[[width]][peak] ||
+          curvature[[width + 1]][candidate] < 0.3 * first_bend
+      ) {
+        break
+      }
+      width <- width + 1
+      peak <- candidate
+    }
+    c(width = width, peak = peak, bend = curvature[[width]][peak])
+  }
+
+  proposals <- list()
+  for (width in seq_along(half_widths)) {
+    bend <- curvature[[width]]
+    is_top <- bend >= c(NA, bend[-n]) & bend >= c(bend[-1], NA)
+    tops <- which(eligible & is_top & score[[width]] >= min_z)
+    for (top in tops[order(bend[tops], decreasing = TRUE)]) {
+      proposal <- refine(width, top)
+      if (eligible[proposal[["peak"]]]) {
+        proposals[[length(proposals) + 1]] <- proposal
+        break
+      }
+    }
+  }
+  if (length(proposals) == 0) {
+    return(NA_real_)
+  }
+  bends <- vapply(proposals, function(x) x[["bend"]], numeric(1))
+  best <- proposals[[which.max(bends)]]
+
+  # Vertex of the parabola through the curvature maximum and its neighbours
+  peak <- best[["peak"]]
+  around <- curvature[[best[["width"]]]][peak + c(-1, 0, 1)]
+  bend <- around[1] - 2 * around[2] + around[3]
+  shift <- if (!is.na(bend) && bend < 0) {
+    max(-0.5, min(0.5, (around[1] - around[3]) / (2 * bend)))
+  } else {
+    0
+  }
+  position <- location[peak] + shift * (location[2] - location[1])
+  min(max(position, min(location[eligible])), max(location[eligible]))
+}
+
+#' Whether the sharpest peak covers too much of the trace to judge the noise
+#'
+#' A peak bends the trace over about seven of its standard deviations, and curves
+#' downward over two of them. When that is most of the trace, as after cropping
+#' close to the marker, the usual curvature is the peak's own.
+#'
+#' The downward part must be wider than the window, because noise rarely bends
+#' further than that. A hump or wave in the baseline is ruled out in two ways:
+#' the downward part must end on both sides within the trace, and it must be
+#' narrower than half the eligible region.
+#' @noRd
+.sec_peak_fills_trace <- function(bend, eligible, window) {
+  known <- !is.na(bend)
+  bend <- bend[known]
+  runs <- rle(bend > 0)
+  run <- rep(seq_along(runs$lengths), runs$lengths)
+  peak <- run[which.max(ifelse(eligible[known], bend, -Inf))]
+  downward <- runs$lengths[peak]
+  peak > 1 &&
+    peak < length(runs$lengths) &&
+    runs$values[peak] &&
+    downward > window &&
+    downward > length(eligible) / 6 &&
+    downward < sum(eligible) / 2
 }
 
 #' @export
@@ -318,7 +448,7 @@ bake.step_sec_flow_marker <- function(object, new_data, ...) {
   for (i in seq_len(nrow(new_data))) {
     m <- new_data[[detection_col]][[i]]
 
-    detection <- .detect_flow_marker(
+    marker <- .detect_flow_marker(
       location = m$location,
       value = m$value,
       marker_range = marker_range,
@@ -326,8 +456,8 @@ bake.step_sec_flow_marker <- function(object, new_data, ...) {
       min_peak_height = min_peak_height
     )
 
-    if (!is.na(detection$flow_marker_volume)) {
-      corrections[i] <- detection$flow_marker_volume - target_volume
+    if (!is.na(marker)) {
+      corrections[i] <- marker - target_volume
     } else {
       corrections[i] <- 0
       cli::cli_warn(
