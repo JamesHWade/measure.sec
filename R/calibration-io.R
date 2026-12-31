@@ -37,6 +37,8 @@
 #'
 #' RDS format preserves all R objects exactly and is recommended for most uses.
 #' YAML format is human-readable and useful for documentation or version control.
+#' It stores polynomial coefficients, so a `"gam"` calibration can only be saved
+#' as RDS.
 #'
 #' @family sec-calibration
 #' @seealso [load_sec_calibration()], [step_sec_conventional_cal()]
@@ -119,6 +121,16 @@ save_sec_calibration <- function(
       )
     )
     ext <- "rds"
+  }
+
+  if (ext != "rds" && identical(cal_step$fit_type, "gam")) {
+    cli::cli_abort(
+      c(
+        "A {.val gam} calibration cannot be saved as YAML.",
+        "x" = "YAML files store polynomial coefficients, and a GAM has none.",
+        "i" = "Use a file name that ends in {.val .rds}."
+      )
+    )
   }
 
   # Build calibration object
@@ -374,6 +386,16 @@ load_sec_calibration <- function(file) {
 
   sec_cal <- yaml_obj$sec_calibration
 
+  if (is.null(sec_cal$degree)) {
+    cli::cli_abort(
+      c(
+        "The {.val {sec_cal$fit_type}} calibration in this YAML file cannot be loaded.",
+        "x" = "The file does not hold the fitted curve.",
+        "i" = "Save the calibration again to a file that ends in {.val .rds}."
+      )
+    )
+  }
+
   # Reconstruct standards data frame
   standards <- as.data.frame(yaml_obj$standards)
 
@@ -420,28 +442,8 @@ load_sec_calibration <- function(file) {
 #' Reconstruct lm fit from coefficients (for YAML loading)
 #' @noRd
 .reconstruct_lm_fit <- function(standards, degree, coefficients) {
-  # Get location column
-  location_cols <- c(
-    "location",
-    "time",
-    "volume",
-    "retention",
-    "elution_time",
-    "elution_volume",
-    "ret_time",
-    "ret_vol"
-  )
-  location_col <- names(standards)[names(standards) %in% location_cols][1]
-  location <- standards[[location_col]]
-
-  # Get log_mw
-  if ("log_mw" %in% names(standards)) {
-    log_mw <- standards$log_mw
-  } else if ("mw" %in% names(standards)) {
-    log_mw <- log10(standards$mw)
-  } else {
-    log_mw <- standards[[2]] # Fall back to second column
-  }
+  location <- standards[[.get_location_col(standards)]]
+  log_mw <- .get_log_mw(standards)
 
   # Refit the model (this ensures predict() works correctly)
   cal_data <- data.frame(location = location, log_mw = log_mw)
