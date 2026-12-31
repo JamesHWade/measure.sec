@@ -188,6 +188,10 @@
   finite readings within the selected edges. Short or entirely missing curves
   still return unchanged with a warning (#89).
 
+* The detector qualification guide now includes measured data. With detectors
+  calibrated on BSA, `step_sec_mals()` gave the molecular weights of four
+  proteins from 29 to 479 kDa within 2% of the values from their sequences (#60).
+
 * The new detector qualification guide uses fixed synthetic traces to check
   signed RI conversion, retained raw outputs, mg/mL versus g/mL mass balance,
   and the difference between negative-point counts and sampled-area shares.

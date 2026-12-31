@@ -1,0 +1,6 @@
+run,sasbdb,role,expected_mw,dn_dc,window_start_min,window_end_min,ls_to_ri_ml
+bsa_monomer,SASDFQ8,calibration,66432,0.1852,27.2385,28.2246,0.2286
+carbonic_anhydrase,SASDFP8,test,29113,0.1870,23.92,24.71,0.2329
+bsa_dimer,SASDFR8,test,132864,0.1852,23.26,24.54,0.2278
+alcohol_dehydrogenase,SASDFS8,test,147396,0.1842,24.54,25.69,0.2275
+apoferritin,SASDFN8,test,479448,0.1860,19.66,21.05,0.2282
