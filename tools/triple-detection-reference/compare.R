@@ -218,10 +218,11 @@ if (length(output) > 0) {
   write.csv(results, output[1], row.names = FALSE)
 }
 
-missed <- which(!results$within_limit)
+# A missing result is a miss too
+missed <- which(!is.na(results$limit_pct) & !(results$within_limit %in% TRUE))
 if (length(missed) > 0) {
   stop(
-    "Outside the declared limit: ",
+    "Missing or outside the declared limit: ",
     paste(
       results$check[missed],
       results$session[missed],
