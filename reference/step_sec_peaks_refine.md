@@ -166,7 +166,7 @@ rec <- recipe(ri_signal + elution_time ~ run_id, data = run) |>
     col_name = "ri"
   ) |>
   step_sec_baseline() |>
-  step_sec_peaks_detect(min_height = 0.01, loess_span = 0.05)
+  step_sec_peaks_detect(min_height = 0.01)
 
 # Refine peaks with default 0.5% height fraction
 result <- rec |>
@@ -179,8 +179,8 @@ result$.peaks[[1]]
 #> # A tibble: 2 × 8
 #>   peak_id location height left_base right_base  area original_left_base
 #>     <int>    <dbl>  <dbl>     <dbl>      <dbl> <dbl>              <dbl>
-#> 1       1     14.6 0.0886      14.4       14.8    NA               14.3
-#> 2       2     15.4 0.0898      15.2       15.6    NA               15.1
+#> 1       1     14.6  0.181      14.4       14.8    NA               14.4
+#> 2       2     15.4  0.183      15.2       15.6    NA               15.2
 #> # ℹ 1 more variable: original_right_base <dbl>
 
 # More aggressive trimming at 1%

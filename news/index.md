@@ -24,6 +24,24 @@
   to stop with an error about a missing `source` column
   ([\#201](https://github.com/JamesHWade/measure.sec/issues/201)).
 
+- [`step_sec_peaks_detect()`](https://jameshwade.github.io/measure.sec/reference/step_sec_peaks_detect.md)
+  no longer misses clear peaks. Noise on the baseline used to fill a
+  limit of 50 peaks before the search reached the real one, so 41 of the
+  58 bundled chromatograms came back empty. All 58 now return their main
+  peak ([\#199](https://github.com/JamesHWade/measure.sec/issues/199)).
+
+  Detected peaks can change in three other ways:
+
+  - Noise no longer splits one peak into several. Two peaks are now
+    separate only when the dip between them is more than six times the
+    noise left after smoothing and more than 0.5% of the height of the
+    lower one.
+  - A peak ends where the signal stops falling within one peak width, so
+    its limits can be wider than before in noisy data.
+  - You get a warning when `min_height` removes every peak. It is in the
+    units of the signal, and the default of 1 is too high for many
+    detectors.
+
 - Steps no longer replace a column of yours without a message. When the
   data already have a column with the name of a step’s output, the step
   now stops with an error. For example,

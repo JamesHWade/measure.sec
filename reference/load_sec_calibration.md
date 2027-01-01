@@ -82,7 +82,7 @@ rec |>
   save_sec_calibration(file)
 #> Warning: Standard at 12.58 has 14.4% MW deviation.
 #> ℹ Consider removing outlier standards or using a different fit type.
-#> ✔ Saved cubic calibration to /tmp/RtmpFRAhsx/file223a2dcab4e3.rds
+#> ✔ Saved cubic calibration to /tmp/RtmpSaYa4m/file23d7149608d4.rds
 
 # Load a saved calibration
 cal <- load_sec_calibration(file)
@@ -108,7 +108,7 @@ print(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2027-01-01 15:34:38
+#> Created: 2027-01-01 15:41:21
 #> measure.sec version: 0.0.0.9000
 
 # Use in a recipe (no fitting needed)

@@ -188,7 +188,7 @@ rec <- recipe(ri_signal + elution_time ~ run_id, data = run) |>
     col_name = "ri"
   ) |>
   step_sec_baseline() |>
-  step_sec_peaks_detect(min_height = 0.01, loess_span = 0.05)
+  step_sec_peaks_detect(min_height = 0.01)
 
 # SEC peak deconvolution with EMG model (default)
 result <- rec |>
@@ -201,8 +201,8 @@ result$.peaks[[1]]
 #> # A tibble: 2 × 15
 #>   peak_id location height left_base right_base   area detected_left_base
 #>     <int>    <dbl>  <dbl>     <dbl>      <dbl>  <dbl>              <dbl>
-#> 1       1     14.6  0.185      14.3       14.9 0.0319               14.3
-#> 2       2     15.4  0.185      15.1       15.7 0.0337               15.1
+#> 1       1     14.6  0.185      14.4       14.8 0.0319               14.4
+#> 2       2     15.4  0.185      15.2       15.7 0.0336               15.2
 #> # ℹ 8 more variables: detected_right_base <dbl>, fit_model <list>,
 #> #   fit_params <list>, area_basis <chr>, fit_r_squared <dbl>,
 #> #   fit_quality <chr>, purity <dbl>, overlap_degree <dbl>
