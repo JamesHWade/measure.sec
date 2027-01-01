@@ -20,9 +20,11 @@
 #'   (the default) is supported. This SEC-optimized algorithm uses LOESS
 #'   smoothing with Iterative Soft Thresholding and changepoint detection.
 #'   For other algorithms, use [measure::step_measure_peaks_detect()] directly.
-#' @param min_height Minimum peak height. For `"finderskeepers"`, this is the
-#'   minimum height above baseline. For other algorithms with `snr_threshold = TRUE`,
-#'   this is interpreted as a signal-to-noise ratio. Default is `1`.
+#' @param min_height Minimum peak height, in the units of the signal. The height
+#'   is measured from the start of the peak. The default of `1` is too high for
+#'   many detectors, for example one that reports volts, so set it for your data.
+#'   You get a warning when it removes every peak. For other algorithms with
+#'   `snr_threshold = TRUE`, this is interpreted as a signal-to-noise ratio.
 #' @param min_distance Minimum distance between peaks in location units (e.g., mL).
 #'   Only used for non-finderskeepers algorithms. Default is `0`.
 #' @param loess_span LOESS smoothing span for `finderskeepers`. A value between 0
@@ -46,24 +48,29 @@
 #'   containing detected peaks for each sample.
 #'
 #' @details
-#' The `finderskeepers` algorithm is specifically designed for SEC/GPC data:
+#' The `finderskeepers` algorithm is designed for SEC/GPC data:
 #'
-#' 1
-#' . **LOESS smoothing**: Applies local polynomial regression to reduce noise
+#' 1. **LOESS smoothing**: Applies local polynomial regression to reduce noise
 #'    while preserving peak shapes (controlled by `loess_span`)
 #' 2. **Iterative Soft Thresholding (IST)**: Creates a series of thresholds with
 #'    nonlinear spacing to detect changes in peak structure
 #' 3. **Changepoint detection**: Uses `changepoint::cpt.mean()` to automatically
 #'    determine the optimal threshold for peak/baseline separation
-#' 4. **Peak boundary detection**: Identifies peak start, apex, and end points
+#' 4. **Peak boundary detection**: Follows each rise and fall of the signal to
+#'    find the start, apex, and end of each peak
+#' 5. **Noise check**: Joins neighboring peaks unless the dip between them is more
+#'    than six times the noise left after smoothing and more than 0.5% of the
+#'    height of the lower one. A peak ends where the signal stops falling by more
+#'    than that noise within one peak width
 #'
-#' Check the detected boundaries against the chromatogram, especially when
-#' baseline drift or small neighbouring peaks affect the separation.
+#' Correct the baseline first, for example with [step_sec_baseline()]. Check the
+#' detected boundaries against the chromatogram, especially when baseline drift
+#' or small neighboring peaks affect the separation.
 #'
 #' **Peak properties stored:**
 #' - `peak_id`: Integer identifier
 #' - `location`: X-axis position of peak apex (elution volume)
-#' - `height`: Peak height above baseline
+#' - `height`: Peak height above the signal at `left_base`
 #' - `left_base`, `right_base`: X-axis positions of peak boundaries
 #' - `area`: Initially NA; use [measure::step_measure_peaks_integrate()] to calculate
 #'
@@ -78,29 +85,27 @@
 #' @family sec-chromatography
 #' @export
 #'
-#' @examples
-#' \dontrun{
+#' @examplesIf rlang::is_installed("changepoint")
 #' library(recipes)
 #' library(measure)
 #'
-#' # SEC peak detection with finderskeepers (default)
-#' rec <- recipe(~., data = sec_triple_detect) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_time)) |>
-#'   step_sec_peaks_detect() |>
-#'   prep()
+#' # Two polystyrene standards
+#' runs <- subset(sec_triple_detect, sample_id %in% c("PS-10K", "PS-100K"))
 #'
-#' # Adjust sensitivity with min_height
-#' rec <- recipe(~., data = sec_triple_detect) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_time)) |>
-#'   step_sec_peaks_detect(min_height = 5) |>
-#'   prep()
+#' # min_height is in the units of the signal
+#' result <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_sec_baseline() |>
+#'   step_sec_peaks_detect(min_height = 0.01) |>
+#'   prep() |>
+#'   bake(new_data = NULL)
 #'
-#' # Adjust LOESS smoothing for noisy data
-#' rec <- recipe(~., data = sec_triple_detect) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_time)) |>
-#'   step_sec_peaks_detect(loess_span = 0.05) |>
-#'   prep()
-#' }
+#' tidyr::unnest(result[c("sample_id", ".peaks")], .peaks)
 step_sec_peaks_detect <- function(
   recipe,
   measures = NULL,
@@ -391,6 +396,7 @@ required_pkgs.step_sec_peaks_detect <- function(x, ...) {
     smoothed[is.na(smoothed)] <- val_sorted[is.na(smoothed)]
     val_sorted <- smoothed
   }
+  noise <- .smoothed_noise(val_sorted, val_valid[ord], loess_fit)
 
   # Step 2: Iterative Soft Thresholding (IST) with nonlinear spacing
   # Use points with location < 0.05 as baseline region. When data starts at
@@ -487,7 +493,8 @@ required_pkgs.step_sec_peaks_detect <- function(x, ...) {
     loc_sorted,
     val_sorted,
     above_thresh,
-    min_height
+    min_height,
+    noise
   )
 
   peaks
@@ -502,13 +509,15 @@ required_pkgs.step_sec_peaks_detect <- function(x, ...) {
 #' @param value Sorted (smoothed) value vector (y-axis, e.g., signal).
 #' @param above_thresh Logical vector indicating points above threshold.
 #' @param min_height Minimum peak height to keep.
+#' @param noise Standard deviation of the noise in `value`.
 #' @return A peaks_tbl object.
 #' @noRd
 .find_peak_boundaries <- function(
   location,
   value,
   above_thresh,
-  min_height
+  min_height,
+  noise = 0
 ) {
   # Get the culled data (points above threshold)
   idx_above <- which(above_thresh)
@@ -522,12 +531,12 @@ required_pkgs.step_sec_peaks_detect <- function(x, ...) {
   xvar <- location[idx_above]
   yvar <- value[idx_above]
 
-  # Initialize peak storage - pre-allocate for up to 50 peaks
-  # (sufficient for typical SEC chromatograms; warns if exceeded)
-  max_peaks <- 50L
-  peaks_start <- rep(0, max_peaks)
-  peaks_apex <- rep(0, max_peaks)
-  peaks_end <- rep(0, max_peaks)
+  # Positions of the start, apex and end of every rise and fall. Each one takes
+  # at least two points, so this is enough for all of them.
+  max_peaks <- n_above %/% 2L + 1L
+  peaks_start <- integer(max_peaks)
+  peaks_apex <- integer(max_peaks)
+  peaks_end <- integer(max_peaks)
 
   # Walk through the data using original algorithm
   counter <- 1L
@@ -546,8 +555,8 @@ required_pkgs.step_sec_peaks_detect <- function(x, ...) {
     if (
       starter <= n_above && (scouter - 1L) >= 1L && (scouter - 1L) <= n_above
     ) {
-      peaks_start[counter] <- xvar[starter]
-      peaks_apex[counter] <- xvar[scouter - 1L]
+      peaks_start[counter] <- starter
+      peaks_apex[counter] <- scouter - 1L
     }
 
     chaser <- chaser + 1L
@@ -561,7 +570,7 @@ required_pkgs.step_sec_peaks_detect <- function(x, ...) {
 
     # Record end
     if ((scouter - 2L) >= 1L && (scouter - 2L) <= n_above) {
-      peaks_end[counter] <- xvar[scouter - 2L]
+      peaks_end[counter] <- scouter - 2L
     }
 
     # Move to next peak
@@ -569,54 +578,43 @@ required_pkgs.step_sec_peaks_detect <- function(x, ...) {
     chaser <- starter
     scouter <- chaser + 1L
     counter <- counter + 1L
-
-    # Safety check - warn if we hit the limit
-    if (counter > max_peaks) {
-      cli::cli_warn(
-        c(
-          "!" = "Peak detection reached maximum limit of {max_peaks} peaks.",
-          "i" = "Additional peaks beyond this limit are not reported.",
-          "i" = "Consider increasing {.arg min_height} to reduce peak count."
-        )
-      )
-      break
-    }
   }
 
-  # Filter to valid peaks (start > 0) and calculate heights
+  # Filter to valid peaks (start > 0)
   valid_peaks <- peaks_start > 0
-  n_valid <- sum(valid_peaks)
-
-  if (n_valid == 0) {
+  if (!any(valid_peaks)) {
     return(measure::new_peaks_tbl())
   }
-
-  # Extract valid peaks
-  valid_start <- peaks_start[valid_peaks]
-  valid_apex <- peaks_apex[valid_peaks]
-  valid_end <- peaks_end[valid_peaks]
+  peaks <- .join_split_peaks(
+    location,
+    value,
+    idx_above[peaks_start[valid_peaks]],
+    idx_above[peaks_apex[valid_peaks]],
+    idx_above[peaks_end[valid_peaks]],
+    noise
+  )
 
   # Calculate heights: apex_value - start_value
-  heights <- vapply(
-    seq_len(n_valid),
-    function(i) {
-      apex_val <- value[which.min(abs(location - valid_apex[i]))]
-      start_val <- value[which.min(abs(location - valid_start[i]))]
-      apex_val - start_val
-    },
-    double(1)
-  )
+  heights <- value[peaks$apex] - value[peaks$start]
 
   # Filter by min_height
   keep <- heights > min_height
   if (!any(keep)) {
+    if (max(heights) > 10 * noise) {
+      cli::cli_warn(
+        c(
+          "No peak is higher than {.arg min_height}, which is {min_height}.",
+          "i" = "The highest one is {signif(max(heights), 3)}."
+        )
+      )
+    }
     return(measure::new_peaks_tbl())
   }
 
   # Build final peaks table
-  final_start <- valid_start[keep]
-  final_apex <- valid_apex[keep]
-  final_end <- valid_end[keep]
+  final_start <- location[peaks$start[keep]]
+  final_apex <- location[peaks$apex[keep]]
+  final_end <- location[peaks$end[keep]]
   final_heights <- heights[keep]
   n_final <- length(final_start)
 
@@ -627,5 +625,147 @@ required_pkgs.step_sec_peaks_detect <- function(x, ...) {
     left_base = final_start,
     right_base = final_end,
     area = rep(NA_real_, n_final)
+  )
+}
+
+#' Estimate the noise of a smoothed curve
+#'
+#' Uses second differences between points that are 1% of the curve apart. An
+#' offset or a linear drift cancels, and noise from neighboring points is nearly
+#' independent. Peaks raise the larger differences, so the estimate comes from the
+#' lower quartile.
+#'
+#' A wide smoothing window makes points at that distance move together, which
+#' hides noise. So the estimate is at least the noise of the raw signal times what
+#' LOESS leaves of it. `enp` is the sum of its squared weights, which makes
+#' `enp / n` the variance of a smoothed reading relative to a raw one.
+#'
+#' @param value Smoothed curve.
+#' @param raw The signal before smoothing.
+#' @param fit The LOESS fit, or `NULL` when the signal was not smoothed.
+#' @return The standard deviation of the noise. It is at least what the digits of
+#'   the signal allow and, unless the curve is flat, never zero.
+#' @noRd
+.smoothed_noise <- function(value, raw, fit = NULL) {
+  n <- length(value)
+  spread <- function(x) {
+    change <- abs(diff(x, lag = ceiling(0.01 * n), differences = 2))
+    stats::quantile(change, 0.25, names = FALSE) /
+      (stats::qnorm(0.625) * sqrt(6))
+  }
+  left <- if (is.null(fit)) 1 else sqrt(min(1, fit$enp / n))
+  levels <- sort(unique(raw))
+  step <- if (length(levels) > 1) min(diff(levels)) else 0
+  max(
+    spread(value),
+    spread(raw) * left,
+    step / sqrt(12),
+    1e-9 * diff(range(value))
+  )
+}
+
+#' Join the pieces of a peak that noise has split
+#'
+#' The walk ends a peak at the first point that rises again, so noise can cut one
+#' peak into several and adds many small ones on the baseline. This joins two
+#' neighbors when noise explains the dip between them. A dip below 0.5% of the
+#' height does not count either, because smoothing leaves ripples of that size on
+#' a clipped peak. The baseline is joined too, so `.trim_peak()` then sets the
+#' limits of each peak.
+#'
+#' @param location,value Curve that the indices refer to.
+#' @param start,apex,end Indices of each piece, in order.
+#' @param noise Standard deviation of the noise in `value`.
+#' @return A list with the `start`, `apex` and `end` of each peak.
+#' @noRd
+.join_split_peaks <- function(location, value, start, apex, end, noise) {
+  limit <- 6 * noise
+  lowest <- min(value)
+  n <- length(apex)
+  valley <- vapply(
+    seq_len(n - 1L),
+    function(i) apex[i] - 1L + which.min(value[apex[i]:apex[i + 1L]]),
+    integer(1)
+  )
+
+  # `top` is the highest piece of each peak. `border` is the last piece before
+  # each dip that separates two peaks.
+  top <- seq_len(n)
+  border <- seq_len(n - 1L)
+  while (length(border) > 0) {
+    height <- value[apex[top]] - lowest
+    lower <- pmin(height[-length(height)], height[-1])
+    dip <- lower - (value[valley[border]] - lowest)
+    joined <- which(dip <= pmax(limit, 0.005 * lower))
+    if (length(joined) == 0) {
+      break
+    }
+    i <- joined[which.min(dip[joined])]
+    top <- top[-(if (height[i] < height[i + 1L]) i else i + 1L)]
+    border <- border[-i]
+  }
+
+  first <- c(1L, border + 1L)
+  last <- c(border, n)
+  for (i in seq_along(top)) {
+    kept <- .trim_peak(
+      location,
+      value,
+      apex[top[i]],
+      before = rev(valley[seq_len(top[i] - first[i]) + first[i] - 1L]),
+      after = valley[seq_len(last[i] - top[i]) + top[i] - 1L],
+      range = c(
+        if (first[i] > 1L) valley[first[i] - 1L] else 1L,
+        if (last[i] < n) valley[last[i]] else length(value)
+      ),
+      limit = limit
+    )
+    first[i] <- top[i] - kept[1]
+    last[i] <- top[i] + kept[2]
+  }
+
+  list(start = start[first], apex = apex[top], end = end[last])
+}
+
+#' Find how many pieces on each side of an apex belong to its peak
+#'
+#' A dip is inside the peak when the signal beyond it falls further, by more than
+#' the noise, within one peak width. The signal on a baseline, or on slow drift
+#' under the peak, does not.
+#'
+#' @param location,value Curve that the indices refer to.
+#' @param apex Index of the apex.
+#' @param before,after Indices of the dips on each side, nearest to the apex first.
+#' @param range First and last index that the peak can reach.
+#' @param limit Largest fall that noise explains.
+#' @return The number of pieces to keep before and after the apex.
+#' @noRd
+.trim_peak <- function(location, value, apex, before, after, range, limit) {
+  index <- range[1]:range[2]
+  low <- index[value[index] < (value[apex] + min(value[index])) / 2]
+  half <- location[c(
+    max(range[1], low[low < apex]),
+    min(range[2], low[low > apex])
+  )]
+  width <- half[2] - half[1]
+
+  count_inside <- function(dips, beyond) {
+    for (i in seq_along(dips)) {
+      if (value[dips[i]] - min(value[beyond(dips[i])]) <= limit) {
+        return(i - 1L)
+      }
+    }
+    length(dips)
+  }
+
+  c(
+    count_inside(before, function(dip) {
+      from <- min(half[1], location[dip]) - width
+      which(location >= from & seq_along(location) <= dip)
+    }),
+    count_inside(after, function(dip) {
+      to <- max(half[2], location[dip]) + width
+      which(location <= to & seq_along(location) >= dip)
+    })
   )
 }

@@ -98,7 +98,7 @@
 #'     col_name = "ri"
 #'   ) |>
 #'   step_sec_baseline() |>
-#'   step_sec_peaks_detect(min_height = 0.01, loess_span = 0.05)
+#'   step_sec_peaks_detect(min_height = 0.01)
 #'
 #' # SEC peak deconvolution with EMG model (default)
 #' result <- rec |>
