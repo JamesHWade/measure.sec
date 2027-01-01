@@ -81,16 +81,19 @@
 #'
 #' **EMG Method**:
 #'
-#' G is an Exponentially Modified Gaussian, which also describes tailing. The
-#' passes are the same. They move the peak back by tau as well as narrowing it.
-#' The default `damping` of 0.5 and a single pass remove half of the shift. Use
-#' more passes to remove the rest.
+#' G is an Exponentially Modified Gaussian, which also describes tailing. One pass
+#' with `damping = 1` moves the peak back by tau and removes
+#' \eqn{\sigma^2 + \tau^2} from its variance. It adds all of
+#' \eqn{D - G * D} instead of half, because a tail shifts the peak as well as
+#' widening it. Further passes work as they do for Tung's method. The default
+#' `damping` of 0.5 and a single pass remove half of the shift.
 #'
 #' **Noise**:
 #'
 #' Every pass adds noise, so use the fewest that change the result. Noise grows at
-#' most `1 + damping * (iterations + 0.5)` times: 2.5 times with the defaults of
-#' Tung's method and 1.75 times with those of the EMG method.
+#' most `1 + damping * (iterations + 0.5)` times with Tung's method and
+#' `1 + damping * (iterations + 1)` times with the EMG method. With default
+#' settings that is 2.5 and 2 times.
 #'
 #' **Sigma Determination**:
 #'
@@ -685,7 +688,13 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
     )$y
   }
   kernel <- .broadening_kernel(sigma, dx, tau)
-  corrected <- .remove_broadening(value, kernel, iterations, damping)
+  corrected <- .remove_broadening(
+    value,
+    kernel,
+    iterations,
+    damping,
+    shifted = !is.null(tau)
+  )
   corrected[missing] <- NA_real_
 
   # Preserve area (mass conservation)
@@ -731,13 +740,27 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
 #' The first pass is Tung's second derivative term. With G the broadening, that
 #' term is -log(G) applied to the signal, or (1 - G) + (1 - G)^2 / 2 up to third
 #' order. Broadening only averages, so this cannot amplify noise without limit as
-#' differences between neighboring readings do. Repeating it would subtract the
-#' broadening again from a signal that no longer has it, so later passes add back
-#' what the current estimate, once broadened, fails to explain (Van Cittert).
+#' differences between neighboring readings do.
+#'
+#' A tail also shifts the peak. Tung's term then removes the shift but takes tau^2
+#' too much from the variance. 1 / G = 1 + (1 - G) + (1 - G)^2 + ... gets both
+#' right, so a `shifted` kernel needs the whole second term.
+#'
+#' Repeating the first pass would subtract the broadening again from a signal that
+#' no longer has it, so later passes add back what the current estimate, once
+#' broadened, fails to explain (Van Cittert).
 #' @noRd
-.remove_broadening <- function(value, kernel, iterations, damping) {
+.remove_broadening <- function(
+  value,
+  kernel,
+  iterations,
+  damping,
+  shifted = FALSE
+) {
   lost <- value - .broaden(value, kernel)
-  corrected <- value + damping * (lost + (lost - .broaden(lost, kernel)) / 2)
+  second <- if (shifted) 1 else 0.5
+  corrected <- value +
+    damping * (lost + second * (lost - .broaden(lost, kernel)))
 
   for (iter in seq_len(iterations - 1)) {
     unexplained <- value - .broaden(corrected, kernel)

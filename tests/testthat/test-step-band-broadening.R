@@ -382,6 +382,25 @@ test_that("broadening with a tail gives the closed-form EMG peak", {
   }
 })
 
+test_that("one full EMG pass removes the shift and the variance of the tail", {
+  for (spacing in c(0.01, 0.05)) {
+    volume <- seq(0, 40, by = spacing)
+    # Variances add: 0.36 for the peak, 0.01 for sigma and tau^2 for the tail
+    for (tau in c(0.05, 0.2)) {
+      corrected <- .remove_broadening(
+        emg_peak(volume, mean = 15, sd = sqrt(0.37), tau = tau),
+        .broadening_kernel(sigma = 0.1, dx = spacing, tau = tau),
+        iterations = 1,
+        damping = 1,
+        shifted = TRUE
+      )
+      center <- sum(volume * corrected) / sum(corrected)
+      expect_equal(center, 15, tolerance = 2e-4)
+      expect_equal(peak_variance(volume, corrected), 0.36, tolerance = 2e-3)
+    }
+  }
+})
+
 test_that("further passes of the EMG method approach the true peak", {
   volume <- seq(8, 24, by = 0.01)
   truth <- dnorm(volume, mean = 15, sd = 0.6)
@@ -455,8 +474,16 @@ test_that("noise growth is limited by the passes and damping", {
     kernel <- .broadening_kernel(sigma = 0.1, dx = 0.01, tau = tau)
     for (iterations in c(1, 3, 10)) {
       for (damping in c(0.5, 1)) {
-        corrected <- .remove_broadening(noise, kernel, iterations, damping)
-        expect_lt(sd(corrected) / sd(noise), 1 + damping * (iterations + 0.5))
+        tailed <- !is.null(tau)
+        corrected <- .remove_broadening(
+          noise,
+          kernel,
+          iterations,
+          damping,
+          shifted = tailed
+        )
+        limit <- 1 + damping * (iterations + if (tailed) 1 else 0.5)
+        expect_lt(sd(corrected) / sd(noise), limit)
       }
     }
   }

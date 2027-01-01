@@ -109,16 +109,19 @@ been removed.
 
 \strong{EMG Method}:
 
-G is an Exponentially Modified Gaussian, which also describes tailing. The
-passes are the same. They move the peak back by tau as well as narrowing it.
-The default \code{damping} of 0.5 and a single pass remove half of the shift. Use
-more passes to remove the rest.
+G is an Exponentially Modified Gaussian, which also describes tailing. One pass
+with \code{damping = 1} moves the peak back by tau and removes
+\eqn{\sigma^2 + \tau^2} from its variance. It adds all of
+\eqn{D - G * D} instead of half, because a tail shifts the peak as well as
+widening it. Further passes work as they do for Tung's method. The default
+\code{damping} of 0.5 and a single pass remove half of the shift.
 
 \strong{Noise}:
 
 Every pass adds noise, so use the fewest that change the result. Noise grows at
-most \code{1 + damping * (iterations + 0.5)} times: 2.5 times with the defaults of
-Tung's method and 1.75 times with those of the EMG method.
+most \code{1 + damping * (iterations + 0.5)} times with Tung's method and
+\code{1 + damping * (iterations + 1)} times with the EMG method. With default
+settings that is 2.5 and 2 times.
 
 \strong{Sigma Determination}:
 
