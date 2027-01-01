@@ -1,5 +1,11 @@
 # measure.sec 0.0.0.9000
 
+* `sec_copolymer` and `sec_branched` now match the values listed beside them. The
+  peaks used to fill most of the run. The copolymers now give Mn and Mw within 2% when
+  calibrated on `sec_ps_standards`. In `sec_branched`, the MALS and viscometer
+  signals now follow the molecular weight in each slice. Branched samples and
+  stars elute where a linear chain of the same hydrodynamic volume does (#184).
+
 * `sec_raw_standards`, `sec_raw_unknowns` and `sec_raw_multidetector` now match the
   molecular weights listed beside them. The peaks were 8 to 12 minutes wide, so the
   standards gave a calibration with an R² of 0.83 and every unknown came out near

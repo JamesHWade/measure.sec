@@ -171,3 +171,77 @@ test_that("sec_raw_multidetector has the delays it declares", {
   expected <- trace$delay_mals_ml[1] - log(trace$dispersity[1]) / 1.04
   expect_lt(abs(center(trace$mals_mv) - ri - expected), 0.01)
 })
+
+# Area of a peak above a straight baseline.
+area <- function(signal) sum(subtract_line(signal))
+
+# Mn and Mw from a calibration on sec_ps_standards.
+polystyrene_averages <- function(data) {
+  standards <- data.frame(
+    retention = measure.sec::sec_ps_standards$retention_time,
+    log_mw = measure.sec::sec_ps_standards$log_mp
+  )
+  # One calibration standard is 14% off its curve and gives a warning.
+  result <- suppressWarnings(
+    recipes::recipe(ri_signal + elution_time ~ sample_id, data = data) |>
+      recipes::update_role(sample_id, new_role = "id") |>
+      measure::step_measure_input_long(
+        ri_signal,
+        location = dplyr::vars(elution_time),
+        col_name = "ri"
+      ) |>
+      step_sec_baseline(measures = "ri") |>
+      step_sec_integration_window(measures = "ri") |>
+      step_sec_conventional_cal(measures = "ri", standards = standards) |>
+      step_sec_mw_averages(measures = "ri") |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+  )
+  listed <- data[match(result$sample_id, data$sample_id), ]
+  list(mn = result$mw_mn, mw = result$mw_mw, listed = listed)
+}
+
+test_that("sec_copolymer gives its listed molecular weights and compositions", {
+  skip_if_not_installed("recipes")
+  data <- measure.sec::sec_copolymer
+  result <- polystyrene_averages(data)
+  listed <- result$listed
+  expect_length(result$mw, 6L)
+  expect_lt(max(abs(result$mn / (listed$mw / listed$dispersity) - 1)), 0.02)
+  expect_lt(max(abs(result$mw / listed$mw - 1)), 0.02)
+
+  # Responses per unit mass of styrene and acrylate, from the script that makes
+  # the data.
+  for (trace in split(data, data$sample_id)) {
+    styrene <- trace$styrene_fraction[1]
+    uv <- 1.5 * styrene + 0.02 * (1 - styrene)
+    ri <- 0.185 * styrene + 0.068 * (1 - styrene)
+    ratio <- area(trace$uv_254_signal) / area(trace$ri_signal)
+    expect_lt(abs(ratio / (uv / ri) - 1), 0.01)
+  }
+})
+
+test_that("sec_branched gives its listed molecular weights and viscosities", {
+  skip_if_not_installed("recipes")
+  data <- measure.sec::sec_branched
+  for (trace in split(data, data$sample_id)) {
+    # dn/dc is 0.104. Scattering goes as its square.
+    mass <- area(trace$ri_signal) / 0.104
+    mw <- area(trace$mals_signal) / 0.104^2 * 1e5 / mass
+    viscosity <- area(trace$visc_signal) * 100 / mass
+    expect_lt(abs(mw / trace$mw[1] - 1), 0.02)
+    expect_lt(abs(viscosity / trace$intrinsic_visc[1] - 1), 0.02)
+  }
+
+  # Chains with the same MW times intrinsic viscosity elute together. So a
+  # calibration on linear standards reads branched samples low by a known factor.
+  result <- polystyrene_averages(data)
+  listed <- result$listed
+  linear <- listed[listed$topology == "linear", ]
+  exponent <- stats::coef(
+    stats::lm(log(intrinsic_visc) ~ log(mw), data = linear)
+  )[[2]]
+  expected <- listed$mw * listed$branching_index^(1 / (1 + exponent))
+  expect_length(result$mw, 8L)
+  expect_lt(max(abs(result$mw / expected - 1)), 0.02)
+})

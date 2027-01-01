@@ -30,15 +30,30 @@ broaden <- function(signal, time, sigma = broadening_sigma) {
   convolve(signal, kernel, type = "open")[reach + seq_along(signal)]
 }
 
-# Concentration, and concentration times MW, at evenly spaced elution times.
+# Concentration, and concentration times MW and times intrinsic viscosity, at
+# evenly spaced elution times. The viscosity has an arbitrary scale.
 #
 # Each component has a log-normal mass distribution. Its two parameters follow
 # from Mw and the dispersity: var(ln M) = ln(Mw / Mn), mean(ln M) = ln(Mw) -
 # var / 2. Give several values of `mw` and `dispersity` for a mixture, with the
 # mass fractions in `fraction`. Each slice mixes the species that broadening
 # brings together, so light scattering sees their summed concentration times MW.
-elution_profile <- function(time, mw, dispersity, fraction = 1) {
-  log_mw <- time_to_log_mw(time) * log(10)
+#
+# `branching_index` is g', the intrinsic viscosity over that of a linear chain of
+# the same MW. SEC separates by MW times intrinsic viscosity, and intrinsic
+# viscosity goes as MW^mh_exponent. So a chain of a given MW elutes with linear
+# chains that are lighter by a factor of g'^(1 / (1 + mh_exponent)).
+elution_profile <- function(
+  time,
+  mw,
+  dispersity,
+  fraction = 1,
+  branching_index = 1,
+  mh_exponent = 0.7
+) {
+  log_mw <- time_to_log_mw(time) *
+    log(10) -
+    log(branching_index) / (1 + mh_exponent)
   step <- diff(log_mw)
   step <- abs(c(step, step[length(step)]))
 
@@ -54,6 +69,7 @@ elution_profile <- function(time, mw, dispersity, fraction = 1) {
 
   list(
     concentration = broaden(mass, time),
-    scattering = broaden(mass * exp(log_mw), time)
+    scattering = broaden(mass * exp(log_mw), time),
+    viscosity = broaden(mass * exp(mh_exponent * log_mw), time)
   )
 }
