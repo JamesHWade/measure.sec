@@ -106,33 +106,45 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(recipes)
 #' library(measure)
 #'
+#' # An antibody after heat stress: 94% monomer, 5% larger and 1% smaller species
+#' run <- subset(sec_protein, sample_id == "mAb-Stressed-1")
+#'
+#' rec <- recipe(uv_280_signal + elution_time ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     uv_280_signal,
+#'     location = vars(elution_time),
+#'     col_name = "uv"
+#'   )
+#'
 #' # Basic protein SEC workflow
-#' rec <- recipe(~., data = mab_data) |>
-#'   step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
-#'   step_sec_protein(monomer_mw = 150000) |>
-#'   prep()
+#' rec |>
+#'   step_sec_protein(monomer_mw = 150000, include_oligomer = FALSE) |>
+#'   prep() |>
+#'   bake(new_data = NULL) |>
+#'   dplyr::select(dplyr::starts_with("protein_"))
 #'
 #' # Native mAb analysis with oligomer detection
-#' rec <- recipe(~., data = mab_data) |>
-#'   step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
+#' result <- rec |>
 #'   step_sec_protein(
 #'     type = "native",
 #'     monomer_mw = 150000,
 #'     extinction_coef = 1.4,
 #'     include_oligomer = TRUE
 #'   ) |>
-#'   prep()
+#'   prep() |>
+#'   bake(new_data = NULL)
+#' result$protein_species_count
 #'
 #' # Denaturing conditions (SDS-SEC)
-#' rec <- recipe(~., data = sds_sec_data) |>
-#'   step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
+#' rec |>
 #'   step_sec_protein(type = "denaturing", monomer_mw = 150000) |>
-#'   prep()
-#' }
+#'   prep() |>
+#'   bake(new_data = NULL) |>
+#'   dplyr::select(dplyr::starts_with("protein_"))
 step_sec_protein <- function(
   recipe,
   measures = NULL,

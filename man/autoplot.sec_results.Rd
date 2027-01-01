@@ -62,25 +62,46 @@ The resulting ggplot2 object can be further customized with standard
 ggplot2 functions like \code{+ theme_bw()} or \code{+ labs()}.
 }
 \examples{
-\dontrun{
 library(ggplot2)
+library(recipes)
+library(measure)
+
+# Two polystyrene samples
+runs <- subset(sec_triple_detect, sample_id \%in\% c("PS-50K", "PS-100K"))
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
+# Baseline, integration limits and a molecular weight for each reading
+processed <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline(measures = "ri") |>
+  step_sec_integration_window(measures = "ri") |>
+  step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+  step_sec_mw_averages(measures = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
 
 # Create sec_results object
-results <- sec_results(processed_sec_data)
+results <- sec_results(processed)
 
 # Auto-detect best plot type
 autoplot(results)
 
 # Specific plot types
-autoplot(results, type = "chromatogram")
+autoplot(results, type = "chromatogram", normalize = TRUE)
 autoplot(results, type = "mwd", show_averages = TRUE)
-autoplot(results, type = "conformation")
 
 # Customize with ggplot2
 autoplot(results, type = "mwd") +
   theme_classic() +
   labs(title = "Molecular Weight Distribution")
-}
 }
 \seealso{
 Other sec-visualization:

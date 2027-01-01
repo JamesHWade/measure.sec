@@ -45,28 +45,38 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Create and prep a calibration recipe
-#' ps_standards <- data.frame(
-#'   retention = c(12.5, 13.2, 14.1, 15.0, 16.2, 17.5),
-#'   log_mw = c(6.0, 5.5, 5.0, 4.5, 4.0, 3.5)
+#' library(recipes)
+#' library(measure)
+#'
+#' # One polystyrene sample
+#' run <- subset(sec_triple_detect, sample_id == "PS-100K")
+#' standards <- data.frame(
+#'   retention = sec_ps_standards$retention_time,
+#'   log_mw = sec_ps_standards$log_mp
 #' )
 #'
-#' rec <- recipe(~., data = sample_data) |>
-#'   step_sec_conventional_cal(standards = ps_standards, fit_type = "cubic") |>
-#'   prep()
+#' rec <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_sec_baseline()
 #'
-#' # Save calibration for later use
-#' save_sec_calibration(
-#'   rec,
-#'   "ps_calibration.rds",
-#'   metadata = list(
-#'     column = "PLgel 5um Mixed-C",
-#'     instrument = "Agilent 1260",
-#'     analyst = "JW"
+#' # Fit the calibration and save it
+#' file <- tempfile(fileext = ".rds")
+#' rec |>
+#'   step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+#'   prep() |>
+#'   save_sec_calibration(
+#'     file,
+#'     metadata = list(
+#'       column = "PLgel 5um Mixed-C",
+#'       instrument = "Agilent 1260",
+#'       analyst = "JW"
+#'     )
 #'   )
-#' )
-#' }
 save_sec_calibration <- function(
   prepped_recipe,
   file,
@@ -176,16 +186,41 @@ save_sec_calibration <- function(
 #' @export
 #'
 #' @examples
-#' \dontrun{
+#' library(recipes)
+#' library(measure)
+#'
+#' # One polystyrene sample
+#' run <- subset(sec_triple_detect, sample_id == "PS-100K")
+#' standards <- data.frame(
+#'   retention = sec_ps_standards$retention_time,
+#'   log_mw = sec_ps_standards$log_mp
+#' )
+#'
+#' rec <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_sec_baseline()
+#'
+#' # Fit the calibration and save it
+#' file <- tempfile(fileext = ".rds")
+#' rec |>
+#'   step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+#'   prep() |>
+#'   save_sec_calibration(file)
+#'
 #' # Load a saved calibration
-#' cal <- load_sec_calibration("ps_calibration.rds")
+#' cal <- load_sec_calibration(file)
 #' print(cal)
 #'
 #' # Use in a recipe (no fitting needed)
-#' rec <- recipe(~., data = new_samples) |>
+#' rec |>
 #'   step_sec_conventional_cal(calibration = cal) |>
-#'   prep()
-#' }
+#'   prep() |>
+#'   bake(new_data = NULL)
 load_sec_calibration <- function(file) {
   if (!file.exists(file)) {
     cli::cli_abort("Calibration file not found: {.file {file}}")

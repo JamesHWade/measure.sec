@@ -133,24 +133,46 @@ For best results:
 }
 }
 \examples{
-\dontrun{
 library(recipes)
 library(measure)
 
-# Analyze IgG oligomers (monomer MW ~150 kDa)
-rec <- recipe(~., data = igg_data) |>
-  step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
-  step_sec_baseline() |>
-  step_sec_oligomer(monomer_mw = 150000) |>
-  prep()
+# An antibody after heat stress: 94\% monomer, 5\% larger and 1\% smaller species
+run <- subset(sec_protein, sample_id == "mAb-Stressed-1")
 
-# With MALS-derived MW for accurate assignment
-rec <- recipe(~., data = igg_mals_data) |>
-  step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
-  step_sec_mals() |>
-  step_sec_oligomer(monomer_mw = 150000, mw_column = "mw_mals") |>
-  prep()
-}
+rec <- recipe(uv_280_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    uv_280_signal,
+    location = vars(elution_time),
+    col_name = "uv"
+  ) |>
+  step_sec_baseline()
+
+# Without molecular weights, the species that elute before the monomer cannot
+# be told apart
+rec |>
+  step_sec_oligomer(monomer_mw = 150000) |>
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(dplyr::starts_with("oligo_"))
+
+# With molecular weights. They come from a calibration here, and can also come
+# from light scattering
+standards <- data.frame(
+  retention = c(12.4, 14.2, 16.0, 18.9),
+  log_mw = log10(c(600000, 300000, 150000, 50000))
+)
+rec |>
+  step_sec_conventional_cal(
+    standards = standards,
+    fit_type = "linear",
+    extrapolation = "linear",
+    log_output = FALSE # g/mol, like monomer_mw
+  ) |>
+  step_sec_oligomer(monomer_mw = 150000, mw_column = "mw") |>
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(dplyr::starts_with("oligo_") & dplyr::ends_with("_pct"))
 }
 \seealso{
 \code{\link[=step_sec_aggregates]{step_sec_aggregates()}} for simpler HMWS/monomer/LMWS analysis

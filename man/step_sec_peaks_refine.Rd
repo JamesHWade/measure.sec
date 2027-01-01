@@ -99,34 +99,42 @@ When you \code{\link[recipes:tidy.recipe]{tidy()}} this step, a tibble with colu
 }
 
 \examples{
-\dontrun{
+\dontshow{if (rlang::is_installed("changepoint")) withAutoprint(\{ # examplesIf}
 library(recipes)
 library(measure)
 
-# Refine peaks with default 0.5\% height fraction
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
+# A test run with two polystyrene peaks
+run <- subset(sec_system_suitability, run_id == "SST-Day0")
+
+rec <- recipe(ri_signal + elution_time ~ run_id, data = run) |>
+  update_role(run_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
   step_sec_baseline() |>
-  step_sec_peaks_detect() |>
-  step_sec_peaks_refine() |>
-  prep()
+  step_sec_peaks_detect(min_height = 0.01, loess_span = 0.05)
+
+# Refine peaks with default 0.5\% height fraction
+result <- rec |>
+  step_sec_peaks_refine(measures_col = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
+result$.peaks[[1]]
 
 # More aggressive trimming at 1\%
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
-  step_sec_baseline() |>
-  step_sec_peaks_detect() |>
-  step_sec_peaks_refine(cutoff = 0.01) |>
-  prep()
+rec |>
+  step_sec_peaks_refine(cutoff = 0.01, measures_col = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
 
 # Looser boundaries at 0.1\%
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
-  step_sec_baseline() |>
-  step_sec_peaks_detect() |>
-  step_sec_peaks_refine(cutoff = 0.001) |>
-  prep()
-}
+rec |>
+  step_sec_peaks_refine(cutoff = 0.001, measures_col = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[=step_sec_peaks_detect]{step_sec_peaks_detect()}} for peak detection,

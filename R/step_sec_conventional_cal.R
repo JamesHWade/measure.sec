@@ -86,29 +86,42 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(recipes)
 #' library(measure)
 #'
+#' # One polystyrene sample
+#' run <- subset(sec_triple_detect, sample_id == "PS-100K")
+#'
 #' # Create calibration standards data
-#' ps_standards <- data.frame(
-#'   retention = c(12.5, 13.2, 14.1, 15.0, 16.2, 17.5),
-#'   log_mw = c(6.0, 5.5, 5.0, 4.5, 4.0, 3.5)
+#' standards <- data.frame(
+#'   retention = sec_ps_standards$retention_time,
+#'   log_mw = sec_ps_standards$log_mp
 #' )
 #'
 #' # Apply conventional calibration
-#' rec <- recipe(~., data = polymer_data) |>
-#'   step_measure_input_long(ri, location = vars(time), col_name = "ri") |>
+#' rec <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
 #'   step_sec_baseline() |>
+#'   step_sec_integration_window() |>
 #'   step_sec_conventional_cal(
-#'     standards = ps_standards,
-#'     fit_type = "cubic"
+#'     standards = standards,
+#'     fit_type = "cubic",
+#'     extrapolation = "none"
 #'   ) |>
 #'   prep()
 #'
 #' # Check calibration quality
-#' tidy(rec, number = 3)
-#' }
+#' quality <- tidy(rec, number = 4)
+#' quality[c("r_squared", "rmse_log_mw")]
+#'
+#' # log10(MW) at the top of the peak. The sample is 100,000 g/mol
+#' result <- bake(rec, new_data = NULL)
+#' result$mw[[1]][which.max(result$ri[[1]]$value), ]
 step_sec_conventional_cal <- function(
   recipe,
   measures = NULL,
