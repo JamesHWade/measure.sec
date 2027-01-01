@@ -33,9 +33,11 @@ process. If \code{NULL} (the default), all measure columns (columns with class
 smoothing with Iterative Soft Thresholding and changepoint detection.
 For other algorithms, use \code{\link[measure:step_measure_peaks_detect]{measure::step_measure_peaks_detect()}} directly.}
 
-\item{min_height}{Minimum peak height. For \code{"finderskeepers"}, this is the
-minimum height above baseline. For other algorithms with \code{snr_threshold = TRUE},
-this is interpreted as a signal-to-noise ratio. Default is \code{1}.}
+\item{min_height}{Minimum peak height, in the units of the signal. The height
+is measured from the start of the peak. The default of \code{1} is too high for
+many detectors, for example one that reports volts, so set it for your data.
+You get a warning when it removes every peak. For other algorithms with
+\code{snr_threshold = TRUE}, this is interpreted as a signal-to-noise ratio.}
 
 \item{min_distance}{Minimum distance between peaks in location units (e.g., mL).
 Only used for non-finderskeepers algorithms. Default is \code{0}.}
@@ -75,25 +77,31 @@ detects peaks in SEC/GPC chromatography data. The default algorithm is
 (IST) and changepoint analysis for automatic threshold detection.
 }
 \details{
-The \code{finderskeepers} algorithm is specifically designed for SEC/GPC data:
-
-1
-. \strong{LOESS smoothing}: Applies local polynomial regression to reduce noise
+The \code{finderskeepers} algorithm is designed for SEC/GPC data:
+\enumerate{
+\item \strong{LOESS smoothing}: Applies local polynomial regression to reduce noise
 while preserving peak shapes (controlled by \code{loess_span})
-2. \strong{Iterative Soft Thresholding (IST)}: Creates a series of thresholds with
+\item \strong{Iterative Soft Thresholding (IST)}: Creates a series of thresholds with
 nonlinear spacing to detect changes in peak structure
-3. \strong{Changepoint detection}: Uses \code{changepoint::cpt.mean()} to automatically
+\item \strong{Changepoint detection}: Uses \code{changepoint::cpt.mean()} to automatically
 determine the optimal threshold for peak/baseline separation
-4. \strong{Peak boundary detection}: Identifies peak start, apex, and end points
+\item \strong{Peak boundary detection}: Follows each rise and fall of the signal to
+find the start, apex, and end of each peak
+\item \strong{Noise check}: Joins neighboring peaks unless the dip between them is more
+than six times the noise left after smoothing and more than 0.5\% of the
+height of the lower one. A peak ends where the signal stops falling by more
+than that noise within one peak width
+}
 
-Check the detected boundaries against the chromatogram, especially when
-baseline drift or small neighbouring peaks affect the separation.
+Correct the baseline first, for example with \code{\link[=step_sec_baseline]{step_sec_baseline()}}. Check the
+detected boundaries against the chromatogram, especially when baseline drift
+or small neighboring peaks affect the separation.
 
 \strong{Peak properties stored:}
 \itemize{
 \item \code{peak_id}: Integer identifier
 \item \code{location}: X-axis position of peak apex (elution volume)
-\item \code{height}: Peak height above baseline
+\item \code{height}: Peak height above the signal at \code{left_base}
 \item \code{left_base}, \code{right_base}: X-axis positions of peak boundaries
 \item \code{area}: Initially NA; use \code{\link[measure:step_measure_peaks_integrate]{measure::step_measure_peaks_integrate()}} to calculate
 }
@@ -104,28 +112,28 @@ When you \code{\link[recipes:tidy.recipe]{tidy()}} this step, a tibble with colu
 }
 
 \examples{
-\dontrun{
+\dontshow{if (rlang::is_installed("changepoint")) withAutoprint(\{ # examplesIf}
 library(recipes)
 library(measure)
 
-# SEC peak detection with finderskeepers (default)
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time)) |>
-  step_sec_peaks_detect() |>
-  prep()
+# Two polystyrene standards
+runs <- subset(sec_triple_detect, sample_id \%in\% c("PS-10K", "PS-100K"))
 
-# Adjust sensitivity with min_height
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time)) |>
-  step_sec_peaks_detect(min_height = 5) |>
-  prep()
+# min_height is in the units of the signal
+result <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline() |>
+  step_sec_peaks_detect(min_height = 0.01) |>
+  prep() |>
+  bake(new_data = NULL)
 
-# Adjust LOESS smoothing for noisy data
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time)) |>
-  step_sec_peaks_detect(loess_span = 0.05) |>
-  prep()
-}
+tidyr::unnest(result[c("sample_id", ".peaks")], .peaks)
+\dontshow{\}) # examplesIf}
 }
 \seealso{
 \code{\link[measure:step_measure_peaks_detect]{measure::step_measure_peaks_detect()}} for general peak detection,

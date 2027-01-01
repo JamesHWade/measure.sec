@@ -288,3 +288,129 @@ test_that("required_pkgs.step_sec_peaks_detect lists changepoint for finderskeep
   pkgs <- recipes::required_pkgs(rec)
   expect_true("changepoint" %in% pkgs)
 })
+
+# -- Noise, drift and small peaks ----------------------------------------------
+
+detect_peaks <- function(location, value, min_height) {
+  suppressMessages(
+    .detect_peaks_finderskeepers(
+      location,
+      value,
+      min_height = min_height
+    )
+  )
+}
+
+test_that("step_sec_peaks_detect finds the peak of every bundled standard", {
+  skip_if_not_installed("changepoint")
+
+  standards <- sec_triple_detect[
+    sec_triple_detect$sample_type == "standard",
+  ]
+  result <- suppressMessages(
+    recipes::recipe(ri_signal + elution_time ~ sample_id, data = standards) |>
+      recipes::update_role(sample_id, new_role = "id") |>
+      measure::step_measure_input_long(
+        ri_signal,
+        location = dplyr::vars(elution_time),
+        col_name = "ri"
+      ) |>
+      step_sec_baseline() |>
+      step_sec_peaks_detect(min_height = 0.01) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+  )
+
+  expect_equal(vapply(result$.peaks, nrow, integer(1)), rep(1L, nrow(result)))
+  apex <- vapply(result$ri, function(m) m$location[which.max(m$value)], 1)
+  found <- vapply(result$.peaks, function(p) p$location[1], 1)
+  expect_equal(found, apex, tolerance = 0.05 / 12)
+})
+
+test_that("step_sec_peaks_detect does not let noise split or hide a peak", {
+  skip_if_not_installed("changepoint")
+
+  x <- seq(5, 20, length.out = 2000)
+  y <- exp(-(x - 13)^2 / (2 * 0.8^2))
+  for (noise in c(0.001, 0.02, 0.05)) {
+    signal <- y + withr::with_seed(1, rnorm(length(x), sd = noise))
+    peaks <- detect_peaks(x, signal, min_height = 0.1)
+    expect_equal(nrow(peaks), 1)
+    expect_lt(abs(peaks$location - 13), 0.3)
+    inside <- x >= peaks$left_base & x <= peaks$right_base
+    expect_gt(sum(y[inside]) / sum(y), 0.95)
+  }
+})
+
+test_that("step_sec_peaks_detect keeps real peaks apart in a noisy signal", {
+  skip_if_not_installed("changepoint")
+
+  x <- seq(5, 20, length.out = 2000)
+  y <- exp(-(x - 12)^2 / (2 * 0.3^2)) + 0.5 * exp(-(x - 13.5)^2 / (2 * 0.3^2))
+  signal <- y + withr::with_seed(1, rnorm(length(x), sd = 0.02))
+  peaks <- detect_peaks(x, signal, min_height = 0.1)
+  expect_equal(peaks$location, c(12, 13.5), tolerance = 0.01)
+
+  # A small peak with a signal-to-noise ratio of 5
+  y <- exp(-(x - 12)^2 / (2 * 0.2^2)) + 0.01 * exp(-(x - 15)^2 / (2 * 0.2^2))
+  signal <- y + withr::with_seed(1, rnorm(length(x), sd = 0.002))
+  peaks <- detect_peaks(x, signal, min_height = 0.003)
+  expect_equal(peaks$location, c(12, 15), tolerance = 0.02)
+})
+
+test_that("step_sec_peaks_detect ends a peak where slow drift takes over", {
+  skip_if_not_installed("changepoint")
+
+  x <- seq(5, 20, length.out = 2000)
+  y <- exp(-(x - 13)^2 / (2 * 0.15^2)) + 0.03 * sin(pi * (x - 5) / 15)
+  signal <- y + withr::with_seed(1, rnorm(length(x), sd = 0.01))
+  peaks <- detect_peaks(x, signal, min_height = 0.02)
+  expect_equal(nrow(peaks), 1)
+  expect_gt(peaks$left_base, 13 - 6 * 0.15)
+  expect_lt(peaks$left_base, 13 - 2 * 0.15)
+  expect_lt(peaks$right_base, 13 + 6 * 0.15)
+  expect_gt(peaks$right_base, 13 + 2 * 0.15)
+})
+
+test_that("step_sec_peaks_detect does not take a baseline below zero for noise", {
+  skip_if_not_installed("changepoint")
+
+  x <- seq(5, 20, length.out = 2000)
+  peak <- exp(-(x - 13)^2 / (2 * 0.4^2))
+  noise <- withr::with_seed(1, rnorm(length(x), sd = 0.005))
+  for (baseline in list(-0.02 * (x - 5), rep(-2, length(x)))) {
+    peaks <- detect_peaks(x, peak + baseline + noise, min_height = 0.1)
+    expect_equal(nrow(peaks), 1)
+    expect_equal(peaks$location, 13, tolerance = 0.01)
+  }
+})
+
+test_that("step_sec_peaks_detect keeps a clipped or digitized peak whole", {
+  skip_if_not_installed("changepoint")
+
+  x <- seq(5, 20, length.out = 2000)
+  y <- exp(-(x - 13)^2 / (2 * 0.4^2))
+  for (signal in list(pmin(y, 0.7), round(y * 50) / 50)) {
+    peaks <- detect_peaks(x, signal, min_height = 0.1)
+    expect_equal(nrow(peaks), 1)
+    expect_lt(peaks$left_base, 12.2)
+    expect_gt(peaks$right_base, 13.8)
+  }
+})
+
+test_that("step_sec_peaks_detect says when min_height removes every peak", {
+  skip_if_not_installed("changepoint")
+
+  x <- seq(5, 20, length.out = 2000)
+  noise <- withr::with_seed(1, rnorm(length(x), sd = 0.001))
+  y <- 0.2 * exp(-(x - 13)^2 / (2 * 0.3^2))
+
+  expect_warning(
+    peaks <- detect_peaks(x, y + noise, min_height = 1),
+    "No peak is higher than `min_height`"
+  )
+  expect_equal(nrow(peaks), 0)
+  # Noise alone is not worth a warning
+  expect_no_warning(peaks <- detect_peaks(x, noise, min_height = 1))
+  expect_equal(nrow(peaks), 0)
+})
