@@ -84,7 +84,8 @@ step_sec_universal_cal(
 - output_col:
 
   Name for the output molecular weight column. Default is
-  `"mw_universal"`.
+  `"mw_universal"`. The step stops with an error if the data already
+  have a column with this name.
 
 - role:
 

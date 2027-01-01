@@ -101,6 +101,8 @@ step_sec_mals(
 - output_mw:
 
   Name for the molecular weight output column. Default is `"mw_mals"`.
+  The step stops with an error if the data already have a column with
+  this name. The same applies to `output_rg` and `output_summary`.
 
 - output_rg:
 

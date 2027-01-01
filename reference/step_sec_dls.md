@@ -62,7 +62,8 @@ step_sec_dls(
 
 - output_cols:
 
-  Output column names for Rh and diffusion coefficient.
+  Output column names for Rh and diffusion coefficient. The step stops
+  with an error if the data already have one of these columns.
 
 - role:
 

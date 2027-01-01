@@ -55,7 +55,8 @@ step_sec_composition(
 - output_col:
 
   Name for the output composition column. Default is `"composition_a"`.
-  Contains weight fraction of component A (0-1).
+  Contains weight fraction of component A (0-1). The step stops with an
+  error if the data already have a column with this name.
 
 - min_signal:
 

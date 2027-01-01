@@ -42,7 +42,8 @@ step_sec_uv_ri_ratio(
 
 - output_col:
 
-  Name for the output ratio column. Default is `"uv_ri_ratio"`.
+  Name for the output ratio column. Default is `"uv_ri_ratio"`. The step
+  stops with an error if the data already have a column with this name.
 
 - min_signal:
 

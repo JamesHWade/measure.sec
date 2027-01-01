@@ -40,7 +40,8 @@ step_sec_intrinsic_visc(
 - output_col:
 
   Name for the intrinsic viscosity output column. Default is
-  `"intrinsic_visc"`.
+  `"intrinsic_visc"`. The step stops with an error if the data already
+  have a column with this name.
 
 - min_concentration:
 

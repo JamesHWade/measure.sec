@@ -131,7 +131,8 @@ step_sec_triple_detection(
 
   Names of the new columns for molecular weight (g/mol), intrinsic
   viscosity (`viscosity_units`), radius of gyration (nm) and
-  hydrodynamic radius (nm).
+  hydrodynamic radius (nm). The step stops with an error if the data
+  already have one of its output columns.
 
 - output_summary:
 

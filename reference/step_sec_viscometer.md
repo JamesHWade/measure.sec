@@ -42,7 +42,8 @@ step_sec_viscometer(
 - output_col:
 
   Name for the specific viscosity output column. Default is
-  `"specific_visc"`.
+  `"specific_visc"`. The step stops with an error if the data already
+  have a column with this name.
 
 - viscometer_constant:
 

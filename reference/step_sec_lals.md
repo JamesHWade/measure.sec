@@ -76,7 +76,8 @@ step_sec_lals(
 
 - output_mw:
 
-  Name for the molecular weight output column.
+  Name for the molecular weight output column. The step stops with an
+  error if the data already have a column with this name.
 
 - min_signal:
 

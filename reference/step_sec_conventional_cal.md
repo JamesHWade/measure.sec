@@ -77,7 +77,9 @@ step_sec_conventional_cal(
 
 - output_col:
 
-  Name for the output molecular weight column. Default is `"mw"`.
+  Name for the output molecular weight column. Default is `"mw"`. The
+  step stops with an error if the data already have a column with this
+  name.
 
 - log_output:
 

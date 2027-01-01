@@ -138,7 +138,8 @@ step_sec_conjugate(
 
   Output measure column names for total MW (g/mol), component A MW,
   component B MW, component A weight fraction, and total mass
-  concentration (g/mL).
+  concentration (g/mL). The step stops with an error if the data already
+  have one of its output columns.
 
 - output_rg:
 
