@@ -414,3 +414,21 @@ test_that("step_sec_peaks_detect says when min_height removes every peak", {
   expect_no_warning(peaks <- detect_peaks(x, noise, min_height = 1))
   expect_equal(nrow(peaks), 0)
 })
+
+test_that("step_sec_peaks_detect hides only the harmless LOESS warning", {
+  skip_if_not_installed("changepoint")
+
+  # These lengths make stats::loess() warn about its k-d tree
+  for (n in c(701, 1000)) {
+    x <- seq(5, 20, length.out = n)
+    y <- exp(-(x - 13)^2 / (2 * 0.3^2))
+    expect_warning(stats::loess(y ~ x, span = 0.01), "ncmax")
+    expect_no_warning(peaks <- detect_peaks(x, y, min_height = 0.1))
+    expect_equal(nrow(peaks), 1)
+  }
+
+  # Too few points to smooth is still worth a warning
+  x <- seq(5, 20, length.out = 60)
+  y <- exp(-(x - 13)^2 / (2 * 1^2))
+  expect_warning(detect_peaks(x, y, min_height = 0.1), "LOESS fitting failed")
+})

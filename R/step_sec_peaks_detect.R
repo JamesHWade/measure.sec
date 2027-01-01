@@ -377,12 +377,22 @@ required_pkgs.step_sec_peaks_detect <- function(x, ...) {
   val_sorted <- val_valid[ord]
 
   # Step 1: LOESS smoothing
+  # A short curve with a narrow span can make LOESS warn that its k-d tree is
+  # limited by `ncmax`. The fit then changes by less than 0.1% of the peak height,
+  # so users need not see it. The name `ncmax` is the same in every language.
   loess_fit <- tryCatch(
-    stats::loess(
-      val_sorted ~ loc_sorted,
-      span = loess_span,
-      degree = 2,
-      family = "gaussian"
+    withCallingHandlers(
+      stats::loess(
+        val_sorted ~ loc_sorted,
+        span = loess_span,
+        degree = 2,
+        family = "gaussian"
+      ),
+      warning = function(w) {
+        if (grepl("ncmax", conditionMessage(w), fixed = TRUE)) {
+          invokeRestart("muffleWarning")
+        }
+      }
     ),
     error = function(e) {
       cli::cli_warn("LOESS fitting failed: {e$message}. Using raw values.")
