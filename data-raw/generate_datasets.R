@@ -1,7 +1,9 @@
 # ==============================================================================
 # Generate SEC Triple-Detector Dataset
 #
-# Creates realistic multi-detector SEC data for testing and examples.
+# Creates synthetic multi-detector SEC data for testing and examples. Each
+# sample is built from its listed Mw and dispersity, so a calculation on the
+# traces should return those values. Run from the package root.
 # ==============================================================================
 
 library(tibble)
@@ -26,10 +28,9 @@ flow_rate <- 1.0
 # UV is before RI (negative), MALS is after RI (positive)
 delay_volumes <- c(ri = 0, uv = -0.05, mals = 0.15)
 
-# This generator predates the shared detector-delay convention. Keep its
-# historical output reproducible until the bundled data are deliberately
-# regenerated under the current convention.
-delay_convention <- "legacy_earlier_v1"
+# A positive target-minus-reference delay moves the target later, as
+# `step_sec_detector_delay()` expects.
+delay_convention <- "target_later_v1"
 
 # Convert delay volumes to time offsets
 delay_times <- delay_volumes / flow_rate # in minutes
@@ -150,38 +151,49 @@ samples <- tribble(
 # Helper Functions
 # -----------------------------------------------------------------------------
 
-# Convert MW to elution time (log-linear calibration)
-# Higher MW elutes earlier in SEC
-mw_to_time <- function(mw, slope = -0.8, intercept = 20) {
-  intercept + slope * log10(mw)
+# log10(MW) at each elution time, from the cubic fit to `sec_ps_standards` that
+# `step_sec_conventional_cal()` makes by default. Every sample uses this curve.
+# The bundled PMMA standards fall on it within their scatter.
+ps_standards <- local({
+  env <- new.env()
+  load(file.path("data", "sec_ps_standards.rda"), envir = env)
+  env$sec_ps_standards
+})
+calibration <- lm(log_mp ~ poly(retention_time, 3), data = ps_standards)
+time_to_log_mw <- function(time) {
+  unname(predict(calibration, data.frame(retention_time = time)))
 }
 
-# Generate a chromatogram peak (log-normal shape for SEC)
-# Peak width increases with dispersity
-generate_peak <- function(time, peak_time, dispersity, intensity = 1) {
-  # Log-normal parameters
-  # sigma controls peak width, related to dispersity
-  sigma <- 0.3 + 0.15 * (dispersity - 1)
+# Standard deviation of the Gaussian broadening from the columns and tubing, in
+# minutes. It gives 22,500 plates at 15 minutes.
+broadening_sigma <- 0.1
 
-  # Calculate log-normal shape
-  if (peak_time <= 0) {
-    return(rep(0, length(time)))
-  }
+broaden <- function(signal, time, sigma = broadening_sigma) {
+  step <- time[2] - time[1]
+  weights <- dnorm(outer(time, time, "-"), sd = sigma) * step
+  drop(weights %*% signal)
+}
 
-  # Use shifted log-normal for realistic SEC peak shape
-  mu <- log(peak_time)
-  x_shifted <- time - (peak_time - exp(mu - sigma^2))
-  x_shifted[x_shifted <= 0] <- 1e-10
+# Concentration and concentration times MW at each elution time.
+#
+# The mass distribution is log-normal in MW. Its two parameters follow from Mw
+# and the dispersity: var(ln M) = ln(Mw / Mn), mean(ln M) = ln(Mw) - var / 2.
+# Each slice mixes the species that broadening brings together, so light
+# scattering sees their summed concentration times MW.
+generate_profiles <- function(time, mw, dispersity) {
+  log_mw <- time_to_log_mw(time) * log(10)
+  variance <- log(dispersity)
+  slope <- c(diff(log_mw), log_mw[length(log_mw)] - log_mw[length(log_mw) - 1])
+  mass <- dnorm(log_mw, log(mw) - variance / 2, sqrt(variance)) * abs(slope)
 
-  y <- dlnorm(x_shifted, meanlog = mu, sdlog = sigma)
-  y <- y / max(y) * intensity
+  concentration <- broaden(mass, time)
+  scattering <- broaden(mass * exp(log_mw), time)
 
-  # Add slight asymmetry (tailing)
-  tail_factor <- 1 + 0.1 * (time - peak_time) / (max(time) - min(time))
-  tail_factor[tail_factor < 0.9] <- 0.9
-  y <- y * tail_factor
-
-  y
+  # The maximum concentration is 1 for every sample.
+  list(
+    concentration = concentration / max(concentration),
+    scattering = scattering / max(concentration)
+  )
 }
 
 # Add baseline drift
@@ -196,19 +208,13 @@ add_noise <- function(signal, noise_level) {
   signal + rnorm(length(signal), 0, noise_level * max(abs(signal)))
 }
 
-# Historical detector-delay construction for `sec_triple_detect`.
-#
-# `legacy_earlier_v1` is intentionally retained: a positive delay moves the input
-# knots to `time - delay_time`, so the peak appears earlier. The
-# current package convention is `target_later_v1`, where a positive
-# target-minus-reference delay moves the generated peak later and is corrected
-# by evaluating the target at `x + delay`.
-apply_delay_legacy_v1 <- function(signal, time, delay_time) {
+# Move a target by its delay. A positive delay makes the peak later.
+apply_delay <- function(signal, time, delay_time) {
   if (abs(delay_time) < 1e-6) {
     return(signal)
   }
 
-  approx(time - delay_time, signal, xout = time, rule = 2)$y
+  approx(time + delay_time, signal, xout = time, rule = 2)$y
 }
 
 # -----------------------------------------------------------------------------
@@ -223,16 +229,8 @@ generate_chromatogram <- function(sample_row, time_points) {
   dn_dc <- sample_row$dn_dc
   ext_coef <- sample_row$extinction_coef
 
-  # Calculate peak position
-  peak_time <- mw_to_time(mw)
-
-  # Generate base peak (concentration profile)
-  conc_profile <- generate_peak(
-    time_points,
-    peak_time,
-    dispersity,
-    intensity = 1
-  )
+  profiles <- generate_profiles(time_points, mw, dispersity)
+  conc_profile <- profiles$concentration
 
   # RI signal: proportional to concentration * dn/dc
   ri_base <- conc_profile * dn_dc
@@ -240,22 +238,19 @@ generate_chromatogram <- function(sample_row, time_points) {
   # UV signal: proportional to concentration * extinction coefficient
   uv_base <- conc_profile * ext_coef
 
-  # MALS signal: proportional to concentration * MW * (dn/dc)^2
-  # Higher MW gives stronger MALS signal
-  mals_base <- conc_profile * (mw / 100000) * dn_dc^2
+  # MALS signal: proportional to concentration * MW * (dn/dc)^2, using the MW in
+  # each slice. The angular dependence of large molecules is left out.
+  mals_base <- profiles$scattering / 100000 * dn_dc^2
 
   # Apply inter-detector delays
   # RI is reference (no delay)
   ri_signal <- ri_base
-  # The nominal UV volume is negative; the legacy helper shifts UV later.
-
-  uv_signal <- apply_delay_legacy_v1(
+  uv_signal <- apply_delay(
     uv_base,
     time_points,
     delay_times["uv"]
   )
-  # The nominal MALS volume is positive; the legacy helper shifts MALS earlier.
-  mals_signal <- apply_delay_legacy_v1(
+  mals_signal <- apply_delay(
     mals_base,
     time_points,
     delay_times["mals"]
@@ -275,17 +270,13 @@ generate_chromatogram <- function(sample_row, time_points) {
   uv_signal <- add_noise(uv_signal, noise_levels["uv"])
   mals_signal <- add_noise(mals_signal, noise_levels["mals"])
 
-  # Ensure non-negative (detector can't go below zero)
-  ri_signal <- pmax(ri_signal, 0)
-  uv_signal <- pmax(uv_signal, 0)
-  mals_signal <- pmax(mals_signal, 0)
-
+  # Keep the readings below zero. Cutting them off would raise the baseline.
   tibble(
     sample_id = sample_id,
     elution_time = time_points,
-    ri_signal = ri_signal,
-    uv_signal = uv_signal,
-    mals_signal = mals_signal
+    ri_signal = signif(ri_signal, 6),
+    uv_signal = signif(uv_signal, 6),
+    mals_signal = signif(mals_signal, 6)
   )
 }
 

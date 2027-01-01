@@ -147,6 +147,8 @@ rec_mals <- recipe(
   # Convert signals to measure format
   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
   step_measure_input_long(mals_signal, location = vars(elution_time), col_name = "mals") |>
+  # Align MALS with RI, using the delay the data were made with
+  step_sec_detector_delay(reference = "ri", delay_volumes = c(mals = 0.15)) |>
   # Baseline correction
   step_sec_baseline(measures = c("ri", "mals")) |>
   # Process RI for concentration
@@ -179,7 +181,7 @@ result_mals |>
 The example dataset is synthetic. The recipe omits a scattering calibration
 constant, so `mw_mals` is relative and uncalibrated.
 
-```{r mals-output, fig.cap = "Relative, uncalibrated `step_sec_mals()` output for PMMA-Med from the synthetic `sec_triple_detect` example data. The output has no molecular-weight unit; gaps are missing estimates and remain unconnected.", fig.alt = "Line chart of the relative, uncalibrated single-angle estimate from `mw_mals` against elution time in minutes for PMMA-Med in the synthetic `sec_triple_detect` dataset. The logarithmic y-axis has no molecular-weight unit. The estimate is much noisier near the chromatogram edges than through the middle; gaps mark missing output points, which the line does not bridge."}
+```{r mals-output, fig.cap = "Relative, uncalibrated `step_sec_mals()` output for PMMA-Med from the synthetic `sec_triple_detect` example data. The output has no molecular-weight unit. There is no estimate where no sample elutes, and the straight ends of the line are extrapolated.", fig.alt = "Line chart of the relative, uncalibrated single-angle estimate from `mw_mals` against elution time in minutes for PMMA-Med in the synthetic `sec_triple_detect` dataset. The logarithmic y-axis has no molecular-weight unit. The estimate falls steadily from about 12 to 18 minutes, by about two orders of magnitude. It is noisier near both edges of the peak than through the middle, and is missing outside the peak."}
 mals_index <- match("PMMA-Med", result_mals$sample_id)
 mals_curve <- result_mals$mw_mals[[mals_index]]
 mals_plot <- tibble(

@@ -1,5 +1,12 @@
 # measure.sec 0.0.0.9000
 
+* The traces in `sec_triple_detect` now match the molecular weights listed beside
+  them. The peaks were 5 to 28 times too wide, so Mn came out about 70% to 99.9%
+  too low. Mn and Mw over the peak are now within 1% of the listed values when
+  calibrated on `sec_ps_standards`. The detector delays had the wrong sign and now
+  match `step_sec_detector_delay()`. Results you calculated from this dataset will
+  change (#180).
+
 * `step_sec_flow_marker()` now works with the steps that follow it. It used to
   drop the measure column class, so a later `step_sec_conventional_cal()` or
   `step_sec_baseline()` stopped with an error.

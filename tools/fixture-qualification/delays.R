@@ -8,6 +8,9 @@ dir.create(out, showWarnings = FALSE, recursive = TRUE)
 # Stop at the requested object. The generator's final use_data() calls write
 # package files and must not be executed as part of a qualification run.
 replay <- function(script, last) {
+  # The generators read package data from the repository root.
+  old_wd <- setwd(repo)
+  on.exit(setwd(old_wd))
   env <- new.env(parent = globalenv())
   for (expr in parse(file.path(repo, "data-raw", script))) {
     head <- expr[[1]]
@@ -22,16 +25,16 @@ replay <- function(script, last) {
   }
   stop("Did not generate ", last)
 }
-old <- replay("generate_datasets.R", "sec_triple_detect")
+triple <- replay("generate_datasets.R", "sec_triple_detect")
 raw <- replay("generate_raw_chromatograms.R", "sec_raw_multidetector")
 stopifnot(
-  old$delay_convention == "legacy_earlier_v1",
+  triple$delay_convention == "target_later_v1",
   raw$delay_convention == "target_later_v1"
 )
 compare <- function(env, name) {
   src <- new.env()
   load(file.path(repo, "data", paste0(name, ".rda")), envir = src)
-  # Unrounded legacy traces can differ at machine precision between libm builds.
+  # Traces can differ at machine precision between libm builds.
   actual <- env[[name]]
   expected <- src[[name]]
   stopifnot(!is.null(expected), identical(names(expected), names(actual)))
@@ -43,7 +46,7 @@ compare <- function(env, name) {
   )
 }
 fixtures <- rbind(
-  compare(old, "sec_triple_detect"),
+  compare(triple, "sec_triple_detect"),
   compare(raw, "sec_raw_standards"),
   compare(raw, "sec_raw_unknowns"),
   compare(raw, "sec_raw_multidetector")
@@ -108,11 +111,7 @@ run <- function(i) {
   idx <- seq_along(y)
   target <- construct(y, time, delta)
   stopifnot(identical(target, y[pmin(length(y), pmax(1L, idx - k))]))
-  # The archived example displaces the same signal in the opposite direction.
-  stopifnot(identical(
-    old$apply_delay_legacy_v1(y, time, delta),
-    y[pmin(length(y), pmax(1L, idx + k))]
-  ))
+  stopifnot(identical(target, triple$apply_delay(y, time, delta)))
   x <- if (case$axis == "min") time else time * flow
   data <- tibble::tibble(reference = trace(x, y), target = trace(x, target))
   recipe <- measure.sec::step_sec_detector_delay(
