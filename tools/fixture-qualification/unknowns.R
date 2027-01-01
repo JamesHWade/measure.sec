@@ -5,10 +5,9 @@
 # Usage:
 #   Rscript tools/fixture-qualification/unknowns.R <measure.sec> <output-dir>
 #
-# The script deliberately keeps the fitted calibration and the generator's
-# nominal retention mapping separate. The former is the observable recipe
-# result. The latter is a sensitivity calculation on the same supported
-# interval and is not an experimental calibration.
+# The script calibrates on the raw standards, runs the public recipe on each
+# unknown and repeats the integration without package code. Both must return the
+# molecular weights the unknown was made from.
 
 options(warn = 1) # Print the calibration diagnostics alongside each recipe.
 args <- commandArgs(trailingOnly = TRUE)
@@ -43,9 +42,10 @@ installed_fixture <- function(name) {
 unknowns <- installed_fixture("sec_raw_unknowns")
 standards_raw <- installed_fixture("sec_raw_standards")
 
-# The tutorial estimates each standard's apex after subtracting the default
-# straight-line edge baseline.  This small independent implementation keeps
-# the calibration input auditable instead of reading a fitted recipe step.
+# The tutorial takes each standard's retention time as the center of the upper
+# half of its peak, after the default straight-line baseline. This small
+# independent implementation keeps the calibration input auditable instead of
+# reading a fitted recipe step.
 independent_baseline <- function(data) {
   index <- seq_len(nrow(data))
   edge_size <- max(1L, floor(0.05 * length(index)))
@@ -61,12 +61,15 @@ independent_baseline <- function(data) {
 
 standard_apex <- function(data) {
   corrected <- independent_baseline(data)
-  apex <- which.max(corrected$signal)
+  top <- corrected$signal > max(corrected$signal) / 2
   data.frame(
     standard_name = data$standard_name[[1]],
     mp = data$mp[[1]],
     log_mw = data$log_mp[[1]],
-    retention = corrected$location[[apex]],
+    retention = stats::weighted.mean(
+      corrected$location[top],
+      corrected$signal[top]
+    ),
     stringsAsFactors = FALSE
   )
 }
@@ -81,8 +84,6 @@ calibration <- stats::lm(
   data = standard_apices
 )
 calibration_range <- range(standard_apices$retention)
-# All six unknowns use the standards' sampling grid. Work only on actual
-# readings; fail if a window endpoint ever requires interpolation.
 slice_weights <- function(x, signal) {
   dx <- diff(x)
   stopifnot(length(dx) >= 1L, all(dx > 0), all(is.finite(signal)))
@@ -107,45 +108,39 @@ recipe_for_unknown <- function(data) {
       location = dplyr::vars(time_min),
       col_name = "ri"
     ) |>
-    step_sec_baseline(measures = "ri") |>
+    # The drift is curved, so a straight line between the ends does not fit it.
+    step_sec_baseline(measures = "ri", method = "rf") |>
+    step_sec_integration_window(measures = "ri") |>
+    # Unknown-HMW elutes before the first standard, so it is extrapolated.
     step_sec_conventional_cal(
+      measures = "ri",
       standards = standard_apices[c("retention", "log_mw")],
-      fit_type = "cubic",
-      extrapolation = "none"
+      fit_type = "cubic"
     ) |>
-    step_sec_mw_averages(integration_range = calibration_range)
+    step_sec_mw_averages(measures = "ri")
 }
 
 qualify_unknown <- function(data) {
   prepped <- recipes::prep(recipe_for_unknown(data))
   baked <- recipes::bake(prepped, new_data = NULL)
-  signal <- baked$ri[[1]]
-  location <- signal$location
-  corrected <- signal$value
-  independent <- independent_baseline(data)
-  if (
-    !isTRUE(all.equal(location, independent$location, tolerance = 1e-12)) ||
-      !isTRUE(all.equal(corrected, independent$signal, tolerance = 1e-10))
-  ) {
-    stop(
-      "The public baseline step differs from the independent edge-line control.",
-      call. = FALSE
-    )
-  }
-  x <- independent$location
-  y <- independent$signal
-  keep <- x >= calibration_range[1] & x <= calibration_range[2]
-  stopifnot(identical(range(x[keep]), calibration_range))
-  weights <- slice_weights(x[keep], y[keep])
-  fitted_mass <- 10^stats::predict(calibration, data.frame(retention = x[keep]))
-  supported <- moments(weights, fitted_mass)
-  nominal_supported <- moments(weights, 10^((19 - x[keep]) / 0.75))
-  area_ratio <- sum(weights) / sum(slice_weights(x, y))
+  x <- baked$ri[[1]]$location
+  y <- baked$ri[[1]]$value
+  window <- baked$.integration_window[[1]]
+  # The window is set between readings. Use its ends as slices of their own.
+  ends <- c(window$start, window$end)
+  inside <- x > ends[1] & x < ends[2]
+  slice_x <- c(ends[1], x[inside], ends[2])
+  slice_y <- stats::approx(x, y, slice_x)$y
+  weights <- slice_weights(slice_x, slice_y)
+  mass <- 10^stats::predict(calibration, data.frame(retention = slice_x))
+  direct <- moments(weights, mass)
+  calibrated <- slice_x >= calibration_range[1] &
+    slice_x <= calibration_range[2]
   recipe_values <- unlist(baked[c("mw_mn", "mw_mw", "mw_mz")])
   if (
     !isTRUE(all.equal(
       unname(recipe_values),
-      unname(supported),
+      unname(direct),
       tolerance = 1e-8
     ))
   ) {
@@ -163,16 +158,12 @@ qualify_unknown <- function(data) {
     recipe_mn = recipe_values[["mw_mn"]],
     recipe_mw = recipe_values[["mw_mw"]],
     recipe_mz = recipe_values[["mw_mz"]],
-    direct_supported_mn = supported[["mn"]],
-    direct_supported_mw = supported[["mw"]],
-    direct_supported_mz = supported[["mz"]],
-    nominal_supported_mn = nominal_supported[["mn"]],
-    nominal_supported_mw = nominal_supported[["mw"]],
-    nominal_supported_mz = nominal_supported[["mz"]],
-    supported_positive_signal_area_fraction = area_ratio,
-    independent_baseline_max_abs_difference = max(
-      abs(corrected - independent$signal)
-    ),
+    direct_mn = direct[["mn"]],
+    direct_mw = direct[["mw"]],
+    direct_mz = direct[["mz"]],
+    window_start = ends[1],
+    window_end = ends[2],
+    calibrated_area_fraction = sum(weights[calibrated]) / sum(weights),
     stringsAsFactors = FALSE
   )
 }
@@ -180,6 +171,20 @@ qualify_unknown <- function(data) {
 unknown_groups <- split(unknowns, unknowns$sample_id)
 results <- do.call(rbind, lapply(unknown_groups, qualify_unknown))
 row.names(results) <- NULL
+
+# Broadening of 0.1 min moves Mn and Mw by 0.55%. The rest of the 3% is for the
+# curved baseline and the noise, which hide the ends of a broad distribution.
+error <- function(moment) {
+  results[[paste0("recipe_", moment)]] /
+    results[[paste0("assigned_", moment)]] -
+    1
+}
+within_range <- results$calibrated_area_fraction > 0.99
+stopifnot(
+  identical(results$sample_id[!within_range], "Unknown-HMW"),
+  all(abs(error("mn")[within_range]) < 0.03),
+  all(abs(error("mw")[within_range]) < 0.03)
+)
 write.csv(
   results,
   file.path(output, "unknown-moment-qualification.csv"),
@@ -249,7 +254,7 @@ write.csv(
 
 # Keep the output useful without requiring a plotting package. The upper panel
 # shows the reported Mw against the assigned metadata; the lower panel shows
-# how much positive signal lies inside the fitted calibration range.
+# how much of each peak lies between the first and last standard.
 png(
   file.path(output, "unknown-moment-qualification.png"),
   width = 1200,
@@ -279,24 +284,23 @@ plot(
 abline(0, 1, lty = 2, col = "grey50")
 par(mar = c(5.7, 4.5, 1, 1))
 barplot(
-  results$supported_positive_signal_area_fraction,
+  results$calibrated_area_fraction,
   names.arg = results$sample_id,
   las = 2,
   ylim = c(0, 1),
-  ylab = "Fraction of positive area in range",
+  ylab = "Fraction of the peak in range",
   col = "#A44200"
 )
 dev.off()
 
 metadata <- data.frame(
   installed_package = find.package("measure.sec"),
-  calibration_mapping = "cubic fit to independently baseline-corrected raw-standard apices",
-  nominal_generator_mapping = "log10(MW) = (19 - retention_min) / 0.75; used only on the supported interval",
-  supported_interval = paste(calibration_range, collapse = " to "),
+  calibration_mapping = "cubic fit to independently baseline-corrected raw-standard peaks",
+  calibrated_interval = paste(calibration_range, collapse = " to "),
   area_definition = paste(
-    "sum(pmax(independent baseline-corrected signal, 0) * trapezoid widths)",
-    "inside the fitted standard-apex interval divided by the same quantity",
-    "over the complete observed trace"
+    "sum(pmax(baseline-corrected signal, 0) * trapezoid widths)",
+    "between the first and last standard divided by the same quantity",
+    "over the integration window"
   ),
   stringsAsFactors = FALSE
 )
@@ -311,10 +315,11 @@ cat("Calibration interval (min):", calibration_range, "\n")
 print(
   results[, c(
     "sample_id",
+    "recipe_mn",
+    "assigned_mn",
     "recipe_mw",
     "assigned_mw",
-    "nominal_supported_mw",
-    "supported_positive_signal_area_fraction"
+    "calibrated_area_fraction"
   )],
   row.names = FALSE
 )

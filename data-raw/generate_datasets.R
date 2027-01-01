@@ -10,6 +10,8 @@ library(tibble)
 library(dplyr)
 library(purrr)
 
+source(file.path("data-raw", "elution-profile.R"), local = TRUE)
+
 set.seed(42)
 
 # -----------------------------------------------------------------------------
@@ -151,51 +153,6 @@ samples <- tribble(
 # Helper Functions
 # -----------------------------------------------------------------------------
 
-# log10(MW) at each elution time, from the cubic fit to `sec_ps_standards` that
-# `step_sec_conventional_cal()` makes by default. Every sample uses this curve.
-# The bundled PMMA standards fall on it within their scatter.
-ps_standards <- local({
-  env <- new.env()
-  load(file.path("data", "sec_ps_standards.rda"), envir = env)
-  env$sec_ps_standards
-})
-calibration <- lm(log_mp ~ poly(retention_time, 3), data = ps_standards)
-time_to_log_mw <- function(time) {
-  unname(predict(calibration, data.frame(retention_time = time)))
-}
-
-# Standard deviation of the Gaussian broadening from the columns and tubing, in
-# minutes. It gives 22,500 plates at 15 minutes.
-broadening_sigma <- 0.1
-
-broaden <- function(signal, time, sigma = broadening_sigma) {
-  step <- time[2] - time[1]
-  weights <- dnorm(outer(time, time, "-"), sd = sigma) * step
-  drop(weights %*% signal)
-}
-
-# Concentration and concentration times MW at each elution time.
-#
-# The mass distribution is log-normal in MW. Its two parameters follow from Mw
-# and the dispersity: var(ln M) = ln(Mw / Mn), mean(ln M) = ln(Mw) - var / 2.
-# Each slice mixes the species that broadening brings together, so light
-# scattering sees their summed concentration times MW.
-generate_profiles <- function(time, mw, dispersity) {
-  log_mw <- time_to_log_mw(time) * log(10)
-  variance <- log(dispersity)
-  slope <- c(diff(log_mw), log_mw[length(log_mw)] - log_mw[length(log_mw) - 1])
-  mass <- dnorm(log_mw, log(mw) - variance / 2, sqrt(variance)) * abs(slope)
-
-  concentration <- broaden(mass, time)
-  scattering <- broaden(mass * exp(log_mw), time)
-
-  # The maximum concentration is 1 for every sample.
-  list(
-    concentration = concentration / max(concentration),
-    scattering = scattering / max(concentration)
-  )
-}
-
 # Add baseline drift
 add_drift <- function(signal, time, amplitude) {
   # Slow sinusoidal drift
@@ -229,8 +186,10 @@ generate_chromatogram <- function(sample_row, time_points) {
   dn_dc <- sample_row$dn_dc
   ext_coef <- sample_row$extinction_coef
 
-  profiles <- generate_profiles(time_points, mw, dispersity)
-  conc_profile <- profiles$concentration
+  # The maximum concentration is 1 for every sample.
+  profile <- elution_profile(time_points, mw, dispersity)
+  conc_profile <- profile$concentration / max(profile$concentration)
+  scattering_profile <- profile$scattering / max(profile$concentration)
 
   # RI signal: proportional to concentration * dn/dc
   ri_base <- conc_profile * dn_dc
@@ -240,7 +199,7 @@ generate_chromatogram <- function(sample_row, time_points) {
 
   # MALS signal: proportional to concentration * MW * (dn/dc)^2, using the MW in
   # each slice. The angular dependence of large molecules is left out.
-  mals_base <- profiles$scattering / 100000 * dn_dc^2
+  mals_base <- scattering_profile / 100000 * dn_dc^2
 
   # Apply inter-detector delays
   # RI is reference (no delay)

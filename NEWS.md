@@ -1,5 +1,14 @@
 # measure.sec 0.0.0.9000
 
+* `sec_raw_standards`, `sec_raw_unknowns` and `sec_raw_multidetector` now match the
+  molecular weights listed beside them. The peaks were 8 to 12 minutes wide, so the
+  standards gave a calibration with an R² of 0.83 and every unknown came out near
+  135,000. The standards now fit within 0.2%, and Mn and Mw of the unknowns are
+  within 2% when they elute between the standards. `true_mz` is now the value of
+  the trace, and the bimodal sample has assigned averages. The MALS signal of
+  `sec_raw_multidetector` is ten times larger. The calibration and triple detection
+  tutorials are rewritten for the new data (#184).
+
 * The traces in `sec_triple_detect` now match the molecular weights listed beside
   them. The peaks were 5 to 28 times too wide, so Mn came out about 70% to 99.9%
   too low. Mn and Mw over the peak are now within 1% of the listed values when

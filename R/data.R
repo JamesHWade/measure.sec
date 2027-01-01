@@ -651,14 +651,18 @@
 #' }
 #'
 #' @details
+#' Each trace is made from the `mp` and `dispersity` listed beside it. The mass
+#' distribution is log-normal in molecular weight, with its maximum at `mp`, and
+#' elutes along the cubic calibration of \code{\link{sec_ps_standards}}. Gaussian
+#' broadening has a standard deviation of 0.1 min. The flow rate is 1 mL/min.
+#'
 #' The simulated signals have not been processed. They include:
 #'
 #' **Simulated Signal Features:**
 #' \itemize{
-#'   \item Gaussian noise on detector signal
-#'   \item Slow baseline drift from temperature fluctuations
+#'   \item Gaussian noise of 0.8 mV plus 2\% of the signal
+#'   \item Baseline drift of 1 to 2 mV along a curve, from temperature fluctuations
 #'   \item Injection artifacts at start of run
-#'   \item Peak tailing typical of SEC columns
 #' }
 #'
 #' **Standards Included:**
@@ -716,7 +720,7 @@
 #' \describe{
 #'   \item{sample_id}{Character. Sample identifier}
 #'   \item{description}{Character. Sample description and type}
-#'   \item{true_mw}{Numeric. Assigned weight-average MW in Da (NA for bimodal)}
+#'   \item{true_mw}{Numeric. Assigned weight-average MW in Da}
 #'   \item{true_mn}{Numeric. Assigned number-average MW in Da}
 #'   \item{true_mz}{Numeric. Assigned z-average MW in Da}
 #'   \item{true_dispersity}{Numeric. Assigned dispersity}
@@ -725,18 +729,22 @@
 #' }
 #'
 #' @details
-#' For non-bimodal samples, `true_mw` sets the main peak position and
-#' `true_dispersity` sets its width. The generator attaches `true_mn` and
-#' `true_mz` as metadata; it does not constrain the signal to integrate to
-#' those moments. The bimodal sample has no assigned whole-sample moments.
+#' Each trace is made from the averages listed beside it, along the same
+#' calibration and with the same broadening as \code{\link{sec_raw_standards}}.
+#' The baseline drifts by 1 to 3 mV along a curve. Use
+#' \code{\link{step_sec_baseline}} with \code{method = "rf"} to follow it. Mn and
+#' Mw then agree with the assigned values within 2\% for the samples that elute
+#' between the standards.
 #'
 #' **Sample Types:**
 #' \itemize{
 #'   \item \strong{Unknown-A}: Broad distribution (dispersity ~2.0)
 #'   \item \strong{Unknown-B}: Medium dispersity (~1.3)
 #'   \item \strong{Unknown-C}: Narrow distribution (~1.1)
-#'   \item \strong{Unknown-Bimodal}: Two-peak mixture (50K + 200K)
-#'   \item \strong{Unknown-HMW}: Very high MW (~1.5M) with aggregate shoulder
+#'   \item \strong{Unknown-Bimodal}: Mixture of 40\% by mass with Mw 50K and 60\%
+#'     with Mw 200K
+#'   \item \strong{Unknown-HMW}: Very high MW (1.5M) with 5\% aggregates of 5M. It
+#'     elutes mostly before the largest standard in \code{\link{sec_raw_standards}}
 #'   \item \strong{Unknown-LMW}: Low MW oligomers (~3.5K)
 #' }
 #'
@@ -803,8 +811,14 @@
 #' @details
 #' This dataset simulates raw multi-detector SEC data before inter-detector
 #' delay correction. The detectors are physically separated in the flow path,
-#' so the simulated profiles are shifted. Detector-specific noise and drift
-#' mean the observed peak maxima need not recover the declared delays.
+#' so the simulated profiles are shifted. The flow rate is 1 mL/min.
+#'
+#' Each trace is made from the `mw` and `dispersity` listed beside it, along the
+#' same calibration and with the same broadening as
+#' \code{\link{sec_raw_standards}}. Scattering is proportional to concentration
+#' times molecular weight in each slice, with no angular dependence. This moves the
+#' MALS peak toward the larger molecules, so its offset from RI is smaller than the
+#' declared delay.
 #'
 #' **Detector Configuration:**
 #' \itemize{
@@ -865,7 +879,7 @@
 #'       x = "Time (min)",
 #'       y = "Normalized Signal",
 #'       title = "Raw Multi-Detector Data (Before Delay Correction)",
-#'       subtitle = "Noise and drift affect the observed peak maxima"
+#'       subtitle = "UV elutes before RI, and MALS after it"
 #'     ) +
 #'     theme_minimal()
 #' }

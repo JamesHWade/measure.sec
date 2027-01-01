@@ -16,7 +16,7 @@ replay <- function(script, last) {
     head <- expr[[1]]
     if (
       !is.symbol(head) ||
-        !as.character(head) %in% c("<-", "library", "set.seed")
+        !as.character(head) %in% c("<-", "library", "set.seed", "source")
     ) {
       stop("Unexpected top-level expression before ", last, " in ", script)
     }

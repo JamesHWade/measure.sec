@@ -2,12 +2,16 @@
 # Generate Raw SEC Chromatogram Datasets
 #
 # Creates realistic "raw" chromatogram data that mimics instrument exports.
-# Includes realistic noise, baseline drift, and typical lab conditions.
+# Includes noise, baseline drift and an injection artifact. Each sample is built
+# from its listed molecular weights, so a calculation on the trace should return
+# those values. Run from the package root.
 # ==============================================================================
 
 library(tibble)
 library(dplyr)
 library(purrr)
+
+source(file.path("data-raw", "elution-profile.R"), local = TRUE)
 
 set.seed(2026)
 
@@ -33,31 +37,8 @@ time_step <- 0.1 / 60 # 0.1 second sampling = 10 Hz
 # Helper Functions
 # -----------------------------------------------------------------------------
 
-# Convert MW to elution time (log-linear calibration)
-# Higher MW elutes earlier in SEC
-mw_to_time <- function(mw, slope = -0.75, intercept = 19) {
-  intercept + slope * log10(mw)
-}
-
-# Generate a chromatogram peak (log-normal shape for SEC)
-generate_peak <- function(time, peak_time, dispersity, intensity = 1) {
-  sigma <- 0.25 + 0.12 * (dispersity - 1)
-  if (peak_time <= 0) {
-    return(rep(0, length(time)))
-  }
-
-  mu <- log(peak_time)
-  x_shifted <- time - (peak_time - exp(mu - sigma^2))
-  x_shifted[x_shifted <= 0] <- 1e-10
-
-  y <- dlnorm(x_shifted, meanlog = mu, sdlog = sigma)
-  y <- y / max(y) * intensity
-
-  # Add asymmetry (tailing) - common in SEC
-  tail_factor <- 1 + 0.15 * (time - peak_time) / (max(time) - min(time))
-  tail_factor[tail_factor < 0.85] <- 0.85
-  y * tail_factor
-}
+# Concentration profile with a given maximum
+scale_to <- function(signal, height) signal / max(signal) * height
 
 # Add realistic baseline drift (slow drift + injection artifact)
 add_baseline <- function(signal, time, drift_amp, injection_time = NULL) {
@@ -162,15 +143,15 @@ generate_raw_ps_standards <- function() {
 
   # Generate chromatogram for each standard
   generate_standard_chrom <- function(std_row) {
-    peak_time <- mw_to_time(std_row$mp)
-
-    # Base peak (RI detector response)
-    ri_signal <- generate_peak(
+    # A log-normal distribution has its maximum at Mw / sqrt(Mw / Mn).
+    profile <- elution_profile(
       time_points,
-      peak_time,
-      std_row$dispersity,
-      intensity = 150 + runif(1, -20, 20) # mV-like values with injection variation
+      mw = std_row$mp * sqrt(std_row$dispersity),
+      dispersity = std_row$dispersity
     )
+
+    # RI detector response in mV, with injection variation
+    ri_signal <- scale_to(profile$concentration, 150 + runif(1, -20, 20))
 
     # Add realistic baseline and noise
     ri_signal <- add_baseline(
@@ -213,92 +194,51 @@ generate_raw_unknowns <- function() {
 
   time_points <- seq(4, 22, by = time_step)
 
-  # Unknown samples with known true MW for validation
-  unknowns <- tribble(
-    ~sample_id                      ,
-    ~true_mw                        ,
-    ~true_mn                        ,
-    ~true_mz                        ,
-    ~true_dispersity                ,
-    ~description                    ,
-    "Unknown-A"                     ,
-      45000                         ,
-      22000                         ,
-      85000                         ,
-          2.05                      ,
-    "Broad distribution PMMA-like"  ,
-    "Unknown-B"                     ,
-     125000                         ,
-      95000                         ,
-     165000                         ,
-          1.32                      ,
-    "Medium dispersity PS-like"     ,
-    "Unknown-C"                     ,
-      82000                         ,
-      75000                         ,
-      92000                         ,
-          1.09                      ,
-    "Narrow distribution reference" ,
-    "Unknown-Bimodal"               ,
-    NA                              ,
-    NA                              ,
-    NA                              ,
-    NA                              ,
-    "Bimodal mixture (50K + 200K)"  ,
-    "Unknown-HMW"                   ,
-    1500000                         ,
-    1200000                         ,
-    1900000                         ,
-          1.25                      ,
-    "Very high MW with aggregates"  ,
-    "Unknown-LMW"                   ,
-       3500                         ,
-       2800                         ,
-       4500                         ,
-          1.25                      ,
-    "Low MW oligomer region"
+  # Each sample is one or more log-normal components. `fraction` is by mass.
+  # The main component of Unknown-HMW gives the whole sample an Mw of 1,500,000
+  # and an Mn of 1,200,000.
+  components <- tribble(
+    ~sample_id        , ~mw     , ~mn     , ~fraction ,
+    "Unknown-A"       ,   45000 ,   22000 , 1         ,
+    "Unknown-B"       ,  125000 ,   95000 , 1         ,
+    "Unknown-C"       ,   82000 ,   75000 , 1         ,
+    "Unknown-Bimodal" ,   50000 ,   43500 , 0.4       ,
+    "Unknown-Bimodal" ,  200000 ,  167000 , 0.6       ,
+    "Unknown-HMW"     , 1315789 , 1157360 , 0.95      ,
+    "Unknown-HMW"     , 5000000 , 4000000 , 0.05      ,
+    "Unknown-LMW"     ,    3500 ,    2800 , 1
   )
 
+  # The moments follow from the components. For one component, Mz = Mw^2 / Mn.
+  unknowns <- components |>
+    summarize(
+      true_mz = sum(fraction * mw^2 * mw / mn) / sum(fraction * mw),
+      true_mw = sum(fraction * mw),
+      true_mn = 1 / sum(fraction / mn),
+      .by = sample_id
+    ) |>
+    mutate(
+      true_dispersity = round(true_mw / true_mn, 2),
+      across(c(true_mw, true_mn, true_mz), round),
+      description = c(
+        "Broad distribution PMMA-like",
+        "Medium dispersity PS-like",
+        "Narrow distribution reference",
+        "Bimodal mixture (50K + 200K)",
+        "Very high MW with aggregates",
+        "Low MW oligomer region"
+      )
+    )
+
   generate_unknown_chrom <- function(unk_row) {
-    if (unk_row$sample_id == "Unknown-Bimodal") {
-      # Bimodal: two peaks at 50K and 200K
-      peak1 <- generate_peak(
-        time_points,
-        mw_to_time(50000),
-        1.15,
-        intensity = 80
-      )
-      peak2 <- generate_peak(
-        time_points,
-        mw_to_time(200000),
-        1.2,
-        intensity = 120
-      )
-      ri_signal <- peak1 + peak2
-    } else if (unk_row$sample_id == "Unknown-HMW") {
-      # High MW with aggregate shoulder
-      main_peak <- generate_peak(
-        time_points,
-        mw_to_time(unk_row$true_mw),
-        unk_row$true_dispersity,
-        intensity = 100
-      )
-      # Small aggregate peak at higher MW (earlier elution)
-      agg_peak <- generate_peak(
-        time_points,
-        mw_to_time(5000000),
-        1.3,
-        intensity = 8
-      )
-      ri_signal <- main_peak + agg_peak
-    } else {
-      ri_signal <- generate_peak(
-        time_points,
-        mw_to_time(unk_row$true_mw),
-        unk_row$true_dispersity,
-        intensity = 120 + runif(1, -30, 30)
-      )
-    }
+    parts <- components[components$sample_id == unk_row$sample_id, ]
+    profile <- elution_profile(
+      time_points,
+      mw = parts$mw,
+      dispersity = parts$mw / parts$mn,
+      fraction = parts$fraction
+    )
+    ri_signal <- scale_to(profile$concentration, 120 + runif(1, -30, 30))
 
     # More variable baselines for unknowns (real lab conditions)
     ri_signal <- add_baseline(
@@ -389,15 +329,14 @@ generate_raw_multidetector <- function() {
   )
 
   generate_multidet_chrom <- function(smp_row) {
-    peak_time <- mw_to_time(smp_row$mw)
+    profile <- elution_profile(time_points, smp_row$mw, smp_row$dispersity)
 
     # RI signal (reference detector)
-    conc_profile <- generate_peak(
-      time_points,
-      peak_time,
-      smp_row$dispersity,
-      intensity = 200 * smp_row$dn_dc
-    )
+    height <- 200 * smp_row$dn_dc
+    conc_profile <- scale_to(profile$concentration, height)
+    scattering_profile <- profile$scattering /
+      max(profile$concentration) *
+      height
 
     ri_signal <- conc_profile
     ri_signal <- add_baseline(
@@ -420,8 +359,9 @@ generate_raw_multidetector <- function() {
     uv_signal <- add_noise(uv_signal, base_noise = 0.4)
 
     # MALS signal (AFTER RI in flow path - sees sample later)
-    # MALS scales with MW for absolute MW determination
-    mals_base <- conc_profile * (smp_row$mw / 50000) * smp_row$dn_dc
+    # It follows concentration times the MW in each slice. The gain puts the
+    # peaks at 40 to 140 mV, well above the drift.
+    mals_base <- scattering_profile / 5000 * smp_row$dn_dc
     mals_signal <- apply_delay(mals_base, time_points, delay_mals_time)
     mals_signal <- add_baseline(
       mals_signal,
@@ -438,9 +378,10 @@ generate_raw_multidetector <- function() {
     tibble(
       sample_id = smp_row$sample_id,
       time_min = round(time_points, 4),
-      ri_mv = round(pmax(ri_signal, 0), 3),
-      uv_au = round(pmax(uv_signal, 0) / 1000, 6), # AU units
-      mals_mv = round(pmax(mals_signal, 0), 3)
+      # Keep the readings below zero. Cutting them off would raise the baseline.
+      ri_mv = round(ri_signal, 3),
+      uv_au = round(uv_signal / 1000, 6), # AU units
+      mals_mv = round(mals_signal, 3)
     )
   }
 
