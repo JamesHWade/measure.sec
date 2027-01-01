@@ -127,7 +127,7 @@ print(cal)
 
 ### Use in a new recipe
 
-Pass the loaded calibration to `step_sec_conventional_cal()` to skip fitting:
+Pass the loaded calibration to `step_sec_conventional_cal()` to skip fitting. The curve and its standards come from the file. You can still set `extrapolation`, `output_col` and `log_output` for the new samples. The saved values apply to any you leave out.
 
 ```{r reuse-calibration}
 # Use another synthetic PS trace from the packaged dataset.

@@ -17,9 +17,9 @@
 #'   - `location` (or `time`, `volume`, `retention`): Elution position
 #'   - `log_mw` (or `mw`): Molecular weight (will be log-transformed if `mw`)
 #'   Required unless `calibration` is provided.
-#' @param calibration A pre-loaded calibration object from
-#'   [load_sec_calibration()]. When provided, skips fitting and uses the saved
-#'   calibration directly. Takes precedence over `standards`.
+#' @param calibration A calibration object from [load_sec_calibration()]. The
+#'   step then uses the saved curve and fits nothing. See *Reusing a saved
+#'   calibration*.
 #' @param fit_type Type of fit for the calibration curve:
 #'   - `"cubic"` (default): Third-order polynomial
 #'   - `"quadratic"`: Second-order polynomial
@@ -69,6 +69,18 @@
 #' The `tidy()` method returns calibration coefficients and R-squared values
 #' for assessing fit quality. R² > 0.999 is typical for good calibrations.
 #'
+#' @section Reusing a saved calibration:
+#' With `calibration`, the curve, its range and its standards come from the saved
+#' calibration.
+#'
+#' `extrapolation`, `output_col` and `log_output` describe what to do with the new
+#' samples. A value in the call is used. Without one, the step uses the value that
+#' was saved.
+#'
+#' `fit_type` and `standards` describe the curve, which is not fitted again. Leave
+#' them out. The step stops with an error if either one disagrees with the saved
+#' calibration.
+#'
 #' @family sec-calibration
 #' @export
 #'
@@ -110,6 +122,13 @@ step_sec_conventional_cal <- function(
   skip = FALSE,
   id = recipes::rand_id("sec_conventional_cal")
 ) {
+  # `missing()` is reliable only until an argument is changed
+  given <- list(
+    fit_type = !missing(fit_type),
+    extrapolation = !missing(extrapolation),
+    output_col = !missing(output_col),
+    log_output = !missing(log_output)
+  )
   fit_type <- match.arg(fit_type)
   extrapolation <- match.arg(extrapolation)
 
@@ -123,12 +142,25 @@ step_sec_conventional_cal <- function(
         )
       )
     }
-    # Use settings from calibration object
+    # The curve is already fitted, so nothing in the call can change it
+    .check_matches_calibration(
+      calibration,
+      fit_type = if (given$fit_type) fit_type,
+      standards = standards
+    )
     fit_type <- calibration$fit_type
-    extrapolation <- calibration$extrapolation
-    output_col <- calibration$output_col
-    log_output <- calibration$log_output
     standards <- calibration$standards
+
+    # A setting for the new samples comes from the call when it is given there
+    if (!given$extrapolation) {
+      extrapolation <- calibration$extrapolation
+    }
+    if (!given$output_col) {
+      output_col <- calibration$output_col
+    }
+    if (!given$log_output) {
+      log_output <- calibration$log_output
+    }
   } else if (is.null(standards)) {
     cli::cli_abort(
       c(
@@ -164,6 +196,67 @@ step_sec_conventional_cal <- function(
       id = id
     )
   )
+}
+
+#' Stop when the call describes a different curve from the saved calibration
+#'
+#' @param fit_type,standards Values from the call, or `NULL` when not given.
+#' @noRd
+.check_matches_calibration <- function(
+  calibration,
+  fit_type = NULL,
+  standards = NULL,
+  call = rlang::caller_env()
+) {
+  if (!is.null(fit_type) && !identical(fit_type, calibration$fit_type)) {
+    cli::cli_abort(
+      c(
+        "{.arg fit_type} does not match the saved calibration.",
+        "x" = "The call asks for {.val {fit_type}}. The saved curve is {.val {calibration$fit_type}}.",
+        "i" = "Leave out {.arg fit_type} to use the saved curve, or leave out {.arg calibration} to fit a new one."
+      ),
+      call = call
+    )
+  }
+
+  if (is.null(standards)) {
+    return(invisible(TRUE))
+  }
+  if (!is.data.frame(standards)) {
+    cli::cli_abort("{.arg standards} must be a data frame.", call = call)
+  }
+  .validate_standards_columns(standards)
+  if (!.same_standards(standards, calibration$standards)) {
+    cli::cli_abort(
+      c(
+        "{.arg standards} do not match the saved calibration.",
+        "i" = "Leave out {.arg standards} to use the saved curve, or leave out {.arg calibration} to fit a new one."
+      ),
+      call = call
+    )
+  }
+
+  invisible(TRUE)
+}
+
+#' Do two sets of standards give the same calibration points?
+#'
+#' Row order, names and the choice between `mw` and `log_mw` do not matter. A YAML
+#' file keeps seven digits, so points that agree to that precision are the same.
+#' @noRd
+.same_standards <- function(x, y) {
+  points <- function(standards) {
+    location <- standards[[.get_location_col(standards)]]
+    log_mw <- .get_log_mw(standards)
+    sorted <- order(location, log_mw)
+    list(location = location[sorted], log_mw = log_mw[sorted])
+  }
+  x <- points(x)
+  y <- points(y)
+  same <- function(a, b) {
+    length(a) == length(b) && isTRUE(all(abs(a - b) <= 1e-6 * abs(b)))
+  }
+  same(x$location, y$location) && same(x$log_mw, y$log_mw)
 }
 
 #' Validate standards data frame has required columns
