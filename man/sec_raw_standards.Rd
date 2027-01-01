@@ -26,14 +26,18 @@ Synthetic SEC chromatograms of polystyrene narrow standards with noise,
 baseline drift and injection artifacts for tutorial examples.
 }
 \details{
+Each trace is made from the \code{mp} and \code{dispersity} listed beside it. The mass
+distribution is log-normal in molecular weight, with its maximum at \code{mp}, and
+elutes along the cubic calibration of \code{\link{sec_ps_standards}}. Gaussian
+broadening has a standard deviation of 0.1 min. The flow rate is 1 mL/min.
+
 The simulated signals have not been processed. They include:
 
 \strong{Simulated Signal Features:}
 \itemize{
-\item Gaussian noise on detector signal
-\item Slow baseline drift from temperature fluctuations
+\item Gaussian noise of 0.8 mV plus 2\\% of the signal
+\item Baseline drift of 1 to 2 mV along a curve, from temperature fluctuations
 \item Injection artifacts at start of run
-\item Peak tailing typical of SEC columns
 }
 
 \strong{Standards Included:}

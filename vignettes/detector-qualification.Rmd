@@ -319,11 +319,11 @@ its value from the source at *t − Δ*. To align that target, the recipe reads
 it at *t + Δ*. Divide the signed volume in mL by the flow in mL/min to obtain Δ.
 
 `sec_triple_detect` follows the same convention, with UV 0.05 mL before RI and
-MALS 0.15 mL after RI. Its MALS signal also depends on the molecular weight in
-each slice, so in a broad sample the MALS maximum comes earlier than the delay
-alone would put it. Both datasets include noise. For these reasons the distance
-between two maxima need not equal the declared delay. The [triple-detection tutorial](tutorial-triple-detection.html)
-shows the distinction on a recorded synthetic run.
+MALS 0.15 mL after RI. In both datasets the MALS signal also depends on the
+molecular weight in each slice, so its maximum comes earlier than the delay alone
+would put it, and both include noise. The distance between two maxima therefore
+need not equal the declared delay. The [triple-detection tutorial](tutorial-triple-detection.html)
+shows this on a narrow standard.
 
 ## Index shifting and interpolation
 

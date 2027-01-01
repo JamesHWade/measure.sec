@@ -9,7 +9,7 @@ A tibble with approximately 65,000 rows and 8 columns:
 \describe{
 \item{sample_id}{Character. Sample identifier}
 \item{description}{Character. Sample description and type}
-\item{true_mw}{Numeric. Assigned weight-average MW in Da (NA for bimodal)}
+\item{true_mw}{Numeric. Assigned weight-average MW in Da}
 \item{true_mn}{Numeric. Assigned number-average MW in Da}
 \item{true_mz}{Numeric. Assigned z-average MW in Da}
 \item{true_dispersity}{Numeric. Assigned dispersity}
@@ -28,18 +28,22 @@ Synthetic SEC chromatograms with assigned molecular weights, including
 bimodal distributions and high molecular weight shoulders.
 }
 \details{
-For non-bimodal samples, \code{true_mw} sets the main peak position and
-\code{true_dispersity} sets its width. The generator attaches \code{true_mn} and
-\code{true_mz} as metadata; it does not constrain the signal to integrate to
-those moments. The bimodal sample has no assigned whole-sample moments.
+Each trace is made from the averages listed beside it, along the same
+calibration and with the same broadening as \code{\link{sec_raw_standards}}.
+The baseline drifts by 1 to 3 mV along a curve. Use
+\code{\link{step_sec_baseline}} with \code{method = "rf"} to follow it. Mn and
+Mw then agree with the assigned values within 2\\% for the samples that elute
+between the standards.
 
 \strong{Sample Types:}
 \itemize{
 \item \strong{Unknown-A}: Broad distribution (dispersity ~2.0)
 \item \strong{Unknown-B}: Medium dispersity (~1.3)
 \item \strong{Unknown-C}: Narrow distribution (~1.1)
-\item \strong{Unknown-Bimodal}: Two-peak mixture (50K + 200K)
-\item \strong{Unknown-HMW}: Very high MW (~1.5M) with aggregate shoulder
+\item \strong{Unknown-Bimodal}: Mixture of 40\\% by mass with Mw 50K and 60\\%
+with Mw 200K
+\item \strong{Unknown-HMW}: Very high MW (1.5M) with 5\\% aggregates of 5M. It
+elutes mostly before the largest standard in \code{\link{sec_raw_standards}}
 \item \strong{Unknown-LMW}: Low MW oligomers (~3.5K)
 }
 

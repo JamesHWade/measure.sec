@@ -36,11 +36,14 @@ suppressPackageStartupMessages({
 # Evaluate only definitions needed for Dataset 1. In particular, do not source
 # the generator: its final expressions overwrite the shipped .rda files.
 generator <- new.env(parent = globalenv())
+# The profile code reads package data from the repository root.
+old_wd <- setwd(repo)
+source(file.path("data-raw", "elution-profile.R"), local = generator)
+setwd(old_wd)
 allowed <- c(
   "flow_rate",
   "time_step",
-  "mw_to_time",
-  "generate_peak",
+  "scale_to",
   "add_baseline",
   "add_noise",
   "generate_raw_ps_standards"
@@ -67,14 +70,14 @@ if (length(missing_definitions) > 0L) {
 # Capture the signal at each generator stage while preserving every numerical
 # operation. The wrappers live in the generator's environment, so the
 # generator's internal function resolves them just as it would the originals.
-original_peak <- generator$generate_peak
+original_shape <- generator$scale_to
 original_baseline <- generator$add_baseline
 original_noise <- generator$add_noise
 stage <- new.env(parent = emptyenv())
 stage$records <- list()
 stage$current <- NULL
-generator$generate_peak <- function(...) {
-  value <- original_peak(...)
+generator$scale_to <- function(...) {
+  value <- original_shape(...)
   stage$current <- list(shape = value)
   value
 }
@@ -128,7 +131,19 @@ baseline_from_edges <- function(
       (right_center - left_center)
 }
 
-peak_time <- function(time, signal) time[[which.max(signal)]]
+# The highest reading depends on the noise. The center of the upper half of the
+# peak does not.
+highest_reading <- function(time, signal) time[[which.max(signal)]]
+peak_center <- function(time, signal) {
+  top <- signal > max(signal) / 2
+  sum(time[top] * signal[top]) / sum(signal[top])
+}
+
+# Time at which the generator's calibration gives a molecular weight.
+mp_to_time <- function(mp) {
+  time <- seq(5, 25, by = 0.001)
+  stats::approx(generator$time_to_log_mw(time), time, log10(mp))$y
+}
 fit_summary <- function(name, time) {
   ordered <- order(summary_data$mp_Da)
   x <- time[ordered]
@@ -169,11 +184,12 @@ records <- lapply(seq_along(standard_names), function(index) {
     n_points = length(time),
     time_min = min(time),
     time_max = max(time),
-    nominal_peak_min = generator$mw_to_time(data$mp[[1L]]),
-    shape_peak_min = peak_time(time, capture$shape),
-    drift_peak_min = peak_time(time, capture$drift),
-    recorded_peak_min = peak_time(time, data$ri_mv),
-    corrected_peak_min = peak_time(time, corrected),
+    nominal_peak_min = mp_to_time(data$mp[[1L]]),
+    shape_peak_min = peak_center(time, capture$shape),
+    drift_peak_min = peak_center(time, capture$drift),
+    highest_reading_min = highest_reading(time, data$ri_mv),
+    recorded_peak_min = peak_center(time, data$ri_mv),
+    corrected_peak_min = peak_center(time, corrected),
     shape_right_edge_fraction = mean(capture$shape[right_edge]) /
       max(capture$shape),
     drift_right_edge_fraction = mean(capture$drift[right_edge]) /
@@ -190,6 +206,7 @@ stage_times <- list(
   nominal = summary_data$nominal_peak_min,
   shape = summary_data$shape_peak_min,
   drift = summary_data$drift_peak_min,
+  highest_reading = summary_data$highest_reading_min,
   recorded = summary_data$recorded_peak_min,
   corrected = summary_data$corrected_peak_min
 )
@@ -198,18 +215,20 @@ fits <- do.call(
   Map(fit_summary, names(stage_times), stage_times)
 )
 
-# The qualification is intentionally strict about the fixture's declared
-# behavior. Noiseless generator stages must preserve the SEC direction; the
-# noisy shipped signal is measured and reported, not silently repaired.
+# The standards must elute in order at every stage and give a calibration that
+# falls over its whole range. Each peak must be where its molecular weight puts
+# it and must be back at the baseline by the end of the run. At 0.45 decades per
+# minute, 0.01 min is 1% in molecular weight.
 stopifnot(
   nrow(summary_data) == 12L,
   all(summary_data$finite_recorded == summary_data$n_points),
-  fits$adjacent_reversals[fits$stage == "nominal"] == 0,
-  fits$adjacent_reversals[fits$stage == "shape"] == 0,
-  fits$adjacent_reversals[fits$stage == "drift"] == 0,
+  all(fits$adjacent_reversals == 0),
+  all(fits$increasing_fit_intervals_of_199 == 0),
+  all(
+    abs(summary_data$corrected_peak_min - summary_data$nominal_peak_min) < 0.01
+  ),
   all(summary_data$noise_sd_mV > 0),
-  all(summary_data$shape_right_edge_fraction > 0),
-  all(summary_data$shape_right_edge_fraction < 1)
+  all(summary_data$shape_right_edge_fraction < 1e-6)
 )
 
 write.csv(
