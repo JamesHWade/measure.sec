@@ -14,6 +14,9 @@ library(purrr)
 
 set.seed(42)
 
+# Defines `elution_profile()` for the polymer datasets.
+source(file.path("data-raw", "elution-profile.R"), local = TRUE)
+
 # =============================================================================
 # Common Helper Functions
 # =============================================================================
@@ -112,11 +115,14 @@ ext_styrene <- 1.5
 ext_acrylate <- 0.02
 
 generate_copolymer_chrom <- function(sample, time_points) {
-  peak_time <- mw_to_time(sample$mw)
-  width <- 0.25 + 0.1 * (sample$dispersity - 1)
-
-  # Concentration profile
-  conc <- generate_peak(time_points, peak_time, width, intensity = 1)
+  # Every copolymer elutes where polystyrene of the same MW does, and has the
+  # same composition at every MW. The maximum concentration is 1.
+  conc <- elution_profile(
+    time_points,
+    sample$mw,
+    sample$dispersity
+  )$concentration
+  conc <- conc / max(conc)
 
   # Calculate composite properties
   f_sty <- sample$styrene_fraction
@@ -132,7 +138,6 @@ generate_copolymer_chrom <- function(sample, time_points) {
     time = time_points
   )
   ri_signal <- add_noise(ri_signal, 0.003)
-  ri_signal <- pmax(ri_signal, 0)
 
   # UV signal at 254 nm (styrene-selective)
   uv_signal <- conc * ext_mix
@@ -143,7 +148,6 @@ generate_copolymer_chrom <- function(sample, time_points) {
     time = time_points
   )
   uv_signal <- add_noise(uv_signal, 0.004)
-  uv_signal <- pmax(uv_signal, 0)
 
   tibble(
     sample_id = sample$sample_id,
@@ -372,20 +376,29 @@ branched_samples <- tribble(
 # dn/dc for polyethylene (common for branching studies)
 dndc_pe <- 0.104
 
+# The samples have no measured dispersity. They all use this one.
+dispersity_branched <- 1.5
+
+# Mark-Houwink exponent of the linear samples, about 0.68.
+mh_exponent <- branched_samples |>
+  filter(topology == "linear") |>
+  lm(formula = log(intrinsic_visc) ~ log(mw)) |>
+  coef() |>
+  pluck("log(mw)")
+
 generate_branched_chrom <- function(sample, time_points) {
-  # Branched polymers elute LATER than linear at same MW
-  # (smaller hydrodynamic volume)
-  base_time <- mw_to_time(sample$mw)
-
-  # Shift based on branching (g' = branching index)
-  # More branching = later elution
-  time_shift <- -0.5 * log(sample$branching_index)
-  peak_time <- base_time + time_shift
-
-  width <- 0.30 # Moderate dispersity
-
-  # Concentration profile
-  conc <- generate_peak(time_points, peak_time, width, intensity = 1)
+  # Linear samples elute where polystyrene of the same MW does. Branched ones
+  # have a smaller hydrodynamic volume, so they elute later. The maximum
+  # concentration is 1.
+  profile <- elution_profile(
+    time_points,
+    sample$mw,
+    dispersity_branched,
+    branching_index = sample$branching_index,
+    mh_exponent = mh_exponent
+  )
+  height <- max(profile$concentration)
+  conc <- profile$concentration / height
 
   # RI signal
   ri_signal <- conc * dndc_pe
@@ -396,10 +409,14 @@ generate_branched_chrom <- function(sample, time_points) {
     time = time_points
   )
   ri_signal <- add_noise(ri_signal, 0.002)
-  ri_signal <- pmax(ri_signal, 0)
 
-  # Viscometer signal (proportional to intrinsic viscosity * concentration)
-  visc_signal <- conc * sample$intrinsic_visc / 100
+  # Viscometer signal: proportional to concentration * intrinsic viscosity. The
+  # mass average over the sample is the listed value.
+  visc_signal <- profile$viscosity /
+    sum(profile$viscosity) *
+    sum(conc) *
+    sample$intrinsic_visc /
+    100
   visc_signal <- add_baseline(
     visc_signal,
     offset = 0.001,
@@ -407,10 +424,10 @@ generate_branched_chrom <- function(sample, time_points) {
     time = time_points
   )
   visc_signal <- add_noise(visc_signal, 0.003)
-  visc_signal <- pmax(visc_signal, 0)
 
-  # MALS signal (same MW gives same light scattering)
-  mals_signal <- conc * (sample$mw / 100000) * dndc_pe^2
+  # MALS signal: proportional to concentration * MW * (dn/dc)^2, using the MW in
+  # each slice.
+  mals_signal <- profile$scattering / height / 100000 * dndc_pe^2
   mals_signal <- add_baseline(
     mals_signal,
     offset = 0.0002,
@@ -418,7 +435,6 @@ generate_branched_chrom <- function(sample, time_points) {
     time = time_points
   )
   mals_signal <- add_noise(mals_signal, 0.004)
-  mals_signal <- pmax(mals_signal, 0)
 
   tibble(
     sample_id = sample$sample_id,

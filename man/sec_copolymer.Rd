@@ -36,11 +36,15 @@ The dataset includes 6 samples spanning the full composition range:
 \item Pure polystyrene (100\% styrene) - strong UV absorption
 }
 
+Each sample elutes where polystyrene of the same molecular weight does, so a
+calibration on \code{sec_ps_standards} gives Mn and Mw within 2\% of \code{mw} and
+\code{dispersity}.
+
 \strong{UV/RI Ratio Analysis:}
 The UV signal at 254 nm is selective for styrene units, while the RI signal
-responds to total mass. The UV/RI ratio across the chromatogram reveals
-composition as a function of molecular weight, enabling detection of
-compositional drift.
+responds to both components. In a real copolymer, the UV/RI ratio across the
+chromatogram can show composition drifting with molecular weight. Each sample
+here has one composition throughout, so its ratio is flat apart from noise.
 
 \strong{Typical Workflow:}
 \enumerate{
