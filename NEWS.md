@@ -92,6 +92,14 @@
   curve types: its optimizer could stop early, and its cumulative curve was
   shifted by half a data point (#142).
 
+* `step_sec_broad_standard()` can no longer fit a line that rises with elution
+  volume. A symmetric standard gives the same Mn and Mw either way, so nothing
+  showed the error. With `method = "integral"`, development versions since #164
+  reversed the line for most standards with a dispersity below about 1.5.
+  Quadratic fits could also reverse before that. The `"hamielec"` fit no longer
+  stops early at a wrong line, which happened in a few simulated standards
+  (#176).
+
 * The Mark-Houwink constants and intrinsic viscosities of the bundled standards
   are in dL/g. The documentation said mL/g. `plot_sec_conformation()` now labels
   viscosity with the unit of the data instead of always mL/g.
