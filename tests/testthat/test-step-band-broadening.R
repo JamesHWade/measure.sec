@@ -306,10 +306,9 @@ test_that("Tung's correction removes the set share of the variance", {
     volume <- seq(0, 20, by = spacing)
     for (damping in c(1, 0.5)) {
       for (iterations in c(1, 2, 5, 20)) {
-        corrected <- .tung_correction(
+        corrected <- .remove_broadening(
           broadened_peak(volume),
-          sigma = 0.3,
-          dx = spacing,
+          .broadening_kernel(sigma = 0.3, dx = spacing),
           iterations = iterations,
           damping = damping
         )
@@ -327,10 +326,9 @@ test_that("further passes of Tung's method approach the true peak", {
   volume <- seq(0, 20, by = 0.01)
   truth <- dnorm(volume, mean = 10, sd = 0.8)
   largest_error <- function(iterations) {
-    corrected <- .tung_correction(
+    corrected <- .remove_broadening(
       broadened_peak(volume),
-      sigma = 0.3,
-      dx = 0.01,
+      .broadening_kernel(sigma = 0.3, dx = 0.01),
       iterations = iterations,
       damping = 1
     )
@@ -345,7 +343,173 @@ test_that("further passes of Tung's method approach the true peak", {
 })
 
 test_that("broadening leaves a constant offset alone", {
-  expect_equal(.gaussian_broaden(rep(2, 50), sigma = 0.3, dx = 0.1), rep(2, 50))
+  for (tau in list(NULL, 0.2)) {
+    kernel <- .broadening_kernel(sigma = 0.3, dx = 0.1, tau = tau)
+    expect_equal(.broaden(rep(2, 50), kernel), rep(2, 50))
+  }
+})
+
+test_that("the spreading function keeps its variance when readings are sparse", {
+  for (spacing in c(0.01, 0.1, 0.2, 1)) {
+    kernel <- .broadening_kernel(sigma = 0.1, dx = spacing)
+    half <- (length(kernel) - 1) / 2
+    expect_equal(
+      sum(kernel * (seq(-half, half) * spacing)^2),
+      0.01,
+      tolerance = 1e-5
+    )
+  }
+})
+
+# -- Known-answer tests for the EMG method -------------------------------------
+
+# Closed form of a Gaussian convolved with an exponential tail
+emg_peak <- function(volume, mean, sd, tau) {
+  exp(sd^2 / (2 * tau^2) - (volume - mean) / tau) *
+    stats::pnorm((volume - mean) / sd - sd / tau) /
+    tau
+}
+
+test_that("broadening with a tail gives the closed-form EMG peak", {
+  volume <- seq(0, 30, by = 0.01)
+  for (tau in c(0.05, 0.2, 0.5)) {
+    broadened <- .broaden(
+      dnorm(volume, mean = 12, sd = 0.6),
+      .broadening_kernel(sigma = 0.2, dx = 0.01, tau = tau)
+    )
+    expected <- emg_peak(volume, mean = 12, sd = sqrt(0.4), tau = tau)
+    expect_lt(max(abs(broadened - expected)) / max(expected), 1e-4)
+  }
+})
+
+test_that("one full EMG pass removes the shift and the variance of the tail", {
+  for (spacing in c(0.01, 0.05)) {
+    volume <- seq(0, 40, by = spacing)
+    # Variances add: 0.36 for the peak, 0.01 for sigma and tau^2 for the tail
+    for (tau in c(0.05, 0.2)) {
+      corrected <- .remove_broadening(
+        emg_peak(volume, mean = 15, sd = sqrt(0.37), tau = tau),
+        .broadening_kernel(sigma = 0.1, dx = spacing, tau = tau),
+        iterations = 1,
+        damping = 1,
+        shifted = TRUE
+      )
+      center <- sum(volume * corrected) / sum(corrected)
+      expect_equal(center, 15, tolerance = 2e-4)
+      expect_equal(peak_variance(volume, corrected), 0.36, tolerance = 2e-3)
+    }
+  }
+})
+
+test_that("further passes of the EMG method approach the true peak", {
+  volume <- seq(8, 24, by = 0.01)
+  truth <- dnorm(volume, mean = 15, sd = 0.6)
+  data <- tibble::tibble(sample_id = "tailed")
+  data$ri <- measure::new_measure_list(list(measure::new_measure_tbl(
+    location = volume,
+    value = emg_peak(volume, mean = 15, sd = sqrt(0.37), tau = 0.2)
+  )))
+  largest_error <- function(iterations) {
+    corrected <- recipes::recipe(~., data = data) |>
+      step_sec_band_broadening(
+        method = "emg",
+        sigma = 0.1,
+        tau = 0.2,
+        iterations = iterations,
+        damping = 1
+      ) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+    max(abs(corrected$ri[[1]]$value - truth)) / max(truth)
+  }
+
+  # Tailing moves the peak and lowers it, by 21% of its height here
+  errors <- vapply(c(1, 2, 5), largest_error, numeric(1))
+
+  expect_true(all(diff(errors) < 0))
+  expect_lt(errors[3], 0.005)
+})
+
+# -- Noise ---------------------------------------------------------------------
+
+test_that("correction keeps detector noise small", {
+  volume <- seq(10, 20, by = 0.01)
+  baseline <- volume < 12
+  peak <- dnorm(volume, mean = 15, sd = 0.6)
+  set.seed(1)
+  noisy <- peak + rnorm(length(volume), sd = 1e-3 * max(peak))
+  correct <- function(signal, method, sigma) {
+    data <- tibble::tibble(sample_id = "noisy")
+    data$ri <- measure::new_measure_list(list(
+      measure::new_measure_tbl(location = volume, value = signal)
+    ))
+    corrected <- recipes::recipe(~., data = data) |>
+      step_sec_band_broadening(
+        method = method,
+        sigma = sigma,
+        tau = if (method == "emg") 0.05
+      ) |>
+      recipes::prep() |>
+      recipes::bake(new_data = NULL)
+    corrected$ri[[1]]$value
+  }
+
+  for (method in c("tung", "emg")) {
+    for (sigma in c(0.1, 0.3)) {
+      expect_no_warning(corrected <- correct(noisy, method, sigma))
+      expect_lt(max(corrected[baseline]), 0.01 * max(peak))
+      expect_equal(
+        max(corrected),
+        max(correct(peak, method, sigma)),
+        tolerance = 0.01
+      )
+    }
+  }
+})
+
+test_that("noise growth is limited by the passes and damping", {
+  set.seed(1)
+  noise <- rnorm(5000)
+  for (tau in list(NULL, 0.2)) {
+    kernel <- .broadening_kernel(sigma = 0.1, dx = 0.01, tau = tau)
+    for (iterations in c(1, 3, 10)) {
+      for (damping in c(0.5, 1)) {
+        tailed <- !is.null(tau)
+        corrected <- .remove_broadening(
+          noise,
+          kernel,
+          iterations,
+          damping,
+          shifted = tailed
+        )
+        limit <- 1 + damping * (iterations + if (tailed) 1 else 0.5)
+        expect_lt(sd(corrected) / sd(noise), limit)
+      }
+    }
+  }
+})
+
+test_that("a missing reading stays one missing reading", {
+  volume <- seq(10, 20, by = 0.01)
+  peak <- dnorm(volume, mean = 15, sd = 0.6)
+  correct <- function(signal, tau) {
+    .apply_band_broadening_correction(
+      location = volume,
+      value = signal,
+      sigma = 0.1,
+      tau = tau,
+      method = if (is.null(tau)) "tung" else "emg",
+      iterations = 2,
+      damping = 1
+    )
+  }
+  gap <- replace(peak, 480, NA)
+
+  for (tau in list(NULL, 0.05)) {
+    corrected <- correct(gap, tau)
+    expect_equal(which(is.na(corrected)), 480)
+    expect_equal(corrected[-480], correct(peak, tau)[-480], tolerance = 1e-3)
+  }
 })
 
 test_that("default damping depends on the correction that runs", {
@@ -528,20 +692,23 @@ test_that("clipping is reported by area, not by number of points", {
     recipes::bake(prepped, new_data = NULL)$ri[[1]]$value
   }
 
-  # Most points of an exact peak sit in tails that fall just below zero
-  expect_no_warning(corrected <- correct(peak_data$broadened))
-  expect_gt(mean(corrected == 0), 0.5)
-
-  # Noise of 1% of the peak height leaves real area below zero. Clipping it adds
-  # that much to the total.
   set.seed(1)
-  noisy <- peak_data$broadened +
-    rnorm(200, sd = 0.01 * max(peak_data$broadened))
+  noise <- rnorm(200, sd = max(peak_data$broadened))
+
+  # Noise of 0.01% of the peak height puts many points just below zero
+  expect_no_warning(
+    corrected <- correct(peak_data$broadened + 1e-4 * noise)
+  )
+  expect_gt(mean(corrected == 0), 0.3)
+
+  # Noise of 1% leaves real area below zero. Clipping it adds that much to the
+  # total.
+  noisy <- peak_data$broadened + 0.01 * noise
   expect_warning(
     corrected <- correct(noisy),
-    "Clipped negative values equal to 19% of the peak area"
+    "Clipped negative values equal to 13% of the peak area"
   )
-  expect_equal(sum(corrected) / sum(noisy), 1.19, tolerance = 0.005)
+  expect_equal(sum(corrected) / sum(noisy), 1.13, tolerance = 0.005)
 })
 
 test_that("step_sec_band_broadening handles short chromatograms gracefully", {

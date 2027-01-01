@@ -41,9 +41,8 @@ minutes or mL). If \code{NULL}, must provide \code{calibration_peak}.}
 \item{tau}{Exponential time constant for EMG method. If \code{NULL} with EMG
 method, estimated from \code{calibration_peak}.}
 
-\item{iterations}{Number of passes. Default is 1. Further passes of Tung's
-method remove the error left by the first one, and amplify noise. See
-Details.}
+\item{iterations}{Number of passes. Default is 1. Further passes remove the
+error left by the first one, and add noise. See Details.}
 
 \item{damping}{Fraction of the correction to apply in each pass, above 0 and
 up to 1. If \code{NULL} (default), uses 1 (the full correction) for Tung's method
@@ -80,15 +79,22 @@ This causes:
 \item Overestimated dispersity (Mw/Mn)
 }
 
-\strong{Tung's Method} (default):
-
 The observed chromatogram F(V) is related to the true distribution W(V) by:
 \deqn{F(V) = \int W(V') G(V - V') dV'}
 
-where G is a Gaussian spreading function with standard deviation sigma.
-Tung's linear correction keeps the first two terms of the expansion of this
-integral:
+where G is the spreading function.
+
+\strong{Tung's Method} (default):
+
+G is a Gaussian with standard deviation sigma. Tung's linear correction keeps
+the first two terms of the expansion of this integral:
 \deqn{W(V) \approx F(V) - \frac{\sigma^2}{2} \frac{d^2 F(V)}{dV^2}}
+
+A second derivative taken from neighboring readings is mostly noise. The step
+finds the same term by broadening the observed chromatogram again. With
+\eqn{D = F - G * F}, the part that broadening takes away, where \eqn{*} is
+convolution:
+\deqn{-\frac{\sigma^2}{2} \frac{d^2 F}{dV^2} \approx D + \frac{1}{2}(D - G * D)}
 
 This removes exactly \eqn{\sigma^2} from the peak variance. The peak shape is
 approximate, and the approximation is good when sigma is small compared with
@@ -97,15 +103,25 @@ the peak width.
 With \code{iterations > 1}, each further pass broadens the current estimate with G,
 compares it with the observed chromatogram and adds the difference. The
 estimate then approaches the signal that G would broaden into the observed
-one, and the peak variance stays correct. Every pass also adds noise, so use
-the fewest that change the result. \code{damping} below 1 applies only part of the
-correction: after \code{n} passes, \code{1 - (1 - damping)^n} of the variance has been
-removed.
+one, and the peak variance stays correct. \code{damping} below 1 applies only part
+of the correction: after \code{n} passes, \code{1 - (1 - damping)^n} of the variance has
+been removed.
 
 \strong{EMG Method}:
 
-Models band broadening as convolution with an Exponentially Modified
-Gaussian, which better handles asymmetric peak shapes caused by tailing.
+G is an Exponentially Modified Gaussian, which also describes tailing. One pass
+with \code{damping = 1} moves the peak back by tau and removes
+\eqn{\sigma^2 + \tau^2} from its variance. It adds all of
+\eqn{D - G * D} instead of half, because a tail shifts the peak as well as
+widening it. Further passes work as they do for Tung's method. The default
+\code{damping} of 0.5 and a single pass remove half of the shift.
+
+\strong{Noise}:
+
+Every pass adds noise, so use the fewest that change the result. Noise grows at
+most \code{1 + damping * (iterations + 0.5)} times with Tung's method and
+\code{1 + damping * (iterations + 1)} times with the EMG method. With default
+settings that is 2.5 and 2 times.
 
 \strong{Sigma Determination}:
 
@@ -119,9 +135,6 @@ to calculate sigma from such a standard.
 \item Large corrections (> 50\% change in peak width) may indicate
 unreliable sigma or poor chromatographic conditions
 \item This step preserves the area under the curve (mass conservation)
-\item Tung's method uses a second derivative, which amplifies noise by about
-\code{1.2 * (sigma / spacing)^2} when neighbouring readings are independent.
-Smooth a noisy trace first
 }
 }
 \examples{

@@ -71,6 +71,18 @@
   volumes and unequal peak broadening from one narrow standard. New
   `step_sec_detector_broadening()` applies the last.
 
+* `step_sec_band_broadening()` no longer turns detector noise into large errors.
+  With `method = "emg"`, noise of 0.01% of the peak height on a baseline centered
+  on zero made the peak vanish next to spikes, without a warning. With
+  `method = "tung"`, noise of 0.1% could grow to 7% at `sigma = 0.1` and 63% at
+  `sigma = 0.3`. With default settings, noise now grows at most 2.5 times.
+  Without noise, results of Tung's method change by less than 0.1% of the peak
+  height while sigma is below a third of the peak's standard deviation. Results
+  of the EMG method change more, by 3% to 4% when `tau` is a third of it. With
+  `damping = 1`, the EMG method now recovers the position and variance of the
+  true peak, and more `iterations` approach its shape. A missing reading no
+  longer removes its neighbors (#175).
+
 * `estimate_sigma()` says when it did not use the Gaussian fit. If the fit does
   not converge, it now returns the width at half maximum with a warning, and
   `method` is `"fwhm"`. It used to return the last trial value as a Gaussian
