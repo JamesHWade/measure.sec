@@ -155,13 +155,11 @@ positions and shapes. Its y-axis stops at 8% of the main peak, because
 the other species are too small to see at full height. The normalized
 signal is not an estimate of species percentage.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">main_peak</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">15.1</span>, <span class="fl">17.4</span><span class="op">)</span></span>
-<span></span>
+<code class="sourceCode R"><span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span></span>
 <span>  <span class="va">chromatograms</span>,</span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">elution_time</span>, y <span class="op">=</span> <span class="va">relative_uv</span>, colour <span class="op">=</span> <span class="va">sample_id</span><span class="op">)</span></span>
 <span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_vline</a></span><span class="op">(</span>xintercept <span class="op">=</span> <span class="va">main_peak</span>, linetype <span class="op">=</span> <span class="st">"dashed"</span>, colour <span class="op">=</span> <span class="st">"grey45"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span>linewidth <span class="op">=</span> <span class="fl">0.65</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_cartesian.html" class="external-link">coord_cartesian</a></span><span class="op">(</span>xlim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">22</span><span class="op">)</span>, ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0.08</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_colour_manual</a></span><span class="op">(</span></span>
@@ -174,11 +172,10 @@ signal is not an estimate of species percentage.</p>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu">theme_measure_sec</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="protein-sec_files/figure-html/chromatogram-comparison-1.png" class="r-plt" alt="Line chart of UV 280 nm signal normalized to each synthetic sample's own maximum, with the y-axis cut at 8 percent. Both traces run off the top at the main peak near 16 minutes. The mAb-Stressed-2 trace has clear smaller peaks near 12.4, 14.2 and 18.9 minutes. In mAb-Reference the same peaks are much smaller. Dashed vertical lines at 15.1 and 17.4 minutes stand on the baseline on either side of the main peak." width="672"><p class="caption">
+<img src="protein-sec_files/figure-html/chromatogram-comparison-1.png" class="r-plt" alt="Line chart of UV 280 nm signal normalized to each synthetic sample's own maximum, with the y-axis cut at 8 percent. Both traces run off the top at the main peak near 16 minutes. The mAb-Stressed-2 trace has clear smaller peaks near 12.4, 14.2 and 18.9 minutes. In mAb-Reference the same peaks are much smaller." width="672"><p class="caption">
 Synthetic UV 280 nm traces for the reference and heat-stressed samples,
 each divided by its own maximum signal. The y-axis stops at 8% of the
-main peak near 16 minutes. Dashed lines mark the limits used for the
-main peak below.
+main peak near 16 minutes.
 </p>
 </div>
 </div>
@@ -186,14 +183,14 @@ main peak below.
 <h2 id="area-based-aggregate-summary">Area-based aggregate summary<a class="anchor" aria-label="anchor" href="#area-based-aggregate-summary"></a>
 </h2>
 <p><code><a href="../reference/step_sec_aggregates.html">step_sec_aggregates()</a></code> divides the baseline-corrected
-signal into HMW, main-peak, and LMW regions. This example supplies the
-limits of the main peak, read from the baseline on either side of it in
-the chart above.</p>
-<p>Without limits, the step starts and ends the main peak where the
-signal falls to 5% of the peak’s height. The tails beyond those points
-then count as HMW and LMW area. For a symmetric peak that is about 0.7%
-of the main peak on each side, which matters when the aggregates are
-only 1% of the sample.</p>
+signal into HMW, main-peak, and LMW regions. It starts and ends the main
+peak where the signal reaches the baseline, or at the valley before the
+next peak. To choose the limits yourself, set <code>monomer_start</code>
+and <code>monomer_end</code>. The limits used for each sample are in
+<code>purity_main_start</code> and <code>purity_main_end</code>.</p>
+<p>An aggregate that only shows as a shoulder on the main peak has no
+valley, so it counts as monomer. The step warns when the base of the
+main peak is wide enough to hold one.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rec_aggregates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span></span>
 <span>  <span class="va">uv_280_signal</span> <span class="op">+</span> <span class="va">elution_time</span> <span class="op">~</span> <span class="va">sample_id</span>,</span>
@@ -208,9 +205,7 @@ only 1% of the sample.</p>
 <span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"uv"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_aggregates.html">step_sec_aggregates</a></span><span class="op">(</span></span>
 <span>    measures <span class="op">=</span> <span class="st">"uv"</span>,</span>
-<span>    monomer_start <span class="op">=</span> <span class="va">main_peak</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>,</span>
-<span>    monomer_end <span class="op">=</span> <span class="va">main_peak</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span>,</span>
-<span>    method <span class="op">=</span> <span class="st">"manual"</span></span>
+<span>    method <span class="op">=</span> <span class="st">"tallest"</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="va">result_aggregates</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_aggregates</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -261,7 +256,7 @@ only 1% of the sample.</p>
 <tr class="even">
 <td align="left">mAb-Stressed-1</td>
 <td align="right">5.0</td>
-<td align="right">94.1</td>
+<td align="right">94.0</td>
 <td align="right">1.0</td>
 <td align="right">5.0</td>
 <td align="right">94.0</td>
@@ -289,7 +284,7 @@ only 1% of the sample.</p>
 <td align="left">mAb-Freeze-Thaw</td>
 <td align="right">4.0</td>
 <td align="right">95.4</td>
-<td align="right">0.5</td>
+<td align="right">0.6</td>
 <td align="right">4.0</td>
 <td align="right">95.5</td>
 <td align="right">0.5</td>
@@ -321,8 +316,6 @@ molecular-weight distribution.</p>
 <span>  <span class="fu"><a href="../reference/step_sec_protein.html">step_sec_protein</a></span><span class="op">(</span></span>
 <span>    measures <span class="op">=</span> <span class="st">"uv"</span>,</span>
 <span>    type <span class="op">=</span> <span class="st">"native"</span>,</span>
-<span>    monomer_start <span class="op">=</span> <span class="va">main_peak</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>,</span>
-<span>    monomer_end <span class="op">=</span> <span class="va">main_peak</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span>,</span>
 <span>    baseline_method <span class="op">=</span> <span class="st">"linear"</span>,</span>
 <span>    include_oligomer <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span>  <span class="op">)</span></span>
@@ -335,11 +328,11 @@ molecular-weight distribution.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 5 × 4</span></span></span>
 <span><span class="co">#&gt;   sample_id       protein_hmws_pct protein_monomer_pct protein_lmws_pct</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>               <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> mAb-Reference               1.20                98.6            0.223</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> mAb-Reference               1.21                98.6            0.217</span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> mAb-Stressed-1              4.93                94.1            1.00 </span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> mAb-Stressed-2              9.95                88.0            2.02 </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> mAb-Aged                    3.42                96.1            0.500</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> mAb-Freeze-Thaw             3.99                95.4            0.589</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> mAb-Aged                    3.42                96.1            0.502</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> mAb-Freeze-Thaw             4.00                95.4            0.595</span></span></code></pre></div>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">protein_fraction_data</span> <span class="op">&lt;-</span> <span class="va">result_protein</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">protein_hmws_pct</span>, <span class="va">protein_monomer_pct</span>, <span class="va">protein_lmws_pct</span><span class="op">)</span> <span class="op">|&gt;</span></span>

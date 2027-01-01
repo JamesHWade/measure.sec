@@ -107,7 +107,8 @@ determined.</p></dd>
 
 <dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
 <dd><p>Method for peak boundary detection when <code>monomer_start</code> or
-<code>monomer_end</code> is <code>NULL</code>:</p><ul><li><p><code>"tallest"</code> (default): Uses the tallest peak as monomer</p></li>
+<code>monomer_end</code> is <code>NULL</code>:</p><ul><li><p><code>"tallest"</code> (default): Uses the tallest peak as monomer. See
+Details for where it puts the limits</p></li>
 <li><p><code>"manual"</code>: Requires explicit boundaries</p></li>
 </ul></dd>
 
@@ -179,6 +180,16 @@ $$\% LMWS = \frac{A_{LMWS}}{A_{total}} \times 100$$</p>
 <p>where A represents integrated peak areas. Baseline noise keeps its sign, so it
 cancels instead of adding area. Dips that stand out from the noise count as
 zero. A chromatogram without any area gives <code>NA</code> with a warning.</p>
+<p><strong>Automatic monomer limits:</strong>
+Going out from the top of the tallest peak, each limit is where the signal
+reaches the baseline, or the valley before the signal rises again. The baseline
+is 0.1% of the peak height, or the noise if that is higher.</p>
+<p>A species that only shows as a shoulder has no valley, so it counts as monomer.
+The step warns when the base of the peak is wider than one peak would be, which
+a shoulder or a slow tail can cause. It gives no warning when two species are so
+close that they look like one wide peak. A small species that touches the main
+peak can also count as monomer without a warning when it is close to the noise.
+Set <code>monomer_start</code> and <code>monomer_end</code> if you know where to divide them.</p>
 <p><strong>Regulatory Importance:</strong></p><ul><li><p>ICH Q6B requires aggregate content specification</p></li>
 <li><p>USP &lt;129&gt; provides guidance on aggregate testing</p></li>
 <li><p>Typical acceptance: HMWS &lt; 5%, Monomer &gt; 95%</p></li>

@@ -73,13 +73,11 @@ not an estimate of species percentage.
 
 ``` r
 
-main_peak <- c(15.1, 17.4)
 
 ggplot(
   chromatograms,
   aes(x = elution_time, y = relative_uv, colour = sample_id)
 ) +
-  geom_vline(xintercept = main_peak, linetype = "dashed", colour = "grey45") +
   geom_line(linewidth = 0.65) +
   coord_cartesian(xlim = c(10, 22), ylim = c(0, 0.08)) +
   scale_colour_manual(
@@ -97,27 +95,25 @@ ggplot(
 own maximum, with the y-axis cut at 8 percent. Both traces run off the
 top at the main peak near 16 minutes. The mAb-Stressed-2 trace has clear
 smaller peaks near 12.4, 14.2 and 18.9 minutes. In mAb-Reference the
-same peaks are much smaller. Dashed vertical lines at 15.1 and 17.4
-minutes stand on the baseline on either side of the main
-peak.](protein-sec_files/figure-html/chromatogram-comparison-1.png)
+same peaks are much
+smaller.](protein-sec_files/figure-html/chromatogram-comparison-1.png)
 
 Synthetic UV 280 nm traces for the reference and heat-stressed samples,
 each divided by its own maximum signal. The y-axis stops at 8% of the
-main peak near 16 minutes. Dashed lines mark the limits used for the
-main peak below.
+main peak near 16 minutes.
 
 ## Area-based aggregate summary
 
 [`step_sec_aggregates()`](https://jameshwade.github.io/measure.sec/reference/step_sec_aggregates.md)
 divides the baseline-corrected signal into HMW, main-peak, and LMW
-regions. This example supplies the limits of the main peak, read from
-the baseline on either side of it in the chart above.
+regions. It starts and ends the main peak where the signal reaches the
+baseline, or at the valley before the next peak. To choose the limits
+yourself, set `monomer_start` and `monomer_end`. The limits used for
+each sample are in `purity_main_start` and `purity_main_end`.
 
-Without limits, the step starts and ends the main peak where the signal
-falls to 5% of the peak’s height. The tails beyond those points then
-count as HMW and LMW area. For a symmetric peak that is about 0.7% of
-the main peak on each side, which matters when the aggregates are only
-1% of the sample.
+An aggregate that only shows as a shoulder on the main peak has no
+valley, so it counts as monomer. The step warns when the base of the
+main peak is wide enough to hold one.
 
 ``` r
 
@@ -134,9 +130,7 @@ rec_aggregates <- recipe(
   step_sec_baseline(measures = "uv") |>
   step_sec_aggregates(
     measures = "uv",
-    monomer_start = main_peak[1],
-    monomer_end = main_peak[2],
-    method = "manual"
+    method = "tallest"
   )
 
 result_aggregates <- prep(rec_aggregates) |>
@@ -160,10 +154,10 @@ result_aggregates |>
 | sample_id | purity_hmws | purity_monomer | purity_lmws | listed_hmws | listed_monomer | listed_lmws |
 |:---|---:|---:|---:|---:|---:|---:|
 | mAb-Reference | 1.3 | 98.5 | 0.2 | 1.3 | 98.5 | 0.2 |
-| mAb-Stressed-1 | 5.0 | 94.1 | 1.0 | 5.0 | 94.0 | 1.0 |
+| mAb-Stressed-1 | 5.0 | 94.0 | 1.0 | 5.0 | 94.0 | 1.0 |
 | mAb-Stressed-2 | 10.0 | 88.0 | 2.0 | 10.0 | 88.0 | 2.0 |
 | mAb-Aged | 3.5 | 96.1 | 0.5 | 3.5 | 96.0 | 0.5 |
-| mAb-Freeze-Thaw | 4.0 | 95.4 | 0.5 | 4.0 | 95.5 | 0.5 |
+| mAb-Freeze-Thaw | 4.0 | 95.4 | 0.6 | 4.0 | 95.5 | 0.5 |
 
 The dataset was made with the listed percentages as peak areas, so the
 calculated values should come back close to them. The HMW region holds
@@ -190,8 +184,6 @@ rec_protein <- recipe(
   step_sec_protein(
     measures = "uv",
     type = "native",
-    monomer_start = main_peak[1],
-    monomer_end = main_peak[2],
     baseline_method = "linear",
     include_oligomer = FALSE
   )
@@ -204,11 +196,11 @@ result_protein |>
 #> # A tibble: 5 × 4
 #>   sample_id       protein_hmws_pct protein_monomer_pct protein_lmws_pct
 #>   <chr>                      <dbl>               <dbl>            <dbl>
-#> 1 mAb-Reference               1.20                98.6            0.223
+#> 1 mAb-Reference               1.21                98.6            0.217
 #> 2 mAb-Stressed-1              4.93                94.1            1.00 
 #> 3 mAb-Stressed-2              9.95                88.0            2.02 
-#> 4 mAb-Aged                    3.42                96.1            0.500
-#> 5 mAb-Freeze-Thaw             3.99                95.4            0.589
+#> 4 mAb-Aged                    3.42                96.1            0.502
+#> 5 mAb-Freeze-Thaw             4.00                95.4            0.595
 ```
 
 ``` r

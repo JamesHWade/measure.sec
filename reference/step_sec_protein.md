@@ -57,7 +57,8 @@ step_sec_protein(
 - monomer_start:
 
   Start of the monomer peak region (in location units). If `NULL`,
-  automatically determined.
+  automatically determined, as described in
+  [`step_sec_aggregates()`](https://jameshwade.github.io/measure.sec/reference/step_sec_aggregates.md).
 
 - monomer_end:
 

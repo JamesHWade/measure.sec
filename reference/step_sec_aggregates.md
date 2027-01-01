@@ -49,7 +49,8 @@ step_sec_aggregates(
   Method for peak boundary detection when `monomer_start` or
   `monomer_end` is `NULL`:
 
-  - `"tallest"` (default): Uses the tallest peak as monomer
+  - `"tallest"` (default): Uses the tallest peak as monomer. See Details
+    for where it puts the limits
 
   - `"manual"`: Requires explicit boundaries
 
@@ -129,6 +130,19 @@ where A represents integrated peak areas. Baseline noise keeps its sign,
 so it cancels instead of adding area. Dips that stand out from the noise
 count as zero. A chromatogram without any area gives `NA` with a
 warning.
+
+**Automatic monomer limits:** Going out from the top of the tallest
+peak, each limit is where the signal reaches the baseline, or the valley
+before the signal rises again. The baseline is 0.1% of the peak height,
+or the noise if that is higher.
+
+A species that only shows as a shoulder has no valley, so it counts as
+monomer. The step warns when the base of the peak is wider than one peak
+would be, which a shoulder or a slow tail can cause. It gives no warning
+when two species are so close that they look like one wide peak. A small
+species that touches the main peak can also count as monomer without a
+warning when it is close to the noise. Set `monomer_start` and
+`monomer_end` if you know where to divide them.
 
 **Regulatory Importance:**
 
