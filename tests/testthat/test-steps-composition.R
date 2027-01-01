@@ -142,7 +142,9 @@ test_that("step_sec_aggregates auto-detects main peak", {
   expect_true("purity_main_start" %in% names(result))
   expect_true("purity_main_end" %in% names(result))
 
-  # Main peak should be around t=12
-  expect_gt(result$purity_main_start[1], 10)
-  expect_lt(result$purity_main_end[1], 15)
+  # The peak is at 12 with an SD of 0.5. Its limits are near 4 SD, where the
+  # signal reaches the baseline, so they hold all of it.
+  expect_equal(result$purity_main_start[1], 10, tolerance = 0.03)
+  expect_equal(result$purity_main_end[1], 14, tolerance = 0.03)
+  expect_equal(result$purity_monomer[1], 100, tolerance = 1e-3)
 })
