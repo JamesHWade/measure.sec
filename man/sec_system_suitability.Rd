@@ -31,6 +31,19 @@ demonstrating column performance metrics.
 The dataset simulates SST runs using two polystyrene standards (50K and
 100K MW) measured at different column ages (0, 30, 60, 90, 120 days).
 
+The traces are made from the three \verb{expected_*} columns, so metrics measured on
+a trace agree with them:
+\itemize{
+\item Plate count uses the width at half height, and is the same for both
+peaks.
+\item Asymmetry is the back half-width over the front half-width at 10\%
+height, which is \code{method = "ep"} in \code{\link[=measure_sec_asymmetry]{measure_sec_asymmetry()}}.
+\item Resolution uses the widths at half height.
+}
+Each standard is treated as a single species, so only the column broadens its
+peak. Retention times describe this column and not the one behind
+\code{sec_ps_standards}.
+
 \strong{Column Degradation Effects:}
 As the column ages, typical degradation patterns include:
 \itemize{

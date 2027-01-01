@@ -455,6 +455,10 @@
 #'   \item Fragments (~50 kDa, Fab-like)
 #' }
 #'
+#' The species elute near 12.4, 14.2, 16.0 and 18.9 minutes and are separated to
+#' the baseline. The listed percentages are their peak areas in both UV channels.
+#' Integration limits of 13.3, 15.1 and 17.4 minutes give them back.
+#'
 #' **Typical Workflow:**
 #' 1. Load data and apply baseline correction
 #' 2. Use \code{\link{step_sec_aggregates}} to identify and quantify species
@@ -595,6 +599,19 @@
 #' @details
 #' The dataset simulates SST runs using two polystyrene standards (50K and
 #' 100K MW) measured at different column ages (0, 30, 60, 90, 120 days).
+#'
+#' The traces are made from the three `expected_*` columns, so metrics measured on
+#' a trace agree with them:
+#' \itemize{
+#'   \item Plate count uses the width at half height, and is the same for both
+#'     peaks.
+#'   \item Asymmetry is the back half-width over the front half-width at 10%
+#'     height, which is `method = "ep"` in [measure_sec_asymmetry()].
+#'   \item Resolution uses the widths at half height.
+#' }
+#' Each standard is treated as a single species, so only the column broadens its
+#' peak. Retention times describe this column and not the one behind
+#' `sec_ps_standards`.
 #'
 #' **Column Degradation Effects:**
 #' As the column ages, typical degradation patterns include:
