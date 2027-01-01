@@ -102,6 +102,15 @@ demonstrating column performance metrics.</p>
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The dataset simulates SST runs using two polystyrene standards (50K and
 100K MW) measured at different column ages (0, 30, 60, 90, 120 days).</p>
+<p>The traces are made from the three <code>expected_*</code> columns, so metrics measured on
+a trace agree with them:</p><ul><li><p>Plate count uses the width at half height, and is the same for both
+peaks.</p></li>
+<li><p>Asymmetry is the back half-width over the front half-width at 10%
+height, which is <code>method = "ep"</code> in <code><a href="measure_sec_asymmetry.html">measure_sec_asymmetry()</a></code>.</p></li>
+<li><p>Resolution uses the widths at half height.</p></li>
+</ul><p>Each standard is treated as a single species, so only the column broadens its
+peak. Retention times describe this column and not the one behind
+<code>sec_ps_standards</code>.</p>
 <p><strong>Column Degradation Effects:</strong>
 As the column ages, typical degradation patterns include:</p><ul><li><p>Decreased plate count (broader peaks)</p></li>
 <li><p>Increased asymmetry (more tailing)</p></li>

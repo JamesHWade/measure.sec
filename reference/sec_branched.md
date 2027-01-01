@@ -75,6 +75,16 @@ independently determined molecular weight. The stored MW, radius and
 viscosity values are simulation inputs, repeated along each
 chromatogram; they are not independently measured slices.
 
+**How the traces follow from the listed values:** Every sample has a
+dispersity of 1.5. Linear samples elute where polystyrene of the same
+molecular weight does. Branched samples and stars elute where a linear
+chain with the same product of molecular weight and intrinsic viscosity
+does, so a calibration on linear standards reads their Mw low by a
+factor of \\g'^{1/(1 + a)}\\, where \\a = 0.68\\ is the Mark-Houwink
+exponent of the linear samples. The ratios of the MALS and viscometer
+peak areas to the RI area are proportional to `mw` and `intrinsic_visc`.
+The radius of gyration is not used in any trace.
+
 **Branching Index (g'):** g' = \\\[\eta\]\_{branched}\\ /
 \\\[\eta\]\_{linear}\\ at same MW
 

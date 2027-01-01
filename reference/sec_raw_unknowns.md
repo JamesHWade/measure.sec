@@ -23,7 +23,7 @@ A tibble with approximately 65,000 rows and 8 columns:
 
 - true_mw:
 
-  Numeric. Assigned weight-average MW in Da (NA for bimodal)
+  Numeric. Assigned weight-average MW in Da
 
 - true_mn:
 
@@ -51,10 +51,13 @@ Synthetic data generated for package tutorials.
 
 ## Details
 
-For non-bimodal samples, `true_mw` sets the main peak position and
-`true_dispersity` sets its width. The generator attaches `true_mn` and
-`true_mz` as metadata; it does not constrain the signal to integrate to
-those moments. The bimodal sample has no assigned whole-sample moments.
+Each trace is made from the averages listed beside it, along the same
+calibration and with the same broadening as
+[`sec_raw_standards`](https://jameshwade.github.io/measure.sec/reference/sec_raw_standards.md).
+The baseline drifts by 1 to 3 mV along a curve. Use
+[`step_sec_baseline`](https://jameshwade.github.io/measure.sec/reference/step_sec_baseline.md)
+with `method = "rf"` to follow it. Mn and Mw then agree with the
+assigned values within 2\\ between the standards.
 
 **Sample Types:**
 
@@ -64,9 +67,11 @@ those moments. The bimodal sample has no assigned whole-sample moments.
 
 - **Unknown-C**: Narrow distribution (~1.1)
 
-- **Unknown-Bimodal**: Two-peak mixture (50K + 200K)
+- **Unknown-Bimodal**: Mixture of 40\\ with Mw 200K
 
-- **Unknown-HMW**: Very high MW (~1.5M) with aggregate shoulder
+- **Unknown-HMW**: Very high MW (1.5M) with 5\\ elutes mostly before the
+  largest standard in
+  [`sec_raw_standards`](https://jameshwade.github.io/measure.sec/reference/sec_raw_standards.md)
 
 - **Unknown-LMW**: Low MW oligomers (~3.5K)
 
@@ -111,7 +116,7 @@ unique(sec_raw_unknowns[,
 #> 1 Unknown-A       Broad distribution PMMA-like    45000            2.05
 #> 2 Unknown-B       Medium dispersity PS-like      125000            1.32
 #> 3 Unknown-C       Narrow distribution reference   82000            1.09
-#> 4 Unknown-Bimodal Bimodal mixture (50K + 200K)       NA           NA   
+#> 4 Unknown-Bimodal Bimodal mixture (50K + 200K)   140000            1.79
 #> 5 Unknown-HMW     Very high MW with aggregates  1500000            1.25
 #> 6 Unknown-LMW     Low MW oligomer region           3500            1.25
 

@@ -76,6 +76,11 @@ The dataset simulates a typical mAb (~150 kDa) under various conditions:
 
 - Fragments (~50 kDa, Fab-like)
 
+The species elute near 12.4, 14.2, 16.0 and 18.9 minutes and are
+separated to the baseline. The listed percentages are their peak areas
+in both UV channels. Integration limits of 13.3, 15.1 and 17.4 minutes
+give them back.
+
 **Typical Workflow:**
 
 1.  Load data and apply baseline correction

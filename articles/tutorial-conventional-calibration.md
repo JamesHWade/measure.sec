@@ -5,8 +5,8 @@
 This tutorial uses the package’s synthetic raw standards and
 unknown-sample datasets to show how to process signals, fit and inspect
 a conventional calibration, save it, and apply it to other samples. The
-shipped values support a reproducible example; they do not qualify an
-instrument or method.
+samples are made from known molecular weights, so you can check each
+result.
 
 ## Prerequisites
 
@@ -20,8 +20,8 @@ instrument or method.
 
 The first part processes twelve synthetic polystyrene standards and
 saves the fitted calibration. The second part applies that calibration
-to synthetic unknown chromatograms and compares calculated averages with
-the generator-assigned values in the example dataset.
+to six synthetic unknowns and compares the averages with the values they
+were made from.
 
 ## Setup
 
@@ -56,19 +56,11 @@ library(ggplot2)
 
 ### Load raw standard data
 
-The package includes `sec_raw_standards`, a synthetic tutorial dataset
-with twelve polystyrene standard traces. It was generated with noise,
-baseline drift, and injection artifacts to resemble features found in
-raw exports; it is not instrument data.
-
-This example has three different kinds of values. `mp` is the
-molecular-weight input used by the generator to place a standard peak.
-The generator’s declared retention-time convention is
-`19 - 0.75 * log10(mp)`; it is a construction parameter, not a
-measurement. The raw maximum and the maximum after baseline correction
-are observations extracted from the distributed traces. Treating the
-generator input as if it were an independently measured peak would hide
-the distinction this tutorial is intended to inspect.
+The package includes `sec_raw_standards`, a synthetic dataset with
+twelve narrow polystyrene standards. Each trace is made from the peak
+molecular weight (`mp`) and dispersity listed beside it. Column
+broadening, noise, baseline drift and an injection artifact are then
+added, to resemble a raw export.
 
 ``` r
 
@@ -112,6 +104,8 @@ sec_raw_standards |>
 sec_raw_standards |>
   filter(standard_name %in% c("PS-580", "PS-67500", "PS-930000")) |>
   arrange(standard_name, time_min) |>
+  # Each trace has 10,801 readings. Every tenth is enough for a plot.
+  slice(seq(1, n(), by = 10), .by = standard_name) |>
   ggplot(aes(time_min, ri_mv)) +
   geom_line(color = "#2E86AB", linewidth = 0.4) +
   facet_wrap(vars(standard_name), ncol = 1, scales = "free_y") +
@@ -138,158 +132,69 @@ Notice that:
 - Higher MW standards elute earlier (larger molecules excluded from
   pores)
 - Lower MW standards elute later (smaller molecules enter pores)
-- There’s visible noise and baseline variation—this is normal for raw
-  data
+- There’s a spike at injection, and visible noise and drift. This is
+  normal for raw data
 
 ### Process the standards
 
 Before building a calibration curve, we need to:
 
 1.  Baseline correct each chromatogram
-2.  Find the peak retention time for each standard
+2.  Find the retention time of each peak
+
+The highest single reading depends on the noise. This example takes the
+center of the upper half of the peak instead, which averages over many
+readings.
 
 ``` r
 
-# Process each standard separately and find peak retention times
-process_standard <- function(std_data) {
-  std_name <- unique(std_data$standard_name)
-  mp <- unique(std_data$mp)
+# Correct the baseline of all standards
+standards_corrected <- recipe(
+  ri_mv + time_min ~ standard_name,
+  data = sec_raw_standards
+) |>
+  update_role(standard_name, new_role = "id") |>
+  step_measure_input_long(
+    ri_mv,
+    location = vars(time_min),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline(measures = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
 
-  raw_peak_idx <- which.max(std_data$ri_mv)
-  raw_retention_time <- std_data$time_min[[raw_peak_idx]]
-  generator_retention_time <- 19 - 0.75 * log10(mp)
-
-  # Create recipe for baseline correction
-  rec <- recipe(ri_mv + time_min ~ standard_name, data = std_data) |>
-    update_role(standard_name, new_role = "id") |>
-    step_measure_input_long(
-      ri_mv,
-      location = vars(time_min),
-      col_name = "ri"
-    ) |>
-    step_sec_baseline(measures = "ri")
-
-  # Process
-  processed <- prep(rec) |> bake(new_data = NULL)
-
-  # Extract chromatogram data
-  chrom <- processed$ri[[1]]
-
-  # Find peak (maximum signal after baseline correction)
-  peak_idx <- which.max(chrom$value)
-  peak_time <- chrom$location[peak_idx]
-  peak_height <- chrom$value[peak_idx]
-
-  tibble(
-    standard_name = std_name,
-    mp = mp,
-    log_mp = log10(mp),
-    generator_retention_time = generator_retention_time,
-    raw_retention_time = raw_retention_time,
-    retention_time = peak_time,
-    peak_height = peak_height
-  )
+# Center of the part of the peak above half its height
+peak_center <- function(chrom) {
+  top <- chrom$value > max(chrom$value) / 2
+  weighted.mean(chrom$location[top], chrom$value[top])
 }
 
-# Process all standards
-peak_data <- sec_raw_standards |>
-  group_by(standard_name, mp) |>
-  group_split() |>
-  purrr::map(process_standard) |>
-  bind_rows() |>
+peak_data <- standards_corrected |>
+  mutate(retention_time = purrr::map_dbl(ri, peak_center)) |>
+  select(standard_name, retention_time) |>
+  left_join(
+    distinct(sec_raw_standards, standard_name, mp, log_mp),
+    by = "standard_name"
+  ) |>
   arrange(desc(mp))
 
 print(peak_data)
-#> # A tibble: 12 × 7
-#>    standard_name     mp log_mp generator_retention_time raw_retention_time
-#>    <chr>          <dbl>  <dbl>                    <dbl>              <dbl>
-#>  1 PS-930000     930000   5.97                     14.5               14.7
-#>  2 PS-495000     495000   5.69                     14.7               14.9
-#>  3 PS-270000     270000   5.43                     14.9               15.2
-#>  4 PS-135000     135000   5.13                     15.2               15.2
-#>  5 PS-67500       67500   4.83                     15.4               15.2
-#>  6 PS-33500       33500   4.53                     15.6               15.3
-#>  7 PS-19600       19600   4.29                     15.8               16.0
-#>  8 PS-9680         9680   3.99                     16.0               16.0
-#>  9 PS-5970         5970   3.78                     16.2               16.6
-#> 10 PS-2960         2960   3.47                     16.4               16.4
-#> 11 PS-1270         1270   3.10                     16.7               16.5
-#> 12 PS-580           580   2.76                     16.9               17.0
-#> # ℹ 2 more variables: retention_time <dbl>, peak_height <dbl>
+#> # A tibble: 12 × 4
+#>    standard_name retention_time     mp log_mp
+#>    <chr>                  <dbl>  <dbl>  <dbl>
+#>  1 PS-930000               12.3 930000   5.97
+#>  2 PS-495000               13.0 495000   5.69
+#>  3 PS-270000               13.5 270000   5.43
+#>  4 PS-135000               14.2 135000   5.13
+#>  5 PS-67500                14.9  67500   4.83
+#>  6 PS-33500                15.6  33500   4.53
+#>  7 PS-19600                16.1  19600   4.29
+#>  8 PS-9680                 16.7   9680   3.99
+#>  9 PS-5970                 17.2   5970   3.78
+#> 10 PS-2960                 17.9   2960   3.47
+#> 11 PS-1270                 18.7   1270   3.10
+#> 12 PS-580                  19.5    580   2.76
 ```
-
-The following plot keeps the generator target beside the two peak
-locations actually extracted from each trace. It is a diagnostic of this
-fixture, not a calibration acceptance plot: noise, drift, peak shape,
-and the chosen baseline window can move the observed maximum away from
-the generator input.
-
-``` r
-
-apex_comparison <- peak_data |>
-  select(
-    standard_name,
-    mp,
-    generator_retention_time,
-    raw_retention_time,
-    retention_time
-  ) |>
-  pivot_longer(
-    cols = c(
-      generator_retention_time,
-      raw_retention_time,
-      retention_time
-    ),
-    names_to = "source",
-    values_to = "retention_time"
-  ) |>
-  mutate(
-    source = recode(
-      source,
-      generator_retention_time = "Generator input",
-      raw_retention_time = "Raw maximum",
-      retention_time = "Baseline-corrected maximum"
-    )
-  )
-
-ggplot(apex_comparison, aes(mp, retention_time, color = source, shape = source)) +
-  geom_line(
-    aes(group = standard_name),
-    color = "grey75",
-    linewidth = 0.35,
-    show.legend = FALSE
-  ) +
-  geom_point(size = 2.3) +
-  scale_x_log10(labels = scales::label_comma()) +
-  labs(
-    x = "Standard molecular weight input (Da)",
-    y = "Peak time (min)",
-    color = NULL,
-    shape = NULL
-  ) +
-  theme_minimal(base_size = 11)
-```
-
-![Line plot on a logarithmic molecular-weight axis comparing declared
-generator peak time, raw detector maximum, and baseline-corrected
-detector maximum for twelve synthetic standards. Higher molecular
-weights have earlier nominal times, while several raw and corrected
-maxima depart from the declared
-times.](tutorial-conventional-calibration_files/figure-html/compare-standard-apices-1.png)
-
-Declared generator peak times and two observed maxima for the twelve
-distributed synthetic standards. The generator time is the input
-convention; raw and baseline-corrected times are maxima extracted from
-the shipped traces.
-
-The noiseless peaks elute in the expected order. Two neighboring pairs
-reverse after noise is added; three reverse after baseline correction.
-For the 580 Da standard, the raw maximum is at 17.015 minutes and the
-corrected maximum at 15.668 minutes. The final 5% of this trace still
-contains, on average, 63% of the noiseless peak height. Subtracting that
-edge as background changes the shape of the peak. The [fixture
-replay](https://github.com/JamesHWade/measure.sec/tree/main/tools/fixture-qualification)
-shows the intermediate signals for all twelve standards.
 
 ### Build the calibration curve
 
@@ -312,24 +217,26 @@ summary(cal_fit)
 #> lm(formula = log_mw ~ poly(retention, 3, raw = TRUE), data = cal_data)
 #> 
 #> Residuals:
-#>      Min       1Q   Median       3Q      Max 
-#> -0.76711 -0.30311  0.05885  0.24252  0.79052 
+#>        Min         1Q     Median         3Q        Max 
+#> -6.167e-04 -1.171e-04  1.148e-05  1.468e-04  4.889e-04 
 #> 
 #> Coefficients:
-#>                                  Estimate Std. Error t value Pr(>|t|)
-#> (Intercept)                     -9825.163   6164.019  -1.594    0.150
-#> poly(retention, 3, raw = TRUE)1  1928.243   1201.114   1.605    0.147
-#> poly(retention, 3, raw = TRUE)2  -125.880     77.969  -1.615    0.145
-#> poly(retention, 3, raw = TRUE)3     2.735      1.686   1.622    0.143
+#>                                   Estimate Std. Error t value Pr(>|t|)    
+#> (Intercept)                      9.349e+00  4.646e-02 201.248 4.16e-16 ***
+#> poly(retention, 3, raw = TRUE)1 -3.172e-02  8.942e-03  -3.547  0.00754 ** 
+#> poly(retention, 3, raw = TRUE)2 -2.644e-02  5.677e-04 -46.571 4.99e-11 ***
+#> poly(retention, 3, raw = TRUE)3  5.484e-04  1.189e-05  46.125 5.39e-11 ***
+#> ---
+#> Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 #> 
-#> Residual standard error: 0.4956 on 8 degrees of freedom
-#> Multiple R-squared:  0.8324, Adjusted R-squared:  0.7696 
-#> F-statistic: 13.25 on 3 and 8 DF,  p-value: 0.001805
+#> Residual standard error: 0.0003473 on 8 degrees of freedom
+#> Multiple R-squared:      1,  Adjusted R-squared:      1 
+#> F-statistic: 3.24e+07 on 3 and 8 DF,  p-value: < 2.2e-16
 
 # Calculate R-squared
 cat("\nCalibration R² =", round(summary(cal_fit)$r.squared, 5), "\n")
 #> 
-#> Calibration R² = 0.83243
+#> Calibration R² = 1
 ```
 
 ``` r
@@ -386,23 +293,20 @@ ggplot() +
 ![Scatter chart of twelve synthetic polystyrene standards with a cubic
 calibration curve and confidence band. Retention time in minutes is on
 the horizontal axis; log10 peak molecular weight in daltons is on the
-vertical axis. The cubic curve decreases through the middle and turns
-upward near both ends; several standards sit far from the fitted curve.
-The shaded band is the 95% confidence interval for the fitted
-mean.](tutorial-conventional-calibration_files/figure-html/plot-calibration-1.png)
+vertical axis. The curve falls steadily from about 12 to 19.5 minutes
+and passes through every
+standard.](tutorial-conventional-calibration_files/figure-html/plot-calibration-1.png)
 
 Cubic calibration fitted to the peak retention times of the twelve
 synthetic standards. The shaded band is a 95% confidence interval for
 the fitted mean curve, not a prediction interval for a future
-measurement. The curve turns upward near both ends and departs
-substantially from several points in this example.
+measurement. It is narrower than the line here.
 
-This synthetic fit is unsuitable for quantitative use: R-squared is
-about 0.832, the curve turns upward near both ends, and some standards
-have large percent differences. The unknown-sample comparison below also
-shows poor agreement. For an experimental run, inspect the standards and
-their baseline regions before interpreting any calculated molecular
-weights.
+The fit is almost perfect because the data are synthetic. Real standards
+scatter more, since their certified molecular weights and the flow rate
+both carry uncertainty. Check that the curve falls over its whole range.
+If it turns upward anywhere, one retention time gives the wrong
+molecular weight.
 
 ### Review calibration fit
 
@@ -480,13 +384,13 @@ acceptance limits are shown.
 cat("=== Calibration Quality Summary ===\n\n")
 #> === Calibration Quality Summary ===
 cat("R-squared:        ", round(summary(cal_fit)$r.squared, 6), "\n")
-#> R-squared:         0.832433
+#> R-squared:         1
 cat("Residual Std Err: ", round(summary(cal_fit)$sigma, 4), "log₁₀ MW\n")
-#> Residual Std Err:  0.4956 log₁₀ MW
+#> Residual Std Err:  3e-04 log₁₀ MW
 cat("Max |% Deviation|:", round(max(abs(cal_pred$pct_deviation)), 2), "%\n")
-#> Max |% Deviation|: 484.94 %
+#> Max |% Deviation|: 0.14 %
 cat("Mean |% Deviation|:", round(mean(abs(cal_pred$pct_deviation)), 2), "%\n")
-#> Mean |% Deviation|: 99.12 %
+#> Mean |% Deviation|: 0.05 %
 cat("\nCalibration Range:\n")
 #> 
 #> Calibration Range:
@@ -495,7 +399,7 @@ cat("  MW:        ", format(min(peak_data$mp), big.mark = ","), "to",
 #>   MW:         580 to 930,000 Da
 cat("  Retention: ", round(min(cal_data$retention), 2), "to",
     round(max(cal_data$retention), 2), "min\n")
-#>   Retention:  14.64 to 16.21 min
+#>   Retention:  12.33 to 19.46 min
 ```
 
 ### Save the calibration
@@ -524,16 +428,16 @@ calibration_recipe <- recipe(
   step_sec_conventional_cal(
     measures = "ri",
     standards = ps_cal,
-    fit_type = "cubic",
-    extrapolation = "none"
+    fit_type = "cubic"
   )
 
 prepped_calibration <- prep(calibration_recipe)
-#> Warning: Calibration fit quality is low (R² = 0.8324).
-#> ℹ Typical calibrations have R² > 0.999.
-#> Warning: Standard at 15.67 has 484.9% MW deviation.
-#> ℹ Consider removing outlier standards or using a different fit type.
+#> Warning: 1288 points (64.4%) are outside calibration range.
+#> ℹ Calibration range: 12.33 to 19.46
 ```
+
+The warning counts baseline readings that lie outside the range of the
+standards. It does not affect the calibration.
 
 ``` r
 
@@ -551,7 +455,7 @@ save_sec_calibration(
     temperature = "<temperature>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/RtmprszTwF/file2cba29c702aa.rds
+#> ✔ Saved cubic calibration to /tmp/RtmpjVfUcK/file2c63582ed23c.rds
 ```
 
 > Include the date and method details in the filename or metadata.
@@ -567,7 +471,7 @@ save_sec_calibration(
 
 # Load the calibration saved above
 cal_saved <- load_sec_calibration(cal_file)
-#> ℹ Loaded cubic calibration (R² = 0.8324)
+#> ℹ Loaded cubic calibration (R² = 1)
 
 # View the metadata
 stopifnot(
@@ -582,21 +486,10 @@ cat("Fit type:", cal_saved$fit_type, "\n")
 #> Fit type: cubic
 ```
 
-The recipes use the saved calibration object. Its retention range also
-defines the integration window for the averages below.
-
-``` r
-
-calibration_range <- range(ps_cal$retention)
-```
-
 ### Load unknown samples
 
-For the five single-main-peak samples, the generator uses `true_mw` to
-place the main peak and `true_dispersity` to set its width. It attaches
-`true_mn` and `true_mz` as labels; the generated signals do not have to
-integrate to those values. The bimodal sample has two assigned component
-masses.
+Each unknown is made from the averages listed beside it. Five samples
+have one main population. `Unknown-Bimodal` is a mixture of two.
 
 ``` r
 
@@ -616,18 +509,19 @@ sec_raw_unknowns |>
 #> # A tibble: 6 × 6
 #>   sample_id       description            true_mw true_mn true_mz true_dispersity
 #>   <chr>           <chr>                    <dbl>   <dbl>   <dbl>           <dbl>
-#> 1 Unknown-A       Broad distribution PM…   45000   22000   85000            2.05
-#> 2 Unknown-B       Medium dispersity PS-…  125000   95000  165000            1.32
-#> 3 Unknown-C       Narrow distribution r…   82000   75000   92000            1.09
-#> 4 Unknown-Bimodal Bimodal mixture (50K …      NA      NA      NA           NA   
-#> 5 Unknown-HMW     Very high MW with agg… 1500000 1200000 1900000            1.25
-#> 6 Unknown-LMW     Low MW oligomer region    3500    2800    4500            1.25
+#> 1 Unknown-A       Broad distribution PM…   45000   22000   92045            2.05
+#> 2 Unknown-B       Medium dispersity PS-…  125000   95000  164474            1.32
+#> 3 Unknown-C       Narrow distribution r…   82000   75000   89653            1.09
+#> 4 Unknown-Bimodal Bimodal mixture (50K …  140000   78197  213514            1.79
+#> 5 Unknown-HMW     Very high MW with agg… 1500000 1200000 2288254            1.25
+#> 6 Unknown-LMW     Low MW oligomer region    3500    2800    4375            1.25
 ```
 
 ``` r
 
 sec_raw_unknowns |>
   arrange(sample_id, time_min) |>
+  slice(seq(1, n(), by = 10), .by = sample_id) |>
   ggplot(aes(time_min, ri_mv)) +
   geom_line(color = "#2E86AB", linewidth = 0.35) +
   facet_wrap(vars(sample_id), scales = "free_y") +
@@ -638,165 +532,171 @@ sec_raw_unknowns |>
   theme_minimal(base_size = 11)
 ```
 
-![Faceted line chart with six panels, one per synthetic unknown sample.
-Elution time in minutes is on the horizontal axis and raw RI signal in
-millivolts is on the vertical axis. The panels show the
-generator-defined trace shapes on separate vertical ranges; no sample
-identification or instrument conclusion is inferred from
-them.](tutorial-conventional-calibration_files/figure-html/plot-unknowns-1.png)
+![Line chart with six panels, one for each unknown. Elution time from 4
+to 22 minutes is on the horizontal axis and raw RI signal in millivolts
+on the vertical axis. Each panel shows one peak on a drifting baseline,
+except Unknown-Bimodal, which has two overlapping peaks. Unknown-HMW
+elutes first, near 11.5 minutes, and Unknown-LMW last, near 18
+minutes.](tutorial-conventional-calibration_files/figure-html/plot-unknowns-1.png)
 
-Synthetic raw RI chromatograms for the six generator-defined unknown
-samples. Each facet has an independent vertical scale so differences in
-trace shape remain visible.
+Synthetic raw RI chromatograms of the six unknowns. Each panel has its
+own vertical scale.
 
-All six traces run from 4 to 22 minutes. The measured standard maxima
-span only 14.6367–16.2083 minutes. That interval contains 944 of 10,801
-readings per trace (8.7%). It accounts for 19.3%–23.0% of the positive,
-baseline-corrected signal area, depending on the sample. Read those
-percentages as detector response inside the window; they do not measure
-sample recovery.
+### Correct a curved baseline
 
-### Analyze an unknown sample
-
-Now we apply our calibration to calculate molecular weights. Each
-example integrates only the portion within the standards’ retention
-range; signal outside that range is excluded, so the reported values may
-not represent the entire sample.
+The baseline in these traces drifts along a curve. By default,
+[`step_sec_baseline()`](https://jameshwade.github.io/measure.sec/reference/step_sec_baseline.md)
+draws a straight line from the start of the run to the end, which leaves
+part of the drift under the peak. `method = "rf"` follows the curve.
 
 ``` r
 
-# Process all unknowns at once
-# First, let's work with one sample to show the workflow
 unknown_a <- sec_raw_unknowns |>
   filter(sample_id == "Unknown-A")
 
-# Build the analysis recipe
-rec_unknown <- recipe(ri_mv + time_min ~ sample_id, data = unknown_a) |>
-  update_role(sample_id, new_role = "id") |>
-  step_measure_input_long(
-    ri_mv,
-    location = vars(time_min),
-    col_name = "ri"
-  ) |>
-  step_sec_baseline(measures = "ri") |>
-  step_sec_conventional_cal(
-    calibration = cal_saved,
-    extrapolation = "none"
-  ) |>
-  step_sec_mw_averages(integration_range = calibration_range)
-
-# Process
-result_a <- prep(rec_unknown) |> bake(new_data = NULL)
-#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
-
-# View results
-result_a |>
-  select(sample_id, mw_mn, mw_mw, mw_mz, mw_dispersity)
-#> # A tibble: 1 × 5
-#>   sample_id mw_mn   mw_mw   mw_mz mw_dispersity
-#>   <chr>     <dbl>   <dbl>   <dbl>         <dbl>
-#> 1 Unknown-A 4829. 137331. 409434.          28.4
-```
-
-### Process the remaining unknowns
-
-Process the remaining synthetic samples with the same recipe:
-
-``` r
-
-analyze_unknown <- function(sample_data) {
-  sample_id <- unique(sample_data$sample_id)
-
-  rec <- recipe(ri_mv + time_min ~ sample_id, data = sample_data) |>
+correct_baseline <- function(method) {
+  result <- recipe(ri_mv + time_min ~ sample_id, data = unknown_a) |>
     update_role(sample_id, new_role = "id") |>
     step_measure_input_long(
       ri_mv,
       location = vars(time_min),
       col_name = "ri"
     ) |>
-    step_sec_baseline(measures = "ri") |>
-    step_sec_conventional_cal(
-      calibration = cal_saved,
-      extrapolation = "none"
-    ) |>
-    step_sec_mw_averages(integration_range = calibration_range)
-
-  result <- prep(rec) |> bake(new_data = NULL)
-
-  result |>
-    select(sample_id, mw_mn, mw_mw, mw_mz, mw_dispersity)
+    step_sec_baseline(measures = "ri", method = method) |>
+    prep() |>
+    bake(new_data = NULL)
+  tibble(
+    method = paste0("method = \"", method, "\""),
+    time_min = result$ri[[1]]$location,
+    ri_mv = result$ri[[1]]$value
+  )
 }
 
-# Analyze the non-bimodal samples in this example
-all_results <- sec_raw_unknowns |>
-  filter(sample_id != "Unknown-Bimodal") |>  # Skip bimodal for standard analysis
-  group_by(sample_id) |>
-  group_split() |>
-  purrr::map(analyze_unknown) |>
-  bind_rows()
-#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
-#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
-#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
-#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
-#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
-
-print(all_results)
-#> # A tibble: 5 × 5
-#>   sample_id   mw_mn   mw_mw   mw_mz mw_dispersity
-#>   <chr>       <dbl>   <dbl>   <dbl>         <dbl>
-#> 1 Unknown-A   4829. 137331. 409434.          28.4
-#> 2 Unknown-B   4820. 136697. 408986.          28.4
-#> 3 Unknown-C   4791. 135656. 408528.          28.3
-#> 4 Unknown-HMW 4941. 140724. 410757.          28.5
-#> 5 Unknown-LMW 4613. 129848. 406376.          28.1
+bind_rows(correct_baseline("linear"), correct_baseline("rf")) |>
+  slice(seq(1, n(), by = 10), .by = method) |>
+  ggplot(aes(time_min, ri_mv)) +
+  geom_hline(yintercept = 0, color = "gray50") +
+  geom_line(color = "#2E86AB", linewidth = 0.35) +
+  facet_wrap(vars(method), ncol = 1) +
+  coord_cartesian(ylim = c(-5, 15)) +
+  labs(
+    x = "Elution time (min)",
+    y = "Baseline-corrected RI signal (mV)"
+  ) +
+  theme_minimal(base_size = 11)
 ```
 
-### Compare with the assigned values
+![Two-panel line chart of the baseline-corrected RI signal of Unknown-A
+against elution time, with the vertical axis cut off at 15 millivolts.
+In the upper panel, method linear, the signal before and after the peak
+curves away from zero. In the lower panel, method rf, it stays at zero
+on both sides of the
+peak.](tutorial-conventional-calibration_files/figure-html/curved-baseline-1.png)
 
-Compare the moments calculated inside the calibrated window with the
-assigned values for each sample. A large difference here cannot tell you
-whether an instrument would recover the sample’s molecular-weight
-distribution.
+Unknown-A after two baseline corrections, zoomed in on the baseline. The
+straight line between the ends of the run leaves several millivolts of
+drift on both sides of the peak. The robust local fit does not.
+
+A few millivolts matter. Mn gives extra weight to signal at low
+molecular weight, and Mw and Mz to signal at high molecular weight, so a
+small error far from the peak can change them a lot.
+
+### Analyze the unknown samples
+
+One recipe handles all six samples.
+[`step_sec_integration_window()`](https://jameshwade.github.io/measure.sec/reference/step_sec_integration_window.md)
+finds each peak and limits the averages to it.
 
 ``` r
 
-# Join with generator-assigned values
-validation <- all_results |>
-  left_join(
-    sec_raw_unknowns |>
-      distinct(sample_id, true_mw, true_dispersity),
-    by = "sample_id"
+rec_unknowns <- recipe(ri_mv + time_min ~ sample_id, data = sec_raw_unknowns) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_mv,
+    location = vars(time_min),
+    col_name = "ri"
   ) |>
-  filter(!is.na(true_mw)) |>
-  mutate(
-    mw_error_pct = (mw_mw - true_mw) / true_mw * 100,
-    disp_error_pct = (mw_dispersity - true_dispersity) / true_dispersity * 100
+  step_sec_baseline(measures = "ri", method = "rf") |>
+  step_sec_integration_window(measures = "ri") |>
+  step_sec_conventional_cal(measures = "ri", calibration = cal_saved) |>
+  step_sec_mw_averages(measures = "ri")
+
+results <- prep(rec_unknowns) |> bake(new_data = NULL)
+#> ℹ Using pre-loaded cubic calibration (R² = 1)
+
+results |>
+  select(sample_id, mw_mn, mw_mw, mw_mz, mw_dispersity)
+#> # A tibble: 6 × 5
+#>   sample_id          mw_mn    mw_mw    mw_mz mw_dispersity
+#>   <chr>              <dbl>    <dbl>    <dbl>         <dbl>
+#> 1 Unknown-A         22313.   44335.   83850.          1.99
+#> 2 Unknown-B         94508.  125846.  167824.          1.33
+#> 3 Unknown-C         74501.   82725.   92082.          1.11
+#> 4 Unknown-Bimodal   77622.  140973.  218321.          1.82
+#> 5 Unknown-HMW     1194522. 1565952. 2781619.          1.31
+#> 6 Unknown-LMW        2792.    3519.    4439.          1.26
+```
+
+The chunk hides two warnings. One says that noise readings just below
+zero were set to zero. The other says that some samples elute outside
+the calibrated range, which matters for the comparison below.
+
+### Compare with the assigned values
+
+``` r
+
+# Share of each peak between the first and last standard
+calibrated_share <- function(chrom, window) {
+  in_peak <- chrom$location >= window$start & chrom$location <= window$end
+  in_range <- chrom$location >= min(ps_cal$retention) &
+    chrom$location <= max(ps_cal$retention)
+  sum(chrom$value[in_peak & in_range]) / sum(chrom$value[in_peak])
+}
+```
+
+``` r
+
+validation <- results |>
+  mutate(calibrated = purrr::map2_dbl(ri, .integration_window, calibrated_share)) |>
+  select(sample_id, mw_mn, mw_mw, mw_mz, calibrated) |>
+  left_join(
+    distinct(sec_raw_unknowns, sample_id, true_mn, true_mw, true_mz),
+    by = "sample_id"
   )
 
-# Summary table
 validation |>
-  select(
+  transmute(
     sample_id,
-    `Calc Mw` = mw_mw,
     `Assigned Mw` = true_mw,
-    `Mw Difference %` = mw_error_pct,
-    `Calc Đ` = mw_dispersity,
-    `Assigned Đ` = true_dispersity
+    `Calc Mw` = round(mw_mw),
+    `Mn difference %` = round((mw_mn / true_mn - 1) * 100, 1),
+    `Mw difference %` = round((mw_mw / true_mw - 1) * 100, 1),
+    `Mz difference %` = round((mw_mz / true_mz - 1) * 100, 1),
+    `In calibrated range %` = round(calibrated * 100)
   ) |>
-  mutate(
-    `Calc Mw` = round(`Calc Mw`),
-    `Mw Difference %` = round(`Mw Difference %`, 1),
-    `Calc Đ` = round(`Calc Đ`, 2)
-  )
-#> # A tibble: 5 × 6
-#>   sample_id   `Calc Mw` `Assigned Mw` `Mw Difference %` `Calc Đ` `Assigned Đ`
-#>   <chr>           <dbl>         <dbl>             <dbl>    <dbl>        <dbl>
-#> 1 Unknown-A      137331         45000             205.      28.4         2.05
-#> 2 Unknown-B      136697        125000               9.4     28.4         1.32
-#> 3 Unknown-C      135656         82000              65.4     28.3         1.09
-#> 4 Unknown-HMW    140724       1500000             -90.6     28.5         1.25
-#> 5 Unknown-LMW    129848          3500            3610.      28.2         1.25
+  knitr::kable()
 ```
+
+| sample_id | Assigned Mw | Calc Mw | Mn difference % | Mw difference % | Mz difference % | In calibrated range % |
+|:---|---:|---:|---:|---:|---:|---:|
+| Unknown-A | 45000 | 44335 | 1.4 | -1.5 | -8.9 | 100 |
+| Unknown-B | 125000 | 125846 | -0.5 | 0.7 | 2.0 | 100 |
+| Unknown-C | 82000 | 82725 | -0.7 | 0.9 | 2.7 | 100 |
+| Unknown-Bimodal | 140000 | 140973 | -0.7 | 0.7 | 2.3 | 100 |
+| Unknown-HMW | 1500000 | 1565952 | -0.5 | 4.4 | 21.6 | 21 |
+| Unknown-LMW | 3500 | 3519 | -0.3 | 0.5 | 1.5 | 100 |
+
+For the five samples inside the calibrated range, Mn and Mw agree with
+the assigned values within 2%. Mz depends on the far edge of the peak,
+where signal and noise are hard to tell apart, so it agrees less well
+for the broad `Unknown-A`.
+
+About four fifths of `Unknown-HMW` elutes before the first standard. Its
+molecular weights come from the fitted curve continued past 930,000 Da,
+where no standard supports it. Use larger standards for such a sample.
+If the calibration is fitted with `extrapolation = "none"`,
+[`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
+stops with an error instead.
 
 ``` r
 
@@ -805,11 +705,17 @@ parity_limits <- range(c(validation$true_mw, validation$mw_mw), finite = TRUE)
 
 ggplot(validation, aes(true_mw, mw_mw)) +
   geom_abline(slope = 1, intercept = 0, linetype = "dashed", color = "gray50") +
-  geom_point(size = 4, color = "#2E86AB") +
+  geom_point(
+    aes(shape = calibrated > 0.99),
+    size = 4,
+    color = "#2E86AB",
+    show.legend = FALSE
+  ) +
+  scale_shape_manual(values = c("TRUE" = 19, "FALSE" = 1)) +
   scale_x_log10(limits = parity_limits, labels = scales::label_comma()) +
   scale_y_log10(limits = parity_limits, labels = scales::label_comma()) +
   labs(
-    x = "Assigned generator Mw (Da)",
+    x = "Assigned Mw (Da)",
     y = "Calculated Mw (Da)",
     title = "Calculated and assigned Mw"
   ) +
@@ -817,62 +723,36 @@ ggplot(validation, aes(true_mw, mw_mw)) +
   theme_minimal(base_size = 11)
 ```
 
-![Log-scale parity chart comparing assigned generator Mw on the
-horizontal axis with calculated Mw on the vertical axis, both in
-daltons. Five calculated values cluster near 130–141 thousand Da; the
-125 thousand Da assignment is closest to the identity line. The dashed
-identity line marks agreement; most samples lie far from it. The table
-above identifies the
-samples.](tutorial-conventional-calibration_files/figure-html/validation-plot-1.png)
+![Log-scale chart comparing assigned Mw on the horizontal axis with
+calculated Mw on the vertical axis, both in daltons, from 3,500 to 1.5
+million. All six points lie on or very close to the dashed identity
+line. The point with the highest molecular weight is drawn as an open
+circle.](tutorial-conventional-calibration_files/figure-html/validation-plot-1.png)
 
-Calculated and assigned generator weight-average molecular weights for
-the synthetic unknown samples, using only the measured portion within
-calibration support. The dashed identity line marks agreement; omitted
-signal outside the calibration range is not represented. The calculated
-values cluster near 130–141 kDa while assigned values span about 3.5 kDa
-to 1.5 MDa. The table above gives sample IDs.
+Calculated and assigned weight-average molecular weights of the six
+synthetic unknowns. The dashed line marks agreement. The open point is
+Unknown-HMW, which elutes mostly outside the calibrated range.
 
 ## Special case: bimodal signal
 
-The synthetic `Unknown-Bimodal` trace is described as a mixture with
-generator-assigned component values of 50,000 and 200,000 Da.
-Molecular-weight averages summarize the calibrated portion of the trace;
-inspect the signal and support before interpreting components.
+`Unknown-Bimodal` is a mixture of 40% by mass with an Mw of 50,000 Da
+and 60% with an Mw of 200,000 Da. Its averages describe the mixture and
+neither component, so look at the distribution too.
 
 ``` r
 
-# Process bimodal sample
-bimodal <- sec_raw_unknowns |>
+result_bimodal <- results |>
   filter(sample_id == "Unknown-Bimodal")
+window_bimodal <- result_bimodal$.integration_window[[1]]
 
-rec_bimodal <- recipe(ri_mv + time_min ~ sample_id, data = bimodal) |>
-  update_role(sample_id, new_role = "id") |>
-  step_measure_input_long(
-    ri_mv,
-    location = vars(time_min),
-    col_name = "ri"
-  ) |>
-  step_sec_baseline(measures = "ri") |>
-  step_sec_conventional_cal(
-    calibration = cal_saved,
-    extrapolation = "none"
-  ) |>
-  step_sec_mw_averages(integration_range = calibration_range)
-
-result_bimodal <- prep(rec_bimodal) |> bake(new_data = NULL)
-#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
-
-cat("Bimodal sample results:\n")
-#> Bimodal sample results:
 cat("  Mn =", round(result_bimodal$mw_mn), "Da\n")
-#>   Mn = 4802 Da
+#>   Mn = 77622 Da
 cat("  Mw =", round(result_bimodal$mw_mw), "Da\n")
-#>   Mw = 135990 Da
+#>   Mw = 140973 Da
 cat("  Dispersity =", round(result_bimodal$mw_dispersity, 2), "\n")
-#>   Dispersity = 28.32
+#>   Dispersity = 1.82
 
-# Pair RI response with calibrated MW at the exact measured location.
-# Points avoid drawing a line across excluded calibration support.
+# Pair the RI response with the calibrated MW at each time
 ri_curve <- as.data.frame(result_bimodal$ri[[1]]) |>
   rename(ri_response = value)
 
@@ -881,10 +761,10 @@ mw_curve <- as.data.frame(result_bimodal$mw[[1]]) |>
 
 bimodal_chrom <- ri_curve |>
   left_join(mw_curve, by = "location") |>
-  filter(is.finite(molecular_weight), is.finite(ri_response))
+  filter(location >= window_bimodal$start, location <= window_bimodal$end)
 
 ggplot(bimodal_chrom, aes(molecular_weight, ri_response)) +
-  geom_point(color = "#2E86AB", size = 0.45, alpha = 0.65) +
+  geom_line(color = "#2E86AB", linewidth = 0.4) +
   geom_vline(
     xintercept = c(50000, 200000),
     linetype = "dashed",
@@ -895,22 +775,21 @@ ggplot(bimodal_chrom, aes(molecular_weight, ri_response)) +
     x = "Calibrated molecular weight (Da)",
     y = "Baseline-corrected RI signal (mV)",
     title = "Synthetic bimodal sample",
-    subtitle = "Vertical guides mark the two generator-assigned component values"
+    subtitle = "Dashed lines mark the Mw of the two components"
   ) +
   theme_minimal(base_size = 11)
 ```
 
-![Point chart of baseline-corrected RI response against calibrated
-molecular weight in daltons on a logarithmic horizontal axis. The
-displayed points form a broad cloud over the finite sampled calibration
-support; vertical guides mark the generator-assigned 50,000 and 200,000
-Da component values. No line joins points across omitted
-support.](tutorial-conventional-calibration_files/figure-html/bimodal-1.png)
+![Line chart of baseline-corrected RI response against calibrated
+molecular weight in daltons on a logarithmic horizontal axis. The trace
+has two overlapping maxima, a smaller one near 47,000 Da and a larger
+one near 180,000 Da. Dashed vertical lines mark 50,000 and 200,000
+Da.](tutorial-conventional-calibration_files/figure-html/bimodal-1.png)
 
-The synthetic bimodal trace is plotted against calibrated molecular
-weight only at measured locations with finite calibration values.
-Vertical guides mark the generator-assigned 50,000 and 200,000 Da
-component values; signal outside finite calibration support is omitted.
+RI response of the bimodal sample against calibrated molecular weight.
+Dashed lines mark the Mw of the two components. Each maximum lies
+slightly below its line, because the most abundant molecular weight of a
+distribution is lower than its Mw.
 
 ## Troubleshooting
 
@@ -924,9 +803,9 @@ component values; signal outside finite calibration support is omitted.
 
 ## Summary
 
-The code sequence demonstrates standard processing, calibration saving,
-application, and comparison with generator-assigned values. This
-synthetic example does not provide quantitative sample results.
+You processed twelve raw standards, saved a calibration, applied it to
+six unknowns and compared the results with the values they were made
+from.
 
 ### Key points
 
@@ -934,6 +813,8 @@ synthetic example does not provide quantitative sample results.
   molecular-weight range of interest
 - **Review calibration fit**: Inspect residuals and compare deviations
   with method-specific criteria
+- **Look at the baseline**: A straight line between the ends of a run
+  does not correct a curved drift
 - **Watch for extrapolation**: MW values outside your calibration range
   are unreliable
 - **Save calibrations with metadata**: Include date, column, conditions
@@ -1003,5 +884,6 @@ sessionInfo()
 #> [58] ragg_1.6.0          evaluate_1.0.5      knitr_1.53         
 #> [61] hardhat_1.4.4       rlang_1.3.0         Rcpp_1.1.2         
 #> [64] glue_1.8.1          ipred_0.9-16        jsonlite_2.1.0     
-#> [67] R6_2.6.1            systemfonts_1.3.6   fs_2.1.0
+#> [67] R6_2.6.1            IDPmisc_1.1.21      systemfonts_1.3.6  
+#> [70] fs_2.1.0
 ```

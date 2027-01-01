@@ -51,6 +51,22 @@ Synthetic data generated for package testing and examples.
 The dataset simulates SST runs using two polystyrene standards (50K and
 100K MW) measured at different column ages (0, 30, 60, 90, 120 days).
 
+The traces are made from the three `expected_*` columns, so metrics
+measured on a trace agree with them:
+
+- Plate count uses the width at half height, and is the same for both
+  peaks.
+
+- Asymmetry is the back half-width over the front half-width at 10%
+  height, which is `method = "ep"` in
+  [`measure_sec_asymmetry()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_asymmetry.md).
+
+- Resolution uses the widths at half height.
+
+Each standard is treated as a single species, so only the column
+broadens its peak. Retention times describe this column and not the one
+behind `sec_ps_standards`.
+
 **Column Degradation Effects:** As the column ages, typical degradation
 patterns include:
 

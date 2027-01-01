@@ -43,17 +43,23 @@ Synthetic data generated for package tutorials.
 
 ## Details
 
+Each trace is made from the `mp` and `dispersity` listed beside it. The
+mass distribution is log-normal in molecular weight, with its maximum at
+`mp`, and elutes along the cubic calibration of
+[`sec_ps_standards`](https://jameshwade.github.io/measure.sec/reference/sec_ps_standards.md).
+Gaussian broadening has a standard deviation of 0.1 min. The flow rate
+is 1 mL/min.
+
 The simulated signals have not been processed. They include:
 
 **Simulated Signal Features:**
 
-- Gaussian noise on detector signal
+- Gaussian noise of 0.8 mV plus 2\\
 
-- Slow baseline drift from temperature fluctuations
+- Baseline drift of 1 to 2 mV along a curve, from temperature
+  fluctuations
 
 - Injection artifacts at start of run
-
-- Peak tailing typical of SEC columns
 
 **Standards Included:** 12 polystyrene narrow standards spanning 580 Da
 to 930,000 Da, covering the typical analytical SEC range. Standards are

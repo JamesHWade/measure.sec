@@ -2,6 +2,35 @@
 
 ## measure.sec 0.0.0.9000
 
+- `sec_protein` and `sec_system_suitability` now match the values listed
+  beside them. In `sec_protein` all species used to merge into one peak
+  nearly 4 minutes wide. The HMW, dimer, monomer and fragment peaks are
+  now separate, and their areas are the listed percentages. Noise is ten
+  times lower, so that a 0.2% fragment shows. `sec_system_suitability`
+  used to give about 150 plates where it listed 45,000. Plate count,
+  asymmetry and resolution measured on the traces now agree with the
+  `expected_*` columns
+  ([\#184](https://github.com/JamesHWade/measure.sec/issues/184)).
+
+- `sec_copolymer` and `sec_branched` now match the values listed beside
+  them. The peaks used to fill most of the run. The copolymers now give
+  Mn and Mw within 2% when calibrated on `sec_ps_standards`. In
+  `sec_branched`, the MALS and viscometer signals now follow the
+  molecular weight in each slice. Branched samples and stars elute where
+  a linear chain of the same hydrodynamic volume does
+  ([\#184](https://github.com/JamesHWade/measure.sec/issues/184)).
+
+- `sec_raw_standards`, `sec_raw_unknowns` and `sec_raw_multidetector`
+  now match the molecular weights listed beside them. The peaks were 8
+  to 12 minutes wide, so the standards gave a calibration with an R² of
+  0.83 and every unknown came out near 135,000. The standards now fit
+  within 0.2%, and Mn and Mw of the unknowns are within 2% when they
+  elute between the standards. `true_mz` is now the value of the trace,
+  and the bimodal sample has assigned averages. The MALS signal of
+  `sec_raw_multidetector` is ten times larger. The calibration and
+  triple detection tutorials are rewritten for the new data
+  ([\#184](https://github.com/JamesHWade/measure.sec/issues/184)).
+
 - The traces in `sec_triple_detect` now match the molecular weights
   listed beside them. The peaks were 5 to 28 times too wide, so Mn came
   out about 70% to 99.9% too low. Mn and Mw over the peak are now within

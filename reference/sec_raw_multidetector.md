@@ -69,9 +69,15 @@ Synthetic data generated for package tutorials.
 
 This dataset simulates raw multi-detector SEC data before inter-detector
 delay correction. The detectors are physically separated in the flow
-path, so the simulated profiles are shifted. Detector-specific noise and
-drift mean the observed peak maxima need not recover the declared
-delays.
+path, so the simulated profiles are shifted. The flow rate is 1 mL/min.
+
+Each trace is made from the `mw` and `dispersity` listed beside it,
+along the same calibration and with the same broadening as
+[`sec_raw_standards`](https://jameshwade.github.io/measure.sec/reference/sec_raw_standards.md).
+Scattering is proportional to concentration times molecular weight in
+each slice, with no angular dependence. This moves the MALS peak toward
+the larger molecules, so its offset from RI is smaller than the declared
+delay.
 
 **Detector Configuration:**
 
@@ -169,7 +175,7 @@ if (requireNamespace("ggplot2", quietly = TRUE)) {
       x = "Time (min)",
       y = "Normalized Signal",
       title = "Raw Multi-Detector Data (Before Delay Correction)",
-      subtitle = "Noise and drift affect the observed peak maxima"
+      subtitle = "UV elutes before RI, and MALS after it"
     ) +
     theme_minimal()
 }

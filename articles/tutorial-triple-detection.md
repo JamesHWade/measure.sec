@@ -89,32 +89,51 @@ The delay standard shows the offset between the three channels:
 delay_std <- sec_raw_multidetector |>
   filter(sample_id == "PS-DelayStd")
 
-# Normalize each signal for comparison
-delay_plot <- delay_std |>
-  mutate(
-    ri_norm = ri_mv / max(ri_mv),
-    uv_norm = (uv_au * 1000) / max(uv_au * 1000),  # Scale AU to visible range
-    mals_norm = mals_mv / max(mals_mv)
-  ) |>
-  select(time_min, RI = ri_norm, UV = uv_norm, MALS = mals_norm) |>
-  pivot_longer(-time_min, names_to = "detector", values_to = "signal")
+# Correct the baseline of each detector
+delay_corrected <- recipe(
+  ri_mv + uv_au + mals_mv + time_min ~ sample_id,
+  data = delay_std
+) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(ri_mv, location = vars(time_min), col_name = "ri") |>
+  step_measure_input_long(uv_au, location = vars(time_min), col_name = "uv") |>
+  step_measure_input_long(mals_mv, location = vars(time_min), col_name = "mals") |>
+  step_sec_baseline(measures = c("ri", "uv", "mals")) |>
+  prep() |>
+  bake(new_data = NULL)
 
-peak_time_for_plot <- function(signal) {
-  smoothed <- stats::filter(signal, rep(1 / 5, 5), sides = 2)
-  smoothed[is.na(smoothed)] <- signal[is.na(smoothed)]
-  delay_std$time_min[which.max(smoothed)]
+# The highest reading depends on the noise, so take the center of the part of
+# the peak above half its height
+peak_center <- function(chrom) {
+  top <- chrom$value > max(chrom$value) / 2
+  weighted.mean(chrom$location[top], chrom$value[top])
 }
 peak_markers <- tibble(
   detector = c("RI", "UV", "MALS"),
   peak_time = c(
-    peak_time_for_plot(delay_std$ri_mv),
-    peak_time_for_plot(delay_std$uv_au),
-    peak_time_for_plot(delay_std$mals_mv)
+    peak_center(delay_corrected$ri[[1]]),
+    peak_center(delay_corrected$uv[[1]]),
+    peak_center(delay_corrected$mals[[1]])
   )
 )
 
+# Normalize each signal for comparison
+normalize <- function(chrom, detector) {
+  tibble(
+    time_min = chrom$location,
+    signal = chrom$value / max(chrom$value),
+    detector = detector
+  )
+}
+delay_plot <- bind_rows(
+  normalize(delay_corrected$ri[[1]], "RI"),
+  normalize(delay_corrected$uv[[1]], "UV"),
+  normalize(delay_corrected$mals[[1]], "MALS")
+) |>
+  filter(time_min > 13.5, time_min < 16)
+
 ggplot(delay_plot, aes(time_min, signal, color = detector)) +
-  geom_line(linewidth = 0.8) +
+  geom_line(linewidth = 0.4) +
   geom_vline(
     data = peak_markers,
     aes(xintercept = peak_time, colour = detector),
@@ -130,95 +149,52 @@ ggplot(delay_plot, aes(time_min, signal, color = detector)) +
   theme(legend.position = "bottom")
 ```
 
-![Line chart of independently normalized RI, UV, and MALS signals
-against time in minutes for PS-DelayStd in the synthetic
-\`sec_raw_multidetector\` dataset. Dashed vertical markers show the
-five-point-smoothed maximum of each channel; the maxima occur at
-different times and need not equal the geometric detector delays. Each
-signal is scaled to its own maximum, so response heights are not
-comparable.](tutorial-triple-detection_files/figure-html/plot-misaligned-1.png)
+![Line chart of normalized RI, UV, and MALS signals against time from
+13.5 to 16 minutes for the delay standard. The three peaks have the same
+shape and follow each other: UV first, RI 0.08 minutes later and MALS
+another 0.16 minutes later. A dashed vertical line marks the center of
+each
+peak.](tutorial-triple-detection_files/figure-html/plot-misaligned-1.png)
 
-Independently normalized detector responses for PS-DelayStd in the
-synthetic `sec_raw_multidetector` dataset, before correction. Dashed
-markers show maxima from the five-point moving average used below; those
-signal maxima are not the dataset’s declared geometric delay volumes.
+Detector responses of PS-DelayStd in the synthetic
+`sec_raw_multidetector` dataset before correction, each divided by its
+own maximum. Dashed lines mark the peak centers.
 
-The vertical markers show signal maxima, not physical detector offsets.
-`sec_raw_multidetector` stores the declared geometric offsets separately
-in `delay_uv_ml` and `delay_mals_ml`. A UV or scattering response can
-peak at a different time from RI because the channels weight composition
-and molecular weight differently.
+## Step 1: compare peak offsets with the declared delays
 
-## Step 1: compare peak-time offsets with declared delays
-
-The example smooths each signal with a five-point moving average, finds
-its maximum, then calculates target-minus-reference peak-time offsets.
-These maxima are signal-dependent and do not by themselves establish the
-geometric detector delay.
+The dataset stores the delays it was made with in `delay_uv_ml` and
+`delay_mals_ml`. At 1 mL/min, a delay of 0.1 mL is 0.1 minutes.
 
 ``` r
 
-# Find peak time for each detector
-find_peak_time <- function(time, signal) {
-  # Simple peak finding: maximum after smoothing
-  smoothed <- stats::filter(signal, rep(1/5, 5), sides = 2)
-  smoothed[is.na(smoothed)] <- signal[is.na(smoothed)]
-  time[which.max(smoothed)]
-}
-
-# Calculate peak times
-ri_peak <- find_peak_time(delay_std$time_min, delay_std$ri_mv)
-uv_peak <- find_peak_time(delay_std$time_min, delay_std$uv_au)
-mals_peak <- find_peak_time(delay_std$time_min, delay_std$mals_mv)
-
-cat("Peak retention times:\n")
-#> Peak retention times:
-cat("  RI:   ", round(ri_peak, 3), "min\n")
-#>   RI:    15.552 min
-cat("  UV:   ", round(uv_peak, 3), "min\n")
-#>   UV:    15.132 min
-cat("  MALS: ", round(mals_peak, 3), "min\n")
-#>   MALS:  14.757 min
-
-# Calculate peak-time offsets relative to RI (the reference)
-peak_offset_uv_min <- uv_peak - ri_peak
-peak_offset_mals_min <- mals_peak - ri_peak
-
-cat("\nPeak-time offsets relative to RI:\n")
-#> 
-#> Peak-time offsets relative to RI:
-cat("  UV:   ", round(peak_offset_uv_min, 4), "min\n")
-#>   UV:    -0.42 min
-cat("  MALS: ", round(peak_offset_mals_min, 4), "min\n")
-#>   MALS:  -0.795 min
-
-# Compare peak-time offsets with the dataset's declared geometric delays.
 flow_rate <- 1.0
-peak_offset_comparison <- tibble(
-  detector = c("UV", "MALS"),
-  peak_offset_min = c(peak_offset_uv_min, peak_offset_mals_min),
-  peak_offset_equivalent_mL = c(peak_offset_uv_min, peak_offset_mals_min) *
-    flow_rate,
-  declared_geometric_delay_mL = c(
-    unique(delay_std$delay_uv_ml),
-    unique(delay_std$delay_mals_ml)
-  )
-)
-knitr::kable(peak_offset_comparison, digits = 3)
+ri_peak <- peak_markers$peak_time[peak_markers$detector == "RI"]
+
+peak_markers |>
+  filter(detector != "RI") |>
+  mutate(
+    offset_min = peak_time - ri_peak,
+    offset_mL = offset_min * flow_rate,
+    declared_delay_mL = c(
+      unique(delay_std$delay_uv_ml),
+      unique(delay_std$delay_mals_ml)
+    )
+  ) |>
+  knitr::kable(digits = 3)
 ```
 
-| detector | peak_offset_min | peak_offset_equivalent_mL | declared_geometric_delay_mL |
-|:---|---:|---:|---:|
-| UV | -0.420 | -0.420 | -0.08 |
-| MALS | -0.795 | -0.795 | 0.18 |
+| detector | peak_time | offset_min | offset_mL | declared_delay_mL |
+|:---------|----------:|-----------:|----------:|------------------:|
+| UV       |    14.436 |     -0.081 |    -0.081 |             -0.08 |
+| MALS     |    14.673 |      0.157 |     0.157 |              0.18 |
 
-The table compares peak-time offsets with the geometric offsets declared
-in the bundled dataset. They differ in this noisy example. UV and
-scattering responses can weight composition and molecular weight
-differently, so a global signal maximum is not by itself a
-geometric-delay estimate. The recipe below uses the declared
-delay-volume fields; use values established for the instrument method in
-an analysis.
+The UV offset equals the declared delay. The MALS offset is 0.02 mL
+smaller. Scattering depends on molecular weight as well as
+concentration, so the MALS peak leans toward the larger molecules, which
+elute first. Even in this narrow standard, with a dispersity of 1.02,
+that moves the peak. To measure a scattering delay, use a sample whose
+molecules all have the same molecular weight, such as a protein. The
+recipe below uses the declared delays.
 
 ## Step 2: apply delay correction
 
@@ -280,10 +256,11 @@ aligned_plot <- tibble(
   location = rep(ri_chrom$location, 3),
   signal = c(ri_norm, uv_norm, mals_norm),
   detector = rep(c("RI", "UV", "MALS"), each = length(ri_norm))
-)
+) |>
+  filter(location > 13.5, location < 16)
 
 ggplot(aligned_plot, aes(location, signal, color = detector)) +
-  geom_line(linewidth = 0.8, na.rm = TRUE) +
+  geom_line(linewidth = 0.4, na.rm = TRUE) +
   scale_color_manual(values = c("RI" = "#2E86AB", "UV" = "#A23B72", "MALS" = "#F18F01")) +
   labs(
     x = "Time (min)",
@@ -294,23 +271,18 @@ ggplot(aligned_plot, aes(location, signal, color = detector)) +
   theme(legend.position = "bottom")
 ```
 
-![Line chart of independently normalized RI, UV, and MALS signals
-against time in minutes for PS-DelayStd in the synthetic
-\`sec_raw_multidetector\` dataset, after interpolation using the
-declared UV and MALS delay volumes. The response maxima do not all
-coincide after correction. Missing values at unsupported edges leave
-gaps rather than extending the
-curves.](tutorial-triple-detection_files/figure-html/plot-aligned-1.png)
+![Line chart of normalized RI, UV, and MALS signals against time from
+13.5 to 16 minutes for the delay standard after the delay correction.
+The three peaks nearly overlap. The MALS peak lies very slightly to the
+left of the other
+two.](tutorial-triple-detection_files/figure-html/plot-aligned-1.png)
 
-Independently normalized PS-DelayStd responses after applying the
-declared geometric delay volumes from the bundled dataset. Values
-outside interpolation support remain missing; signal maxima can remain
-offset because the detector responses differ.
+Normalized PS-DelayStd responses after correcting for the declared
+delays. RI and UV coincide. MALS stays 0.02 minutes earlier, because
+scattering weights the larger molecules.
 
-The recipe applies the declared path delays, so response maxima need not
-coincide. This plot shows the corrected coordinate relationship and
-missing edge support; peak alignment alone is not a validation of the
-molecular-weight calculation.
+The recipe reads each target at a shifted time. Where that time falls
+outside the recorded run, at the edges, the corrected signal is missing.
 
 ## Step 3: process sample signals
 
@@ -440,10 +412,10 @@ print(all_results)
 #> # A tibble: 4 × 4
 #>   sample_id   known_mw peak_time dn_dc
 #>   <chr>          <dbl>     <dbl> <dbl>
-#> 1 PS-DelayStd   100000      15.6 0.185
-#> 2 Sample-1       75000      14.6 0.185
-#> 3 Sample-2      150000      14.1 0.085
-#> 4 Sample-3       45000      16.0 0.15
+#> 1 PS-DelayStd   100000      14.5 0.185
+#> 2 Sample-1       75000      15.2 0.185
+#> 3 Sample-2      150000      14.4 0.085
+#> 4 Sample-3       45000      15.5 0.15
 ```
 
 ## Overlay processed chromatograms
@@ -481,7 +453,10 @@ plot_data <- sec_raw_multidetector |>
   purrr::map(process_for_plot) |>
   bind_rows()
 
-ggplot(plot_data, aes(location, value, color = label)) +
+# Each trace has 12,001 readings. Every tenth is enough for a plot.
+plot_data |>
+  slice(seq(1, n(), by = 10), .by = sample_id) |>
+  ggplot(aes(location, value, color = label)) +
   geom_line(linewidth = 0.8) +
   scale_color_viridis_d(option = "turbo") +
   labs(
@@ -528,11 +503,12 @@ curves are not molecular-weight calculations.
 
 The example applies the dataset’s declared UV and MALS delay volumes,
 converts them to time using the stated flow rate, and interpolates onto
-the fixed time axis. The response maxima are diagnostics; they do not
-estimate those path delays. Re-measure detector delays after changing
-the flow path. The sample recipe processes RI, UV, and MALS signals; an
-absolute MALS molecular-weight estimate also requires a calibrated
-scattering channel and concentration with a declared unit.
+the fixed time axis. The offset between two peaks equals the delay only
+when both detectors respond to the same quantity. Re-measure detector
+delays after changing the flow path. The sample recipe processes RI, UV,
+and MALS signals; an absolute MALS molecular-weight estimate also
+requires a calibrated scattering channel and concentration with a
+declared unit.
 
 ## Next steps
 

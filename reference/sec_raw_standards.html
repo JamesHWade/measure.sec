@@ -94,11 +94,14 @@ baseline drift and injection artifacts for tutorial examples.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The simulated signals have not been processed. They include:</p>
-<p><strong>Simulated Signal Features:</strong></p><ul><li><p>Gaussian noise on detector signal</p></li>
-<li><p>Slow baseline drift from temperature fluctuations</p></li>
+    <p>Each trace is made from the <code>mp</code> and <code>dispersity</code> listed beside it. The mass
+distribution is log-normal in molecular weight, with its maximum at <code>mp</code>, and
+elutes along the cubic calibration of <code><a href="sec_ps_standards.html">sec_ps_standards</a></code>. Gaussian
+broadening has a standard deviation of 0.1 min. The flow rate is 1 mL/min.</p>
+<p>The simulated signals have not been processed. They include:</p>
+<p><strong>Simulated Signal Features:</strong></p><ul><li><p>Gaussian noise of 0.8 mV plus 2\<!-- % of the signal --></p></li>
+<li><p>Baseline drift of 1 to 2 mV along a curve, from temperature fluctuations</p></li>
 <li><p>Injection artifacts at start of run</p></li>
-<li><p>Peak tailing typical of SEC columns</p></li>
 </ul><p><strong>Standards Included:</strong>
 12 polystyrene narrow standards spanning 580 Da to 930,000 Da, covering
 the typical analytical SEC range. Standards are based on commercial kit

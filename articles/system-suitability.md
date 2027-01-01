@@ -8,10 +8,10 @@ acceptance criteria are provided by the analyst or taken from the
 function’s defaults; they are not selected or validated by the package.
 
 `sec_system_suitability` is a synthetic teaching dataset. Its
-`expected_*` columns are generated scenario values, not metrics
-calculated from the raw traces. The dataset contains a sequence of
-column-age scenarios, not replicate injections, so it cannot show
-repeatability.
+`expected_*` columns are chosen scenario values, and the traces were
+made from them. They are not measurements of a real column. The dataset
+contains a sequence of column-age scenarios, not replicate injections,
+so it cannot show repeatability.
 
 ## Synthetic column-age example
 

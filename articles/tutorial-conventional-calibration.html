@@ -95,8 +95,8 @@
 <p>This tutorial uses the package’s synthetic raw standards and
 unknown-sample datasets to show how to process signals, fit and inspect
 a conventional calibration, save it, and apply it to other samples. The
-shipped values support a reproducible example; they do not qualify an
-instrument or method.</p>
+samples are made from known molecular weights, so you can check each
+result.</p>
 </div>
 <div class="section level2">
 <h2 id="prerequisites">Prerequisites<a class="anchor" aria-label="anchor" href="#prerequisites"></a>
@@ -113,8 +113,8 @@ tutorial</li>
 </h2>
 <p>The first part processes twelve synthetic polystyrene standards and
 saves the fitted calibration. The second part applies that calibration
-to synthetic unknown chromatograms and compares calculated averages with
-the generator-assigned values in the example dataset.</p>
+to six synthetic unknowns and compares the averages with the values they
+were made from.</p>
 </div>
 <div class="section level2">
 <h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
@@ -150,17 +150,10 @@ the generator-assigned values in the example dataset.</p>
 <h3 id="load-raw-standard-data">Load raw standard data<a class="anchor" aria-label="anchor" href="#load-raw-standard-data"></a>
 </h3>
 <p>The package includes <code>sec_raw_standards</code>, a synthetic
-tutorial dataset with twelve polystyrene standard traces. It was
-generated with noise, baseline drift, and injection artifacts to
-resemble features found in raw exports; it is not instrument data.</p>
-<p>This example has three different kinds of values. <code>mp</code> is
-the molecular-weight input used by the generator to place a standard
-peak. The generator’s declared retention-time convention is
-<code>19 - 0.75 * log10(mp)</code>; it is a construction parameter, not
-a measurement. The raw maximum and the maximum after baseline correction
-are observations extracted from the distributed traces. Treating the
-generator input as if it were an independently measured peak would hide
-the distinction this tutorial is intended to inspect.</p>
+dataset with twelve narrow polystyrene standards. Each trace is made
+from the peak molecular weight (<code>mp</code>) and dispersity listed
+beside it. Column broadening, noise, baseline drift and an injection
+artifact are then added, to resemble a raw export.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">sec_raw_standards</span><span class="op">)</span></span>
 <span></span>
@@ -199,6 +192,8 @@ the distinction this tutorial is intended to inspect.</p>
 <code class="sourceCode R"><span><span class="va">sec_raw_standards</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">standard_name</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"PS-580"</span>, <span class="st">"PS-67500"</span>, <span class="st">"PS-930000"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/arrange.html" class="external-link">arrange</a></span><span class="op">(</span><span class="va">standard_name</span>, <span class="va">time_min</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="co"># Each trace has 10,801 readings. Every tenth is enough for a plot.</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://dplyr.tidyverse.org/reference/context.html" class="external-link">n</a></span><span class="op">(</span><span class="op">)</span>, by <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>, .by <span class="op">=</span> <span class="va">standard_name</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">time_min</span>, <span class="va">ri_mv</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span>color <span class="op">=</span> <span class="st">"#2E86AB"</span>, linewidth <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">standard_name</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">1</span>, scales <span class="op">=</span> <span class="st">"free_y"</span><span class="op">)</span> <span class="op">+</span></span>
@@ -219,8 +214,8 @@ the noise and baseline variation present in the tutorial data.
 <li>Higher MW standards elute earlier (larger molecules excluded from
 pores)</li>
 <li>Lower MW standards elute later (smaller molecules enter pores)</li>
-<li>There’s visible noise and baseline variation—this is normal for raw
-data</li>
+<li>There’s a spike at injection, and visible noise and drift. This is
+normal for raw data</li>
 </ul>
 </div>
 <div class="section level3">
@@ -229,146 +224,65 @@ data</li>
 <p>Before building a calibration curve, we need to:</p>
 <ol style="list-style-type: decimal">
 <li>Baseline correct each chromatogram</li>
-<li>Find the peak retention time for each standard</li>
+<li>Find the retention time of each peak</li>
 </ol>
+<p>The highest single reading depends on the noise. This example takes
+the center of the upper half of the peak instead, which averages over
+many readings.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Process each standard separately and find peak retention times</span></span>
-<span><span class="va">process_standard</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">std_data</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">std_name</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">std_data</span><span class="op">$</span><span class="va">standard_name</span><span class="op">)</span></span>
-<span>  <span class="va">mp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">std_data</span><span class="op">$</span><span class="va">mp</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="co"># Correct the baseline of all standards</span></span>
+<span><span class="va">standards_corrected</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span></span>
+<span>  <span class="va">ri_mv</span> <span class="op">+</span> <span class="va">time_min</span> <span class="op">~</span> <span class="va">standard_name</span>,</span>
+<span>  data <span class="op">=</span> <span class="va">sec_raw_standards</span></span>
+<span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">standard_name</span>, new_role <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span>
+<span>    <span class="va">ri_mv</span>,</span>
+<span>    location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">time_min</span><span class="op">)</span>,</span>
+<span>    col_name <span class="op">=</span> <span class="st">"ri"</span></span>
+<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
-<span>  <span class="va">raw_peak_idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.min.html" class="external-link">which.max</a></span><span class="op">(</span><span class="va">std_data</span><span class="op">$</span><span class="va">ri_mv</span><span class="op">)</span></span>
-<span>  <span class="va">raw_retention_time</span> <span class="op">&lt;-</span> <span class="va">std_data</span><span class="op">$</span><span class="va">time_min</span><span class="op">[[</span><span class="va">raw_peak_idx</span><span class="op">]</span><span class="op">]</span></span>
-<span>  <span class="va">generator_retention_time</span> <span class="op">&lt;-</span> <span class="fl">19</span> <span class="op">-</span> <span class="fl">0.75</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log10</a></span><span class="op">(</span><span class="va">mp</span><span class="op">)</span></span>
-<span></span>
-<span>  <span class="co"># Create recipe for baseline correction</span></span>
-<span>  <span class="va">rec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">ri_mv</span> <span class="op">+</span> <span class="va">time_min</span> <span class="op">~</span> <span class="va">standard_name</span>, data <span class="op">=</span> <span class="va">std_data</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>    <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">standard_name</span>, new_role <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>    <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span>
-<span>      <span class="va">ri_mv</span>,</span>
-<span>      location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">time_min</span><span class="op">)</span>,</span>
-<span>      col_name <span class="op">=</span> <span class="st">"ri"</span></span>
-<span>    <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>    <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span></span>
-<span></span>
-<span>  <span class="co"># Process</span></span>
-<span>  <span class="va">processed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
-<span></span>
-<span>  <span class="co"># Extract chromatogram data</span></span>
-<span>  <span class="va">chrom</span> <span class="op">&lt;-</span> <span class="va">processed</span><span class="op">$</span><span class="va">ri</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
-<span></span>
-<span>  <span class="co"># Find peak (maximum signal after baseline correction)</span></span>
-<span>  <span class="va">peak_idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.min.html" class="external-link">which.max</a></span><span class="op">(</span><span class="va">chrom</span><span class="op">$</span><span class="va">value</span><span class="op">)</span></span>
-<span>  <span class="va">peak_time</span> <span class="op">&lt;-</span> <span class="va">chrom</span><span class="op">$</span><span class="va">location</span><span class="op">[</span><span class="va">peak_idx</span><span class="op">]</span></span>
-<span>  <span class="va">peak_height</span> <span class="op">&lt;-</span> <span class="va">chrom</span><span class="op">$</span><span class="va">value</span><span class="op">[</span><span class="va">peak_idx</span><span class="op">]</span></span>
-<span></span>
-<span>  <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
-<span>    standard_name <span class="op">=</span> <span class="va">std_name</span>,</span>
-<span>    mp <span class="op">=</span> <span class="va">mp</span>,</span>
-<span>    log_mp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log10</a></span><span class="op">(</span><span class="va">mp</span><span class="op">)</span>,</span>
-<span>    generator_retention_time <span class="op">=</span> <span class="va">generator_retention_time</span>,</span>
-<span>    raw_retention_time <span class="op">=</span> <span class="va">raw_retention_time</span>,</span>
-<span>    retention_time <span class="op">=</span> <span class="va">peak_time</span>,</span>
-<span>    peak_height <span class="op">=</span> <span class="va">peak_height</span></span>
-<span>  <span class="op">)</span></span>
+<span><span class="co"># Center of the part of the peak above half its height</span></span>
+<span><span class="va">peak_center</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">chrom</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">top</span> <span class="op">&lt;-</span> <span class="va">chrom</span><span class="op">$</span><span class="va">value</span> <span class="op">&gt;</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">chrom</span><span class="op">$</span><span class="va">value</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/stats/weighted.mean.html" class="external-link">weighted.mean</a></span><span class="op">(</span><span class="va">chrom</span><span class="op">$</span><span class="va">location</span><span class="op">[</span><span class="va">top</span><span class="op">]</span>, <span class="va">chrom</span><span class="op">$</span><span class="va">value</span><span class="op">[</span><span class="va">top</span><span class="op">]</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
-<span><span class="co"># Process all standards</span></span>
-<span><span class="va">peak_data</span> <span class="op">&lt;-</span> <span class="va">sec_raw_standards</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">standard_name</span>, <span class="va">mp</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_split.html" class="external-link">group_split</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu">purrr</span><span class="fu">::</span><span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html" class="external-link">map</a></span><span class="op">(</span><span class="va">process_standard</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span><span class="va">peak_data</span> <span class="op">&lt;-</span> <span class="va">standards_corrected</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>retention_time <span class="op">=</span> <span class="fu">purrr</span><span class="fu">::</span><span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html" class="external-link">map_dbl</a></span><span class="op">(</span><span class="va">ri</span>, <span class="va">peak_center</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">standard_name</span>, <span class="va">retention_time</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html" class="external-link">left_join</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/distinct.html" class="external-link">distinct</a></span><span class="op">(</span><span class="va">sec_raw_standards</span>, <span class="va">standard_name</span>, <span class="va">mp</span>, <span class="va">log_mp</span><span class="op">)</span>,</span>
+<span>    by <span class="op">=</span> <span class="st">"standard_name"</span></span>
+<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/arrange.html" class="external-link">arrange</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/desc.html" class="external-link">desc</a></span><span class="op">(</span><span class="va">mp</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">peak_data</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 12 × 7</span></span></span>
-<span><span class="co">#&gt;    standard_name     mp log_mp generator_retention_time raw_retention_time</span></span>
-<span><span class="co">#&gt;    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>                    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> PS-930000     <span style="text-decoration: underline;">930</span>000   5.97                     14.5               14.7</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> PS-495000     <span style="text-decoration: underline;">495</span>000   5.69                     14.7               14.9</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> PS-270000     <span style="text-decoration: underline;">270</span>000   5.43                     14.9               15.2</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> PS-135000     <span style="text-decoration: underline;">135</span>000   5.13                     15.2               15.2</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> PS-67500       <span style="text-decoration: underline;">67</span>500   4.83                     15.4               15.2</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> PS-33500       <span style="text-decoration: underline;">33</span>500   4.53                     15.6               15.3</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> PS-19600       <span style="text-decoration: underline;">19</span>600   4.29                     15.8               16.0</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> PS-9680         <span style="text-decoration: underline;">9</span>680   3.99                     16.0               16.0</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> PS-5970         <span style="text-decoration: underline;">5</span>970   3.78                     16.2               16.6</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> PS-2960         <span style="text-decoration: underline;">2</span>960   3.47                     16.4               16.4</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">11</span> PS-1270         <span style="text-decoration: underline;">1</span>270   3.10                     16.7               16.5</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">12</span> PS-580           580   2.76                     16.9               17.0</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># ℹ 2 more variables: retention_time &lt;dbl&gt;, peak_height &lt;dbl&gt;</span></span></span></code></pre></div>
-<p>The following plot keeps the generator target beside the two peak
-locations actually extracted from each trace. It is a diagnostic of this
-fixture, not a calibration acceptance plot: noise, drift, peak shape,
-and the chosen baseline window can move the observed maximum away from
-the generator input.</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">apex_comparison</span> <span class="op">&lt;-</span> <span class="va">peak_data</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span></span>
-<span>    <span class="va">standard_name</span>,</span>
-<span>    <span class="va">mp</span>,</span>
-<span>    <span class="va">generator_retention_time</span>,</span>
-<span>    <span class="va">raw_retention_time</span>,</span>
-<span>    <span class="va">retention_time</span></span>
-<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://tidyr.tidyverse.org/reference/pivot_longer.html" class="external-link">pivot_longer</a></span><span class="op">(</span></span>
-<span>    cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>      <span class="va">generator_retention_time</span>,</span>
-<span>      <span class="va">raw_retention_time</span>,</span>
-<span>      <span class="va">retention_time</span></span>
-<span>    <span class="op">)</span>,</span>
-<span>    names_to <span class="op">=</span> <span class="st">"source"</span>,</span>
-<span>    values_to <span class="op">=</span> <span class="st">"retention_time"</span></span>
-<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
-<span>    source <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/recode.html" class="external-link">recode</a></span><span class="op">(</span></span>
-<span>      <span class="va">source</span>,</span>
-<span>      generator_retention_time <span class="op">=</span> <span class="st">"Generator input"</span>,</span>
-<span>      raw_retention_time <span class="op">=</span> <span class="st">"Raw maximum"</span>,</span>
-<span>      retention_time <span class="op">=</span> <span class="st">"Baseline-corrected maximum"</span></span>
-<span>    <span class="op">)</span></span>
-<span>  <span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">apex_comparison</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">mp</span>, <span class="va">retention_time</span>, color <span class="op">=</span> <span class="va">source</span>, shape <span class="op">=</span> <span class="va">source</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span></span>
-<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>group <span class="op">=</span> <span class="va">standard_name</span><span class="op">)</span>,</span>
-<span>    color <span class="op">=</span> <span class="st">"grey75"</span>,</span>
-<span>    linewidth <span class="op">=</span> <span class="fl">0.35</span>,</span>
-<span>    show.legend <span class="op">=</span> <span class="cn">FALSE</span></span>
-<span>  <span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span>size <span class="op">=</span> <span class="fl">2.3</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html" class="external-link">scale_x_log10</a></span><span class="op">(</span>labels <span class="op">=</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/label_number.html" class="external-link">label_comma</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span></span>
-<span>    x <span class="op">=</span> <span class="st">"Standard molecular weight input (Da)"</span>,</span>
-<span>    y <span class="op">=</span> <span class="st">"Peak time (min)"</span>,</span>
-<span>    color <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>    shape <span class="op">=</span> <span class="cn">NULL</span></span>
-<span>  <span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span>base_size <span class="op">=</span> <span class="fl">11</span><span class="op">)</span></span></code></pre></div>
-<div class="figure">
-<img src="tutorial-conventional-calibration_files/figure-html/compare-standard-apices-1.png" class="r-plt" alt="Line plot on a logarithmic molecular-weight axis comparing declared generator peak time, raw detector maximum, and baseline-corrected detector maximum for twelve synthetic standards. Higher molecular weights have earlier nominal times, while several raw and corrected maxima depart from the declared times." width="672"><p class="caption">
-Declared generator peak times and two observed maxima for the twelve
-distributed synthetic standards. The generator time is the input
-convention; raw and baseline-corrected times are maxima extracted from
-the shipped traces.
-</p>
-</div>
-<p>The noiseless peaks elute in the expected order. Two neighboring
-pairs reverse after noise is added; three reverse after baseline
-correction. For the 580 Da standard, the raw maximum is at 17.015
-minutes and the corrected maximum at 15.668 minutes. The final 5% of
-this trace still contains, on average, 63% of the noiseless peak height.
-Subtracting that edge as background changes the shape of the peak. The
-<a href="https://github.com/JamesHWade/measure.sec/tree/main/tools/fixture-qualification" class="external-link">fixture
-replay</a> shows the intermediate signals for all twelve standards.</p>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 12 × 4</span></span></span>
+<span><span class="co">#&gt;    standard_name retention_time     mp log_mp</span></span>
+<span><span class="co">#&gt;    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> PS-930000               12.3 <span style="text-decoration: underline;">930</span>000   5.97</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> PS-495000               13.0 <span style="text-decoration: underline;">495</span>000   5.69</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> PS-270000               13.5 <span style="text-decoration: underline;">270</span>000   5.43</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> PS-135000               14.2 <span style="text-decoration: underline;">135</span>000   5.13</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> PS-67500                14.9  <span style="text-decoration: underline;">67</span>500   4.83</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> PS-33500                15.6  <span style="text-decoration: underline;">33</span>500   4.53</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> PS-19600                16.1  <span style="text-decoration: underline;">19</span>600   4.29</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> PS-9680                 16.7   <span style="text-decoration: underline;">9</span>680   3.99</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> PS-5970                 17.2   <span style="text-decoration: underline;">5</span>970   3.78</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> PS-2960                 17.9   <span style="text-decoration: underline;">2</span>960   3.47</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">11</span> PS-1270                 18.7   <span style="text-decoration: underline;">1</span>270   3.10</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">12</span> PS-580                  19.5    580   2.76</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="build-the-calibration-curve">Build the calibration curve<a class="anchor" aria-label="anchor" href="#build-the-calibration-curve"></a>
 </h3>
 <p>Now we fit a polynomial relationship between retention time and
 log(MW):</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Prepare calibration data in the required format</span></span>
 <span><span class="va">cal_data</span> <span class="op">&lt;-</span> <span class="va">peak_data</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">standard_name</span>, retention <span class="op">=</span> <span class="va">retention_time</span>, log_mw <span class="op">=</span> <span class="va">log_mp</span><span class="op">)</span></span>
@@ -384,25 +298,27 @@ log(MW):</p>
 <span><span class="co">#&gt; lm(formula = log_mw ~ poly(retention, 3, raw = TRUE), data = cal_data)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Residuals:</span></span>
-<span><span class="co">#&gt;      Min       1Q   Median       3Q      Max </span></span>
-<span><span class="co">#&gt; -0.76711 -0.30311  0.05885  0.24252  0.79052 </span></span>
+<span><span class="co">#&gt;        Min         1Q     Median         3Q        Max </span></span>
+<span><span class="co">#&gt; -6.167e-04 -1.171e-04  1.148e-05  1.468e-04  4.889e-04 </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Coefficients:</span></span>
-<span><span class="co">#&gt;                                  Estimate Std. Error t value Pr(&gt;|t|)</span></span>
-<span><span class="co">#&gt; (Intercept)                     -9825.163   6164.019  -1.594    0.150</span></span>
-<span><span class="co">#&gt; poly(retention, 3, raw = TRUE)1  1928.243   1201.114   1.605    0.147</span></span>
-<span><span class="co">#&gt; poly(retention, 3, raw = TRUE)2  -125.880     77.969  -1.615    0.145</span></span>
-<span><span class="co">#&gt; poly(retention, 3, raw = TRUE)3     2.735      1.686   1.622    0.143</span></span>
+<span><span class="co">#&gt;                                   Estimate Std. Error t value Pr(&gt;|t|)    </span></span>
+<span><span class="co">#&gt; (Intercept)                      9.349e+00  4.646e-02 201.248 4.16e-16 ***</span></span>
+<span><span class="co">#&gt; poly(retention, 3, raw = TRUE)1 -3.172e-02  8.942e-03  -3.547  0.00754 ** </span></span>
+<span><span class="co">#&gt; poly(retention, 3, raw = TRUE)2 -2.644e-02  5.677e-04 -46.571 4.99e-11 ***</span></span>
+<span><span class="co">#&gt; poly(retention, 3, raw = TRUE)3  5.484e-04  1.189e-05  46.125 5.39e-11 ***</span></span>
+<span><span class="co">#&gt; ---</span></span>
+<span><span class="co">#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Residual standard error: 0.4956 on 8 degrees of freedom</span></span>
-<span><span class="co">#&gt; Multiple R-squared:  0.8324, Adjusted R-squared:  0.7696 </span></span>
-<span><span class="co">#&gt; F-statistic: 13.25 on 3 and 8 DF,  p-value: 0.001805</span></span>
+<span><span class="co">#&gt; Residual standard error: 0.0003473 on 8 degrees of freedom</span></span>
+<span><span class="co">#&gt; Multiple R-squared:      1,  Adjusted R-squared:      1 </span></span>
+<span><span class="co">#&gt; F-statistic: 3.24e+07 on 3 and 8 DF,  p-value: &lt; 2.2e-16</span></span>
 <span></span>
 <span><span class="co"># Calculate R-squared</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"\nCalibration R² ="</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">cal_fit</span><span class="op">)</span><span class="op">$</span><span class="va">r.squared</span>, <span class="fl">5</span><span class="op">)</span>, <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Calibration R² = 0.83243</span></span></code></pre></div>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<span><span class="co">#&gt; Calibration R² = 1</span></span></code></pre></div>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cal_pred</span> <span class="op">&lt;-</span> <span class="va">cal_data</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
 <span>    fitted <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">cal_fit</span><span class="op">)</span>,</span>
@@ -451,20 +367,18 @@ log(MW):</p>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span>base_size <span class="op">=</span> <span class="fl">11</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="tutorial-conventional-calibration_files/figure-html/plot-calibration-1.png" class="r-plt" alt="Scatter chart of twelve synthetic polystyrene standards with a cubic calibration curve and confidence band. Retention time in minutes is on the horizontal axis; log10 peak molecular weight in daltons is on the vertical axis. The cubic curve decreases through the middle and turns upward near both ends; several standards sit far from the fitted curve. The shaded band is the 95% confidence interval for the fitted mean." width="672"><p class="caption">
+<img src="tutorial-conventional-calibration_files/figure-html/plot-calibration-1.png" class="r-plt" alt="Scatter chart of twelve synthetic polystyrene standards with a cubic calibration curve and confidence band. Retention time in minutes is on the horizontal axis; log10 peak molecular weight in daltons is on the vertical axis. The curve falls steadily from about 12 to 19.5 minutes and passes through every standard." width="672"><p class="caption">
 Cubic calibration fitted to the peak retention times of the twelve
 synthetic standards. The shaded band is a 95% confidence interval for
 the fitted mean curve, not a prediction interval for a future
-measurement. The curve turns upward near both ends and departs
-substantially from several points in this example.
+measurement. It is narrower than the line here.
 </p>
 </div>
-<p>This synthetic fit is unsuitable for quantitative use: R-squared is
-about 0.832, the curve turns upward near both ends, and some standards
-have large percent differences. The unknown-sample comparison below also
-shows poor agreement. For an experimental run, inspect the standards and
-their baseline regions before interpreting any calculated molecular
-weights.</p>
+<p>The fit is almost perfect because the data are synthetic. Real
+standards scatter more, since their certified molecular weights and the
+flow rate both carry uncertainty. Check that the curve falls over its
+whole range. If it turns upward anywhere, one retention time gives the
+wrong molecular weight.</p>
 </div>
 <div class="section level3">
 <h3 id="review-calibration-fit">Review calibration fit<a class="anchor" aria-label="anchor" href="#review-calibration-fit"></a>
@@ -473,7 +387,7 @@ weights.</p>
 weights with the declared <code>mp</code> inputs for each standard. R²
 and RMSE summarize the fit, but neither has a universal acceptance
 threshold; set criteria for the method and its intended use.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Calculate % deviation for each standard</span></span>
 <span><span class="va">cal_pred</span> <span class="op">&lt;-</span> <span class="va">cal_pred</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html" class="external-link">left_join</a></span><span class="op">(</span><span class="va">peak_data</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">standard_name</span>, <span class="va">mp</span><span class="op">)</span>, by <span class="op">=</span> <span class="st">"standard_name"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -514,7 +428,7 @@ Residuals from the cubic fit at the twelve synthetic standards. The
 horizontal line marks zero residual.
 </p>
 </div>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">p2</span></span></code></pre></div>
 <div class="figure">
 <img src="tutorial-conventional-calibration_files/figure-html/validate-calibration-2.png" class="r-plt" alt="Horizontal bar chart of percent difference from the declared peak molecular-weight input for twelve synthetic standards. Standard names are listed vertically and deviation is on the horizontal axis. A zero line marks exact agreement; bars extend to either side according to the signed difference." width="672"><p class="caption">
@@ -523,18 +437,18 @@ inputs for each synthetic standard. The zero line marks agreement; no
 acceptance limits are shown.
 </p>
 </div>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Calibration quality summary</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"=== Calibration Quality Summary ===\n\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; === Calibration Quality Summary ===</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"R-squared:        "</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">cal_fit</span><span class="op">)</span><span class="op">$</span><span class="va">r.squared</span>, <span class="fl">6</span><span class="op">)</span>, <span class="st">"\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; R-squared:         0.832433</span></span>
+<span><span class="co">#&gt; R-squared:         1</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"Residual Std Err: "</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">cal_fit</span><span class="op">)</span><span class="op">$</span><span class="va">sigma</span>, <span class="fl">4</span><span class="op">)</span>, <span class="st">"log₁₀ MW\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Residual Std Err:  0.4956 log₁₀ MW</span></span>
+<span><span class="co">#&gt; Residual Std Err:  3e-04 log₁₀ MW</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"Max |% Deviation|:"</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">cal_pred</span><span class="op">$</span><span class="va">pct_deviation</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>, <span class="st">"%\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Max |% Deviation|: 484.94 %</span></span>
+<span><span class="co">#&gt; Max |% Deviation|: 0.14 %</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"Mean |% Deviation|:"</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">cal_pred</span><span class="op">$</span><span class="va">pct_deviation</span><span class="op">)</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>, <span class="st">"%\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Mean |% Deviation|: 99.12 %</span></span>
+<span><span class="co">#&gt; Mean |% Deviation|: 0.05 %</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"\nCalibration Range:\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; Calibration Range:</span></span>
@@ -543,7 +457,7 @@ acceptance limits are shown.
 <span><span class="co">#&gt;   MW:         580 to 930,000 Da</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"  Retention: "</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">cal_data</span><span class="op">$</span><span class="va">retention</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>, <span class="st">"to"</span>,</span>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">cal_data</span><span class="op">$</span><span class="va">retention</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span>, <span class="st">"min\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   Retention:  14.64 to 16.21 min</span></span></code></pre></div>
+<span><span class="co">#&gt;   Retention:  12.33 to 19.46 min</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="save-the-calibration">Save the calibration<a class="anchor" aria-label="anchor" href="#save-the-calibration"></a>
@@ -552,7 +466,7 @@ acceptance limits are shown.
 without fitting again. This example uses a synthetic PS-50K trace to
 prepare the step; <code>ps_cal</code> defines the calibration
 standards.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">sec_triple_detect</span>, package <span class="op">=</span> <span class="st">"measure.sec"</span><span class="op">)</span></span>
 <span><span class="va">calibration_trace</span> <span class="op">&lt;-</span> <span class="va">sec_triple_detect</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">sample_id</span> <span class="op">==</span> <span class="st">"PS-50K"</span><span class="op">)</span></span>
@@ -571,16 +485,15 @@ standards.</p>
 <span>  <span class="fu"><a href="../reference/step_sec_conventional_cal.html">step_sec_conventional_cal</a></span><span class="op">(</span></span>
 <span>    measures <span class="op">=</span> <span class="st">"ri"</span>,</span>
 <span>    standards <span class="op">=</span> <span class="va">ps_cal</span>,</span>
-<span>    fit_type <span class="op">=</span> <span class="st">"cubic"</span>,</span>
-<span>    extrapolation <span class="op">=</span> <span class="st">"none"</span></span>
+<span>    fit_type <span class="op">=</span> <span class="st">"cubic"</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="va">prepped_calibration</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">calibration_recipe</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: Calibration fit quality is low (R² = 0.8324).</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Typical calibrations have R² &gt; 0.999.</span></span>
-<span><span class="co">#&gt; Warning: Standard at 15.67 has 484.9% MW deviation.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Consider removing outlier standards or using a different fit type.</span></span></code></pre></div>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<span><span class="co">#&gt; Warning: 1288 points (64.4%) are outside calibration range.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Calibration range: 12.33 to 19.46</span></span></code></pre></div>
+<p>The warning counts baseline readings that lie outside the range of
+the standards. It does not affect the calibration.</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Use a temporary file here; replace it with a managed path in your workflow.</span></span>
 <span><span class="va">cal_file</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span>fileext <span class="op">=</span> <span class="st">".rds"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/save_sec_calibration.html">save_sec_calibration</a></span><span class="op">(</span></span>
@@ -595,7 +508,7 @@ standards.</p>
 <span>    temperature <span class="op">=</span> <span class="st">"&lt;temperature&gt;"</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Saved <span style="color: #00BB00;">cubic</span> calibration to <span style="color: #0000BB;">/tmp/RtmprszTwF/file2cba29c702aa.rds</span></span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Saved <span style="color: #00BB00;">cubic</span> calibration to <span style="color: #0000BB;">/tmp/RtmpjVfUcK/file2c63582ed23c.rds</span></span></span></code></pre></div>
 <blockquote>
 <p>Include the date and method details in the filename or metadata.
 Follow your method criteria to decide when to repeat calibration.</p>
@@ -609,10 +522,10 @@ Follow your method criteria to decide when to repeat calibration.</p>
 <div class="section level3">
 <h3 id="load-a-saved-calibration">Load a saved calibration<a class="anchor" aria-label="anchor" href="#load-a-saved-calibration"></a>
 </h3>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Load the calibration saved above</span></span>
 <span><span class="va">cal_saved</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_sec_calibration.html">load_sec_calibration</a></span><span class="op">(</span><span class="va">cal_file</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 1)</span></span>
 <span></span>
 <span><span class="co"># View the metadata</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span></span>
@@ -625,21 +538,14 @@ Follow your method criteria to decide when to repeat calibration.</p>
 <span><span class="co">#&gt; Column: &lt;column-id&gt;</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"Fit type:"</span>, <span class="va">cal_saved</span><span class="op">$</span><span class="va">fit_type</span>, <span class="st">"\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Fit type: cubic</span></span></code></pre></div>
-<p>The recipes use the saved calibration object. Its retention range
-also defines the integration window for the averages below.</p>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">calibration_range</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">ps_cal</span><span class="op">$</span><span class="va">retention</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="load-unknown-samples">Load unknown samples<a class="anchor" aria-label="anchor" href="#load-unknown-samples"></a>
 </h3>
-<p>For the five single-main-peak samples, the generator uses
-<code>true_mw</code> to place the main peak and
-<code>true_dispersity</code> to set its width. It attaches
-<code>true_mn</code> and <code>true_mz</code> as labels; the generated
-signals do not have to integrate to those values. The bimodal sample has
-two assigned component masses.</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<p>Each unknown is made from the averages listed beside it. Five samples
+have one main population. <code>Unknown-Bimodal</code> is a mixture of
+two.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">sec_raw_unknowns</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># View the samples</span></span>
@@ -656,15 +562,16 @@ two assigned component masses.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 6</span></span></span>
 <span><span class="co">#&gt;   sample_id       description            true_mw true_mn true_mz true_dispersity</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> Unknown-A       Broad distribution PM…   <span style="text-decoration: underline;">45</span>000   <span style="text-decoration: underline;">22</span>000   <span style="text-decoration: underline;">85</span>000            2.05</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> Unknown-B       Medium dispersity PS-…  <span style="text-decoration: underline;">125</span>000   <span style="text-decoration: underline;">95</span>000  <span style="text-decoration: underline;">165</span>000            1.32</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> Unknown-C       Narrow distribution r…   <span style="text-decoration: underline;">82</span>000   <span style="text-decoration: underline;">75</span>000   <span style="text-decoration: underline;">92</span>000            1.09</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> Unknown-Bimodal Bimodal mixture (50K …      <span style="color: #BB0000;">NA</span>      <span style="color: #BB0000;">NA</span>      <span style="color: #BB0000;">NA</span>           <span style="color: #BB0000;">NA</span>   </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> Unknown-HMW     Very high MW with agg… 1<span style="text-decoration: underline;">500</span>000 1<span style="text-decoration: underline;">200</span>000 1<span style="text-decoration: underline;">900</span>000            1.25</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> Unknown-LMW     Low MW oligomer region    <span style="text-decoration: underline;">3</span>500    <span style="text-decoration: underline;">2</span>800    <span style="text-decoration: underline;">4</span>500            1.25</span></span></code></pre></div>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> Unknown-A       Broad distribution PM…   <span style="text-decoration: underline;">45</span>000   <span style="text-decoration: underline;">22</span>000   <span style="text-decoration: underline;">92</span>045            2.05</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> Unknown-B       Medium dispersity PS-…  <span style="text-decoration: underline;">125</span>000   <span style="text-decoration: underline;">95</span>000  <span style="text-decoration: underline;">164</span>474            1.32</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> Unknown-C       Narrow distribution r…   <span style="text-decoration: underline;">82</span>000   <span style="text-decoration: underline;">75</span>000   <span style="text-decoration: underline;">89</span>653            1.09</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> Unknown-Bimodal Bimodal mixture (50K …  <span style="text-decoration: underline;">140</span>000   <span style="text-decoration: underline;">78</span>197  <span style="text-decoration: underline;">213</span>514            1.79</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> Unknown-HMW     Very high MW with agg… 1<span style="text-decoration: underline;">500</span>000 1<span style="text-decoration: underline;">200</span>000 2<span style="text-decoration: underline;">288</span>254            1.25</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> Unknown-LMW     Low MW oligomer region    <span style="text-decoration: underline;">3</span>500    <span style="text-decoration: underline;">2</span>800    <span style="text-decoration: underline;">4</span>375            1.25</span></span></code></pre></div>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">sec_raw_unknowns</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/arrange.html" class="external-link">arrange</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">time_min</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://dplyr.tidyverse.org/reference/context.html" class="external-link">n</a></span><span class="op">(</span><span class="op">)</span>, by <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>, .by <span class="op">=</span> <span class="va">sample_id</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">time_min</span>, <span class="va">ri_mv</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span>color <span class="op">=</span> <span class="st">"#2E86AB"</span>, linewidth <span class="op">=</span> <span class="fl">0.35</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">sample_id</span><span class="op">)</span>, scales <span class="op">=</span> <span class="st">"free_y"</span><span class="op">)</span> <span class="op">+</span></span>
@@ -674,178 +581,245 @@ two assigned component masses.</p>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span>base_size <span class="op">=</span> <span class="fl">11</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="tutorial-conventional-calibration_files/figure-html/plot-unknowns-1.png" class="r-plt" alt="Faceted line chart with six panels, one per synthetic unknown sample. Elution time in minutes is on the horizontal axis and raw RI signal in millivolts is on the vertical axis. The panels show the generator-defined trace shapes on separate vertical ranges; no sample identification or instrument conclusion is inferred from them." width="672"><p class="caption">
-Synthetic raw RI chromatograms for the six generator-defined unknown
-samples. Each facet has an independent vertical scale so differences in
-trace shape remain visible.
+<img src="tutorial-conventional-calibration_files/figure-html/plot-unknowns-1.png" class="r-plt" alt="Line chart with six panels, one for each unknown. Elution time from 4 to 22 minutes is on the horizontal axis and raw RI signal in millivolts on the vertical axis. Each panel shows one peak on a drifting baseline, except Unknown-Bimodal, which has two overlapping peaks. Unknown-HMW elutes first, near 11.5 minutes, and Unknown-LMW last, near 18 minutes." width="672"><p class="caption">
+Synthetic raw RI chromatograms of the six unknowns. Each panel has its
+own vertical scale.
 </p>
 </div>
-<p>All six traces run from 4 to 22 minutes. The measured standard maxima
-span only 14.6367–16.2083 minutes. That interval contains 944 of 10,801
-readings per trace (8.7%). It accounts for 19.3%–23.0% of the positive,
-baseline-corrected signal area, depending on the sample. Read those
-percentages as detector response inside the window; they do not measure
-sample recovery.</p>
 </div>
 <div class="section level3">
-<h3 id="analyze-an-unknown-sample">Analyze an unknown sample<a class="anchor" aria-label="anchor" href="#analyze-an-unknown-sample"></a>
+<h3 id="correct-a-curved-baseline">Correct a curved baseline<a class="anchor" aria-label="anchor" href="#correct-a-curved-baseline"></a>
 </h3>
-<p>Now we apply our calibration to calculate molecular weights. Each
-example integrates only the portion within the standards’ retention
-range; signal outside that range is excluded, so the reported values may
-not represent the entire sample.</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Process all unknowns at once</span></span>
-<span><span class="co"># First, let's work with one sample to show the workflow</span></span>
-<span><span class="va">unknown_a</span> <span class="op">&lt;-</span> <span class="va">sec_raw_unknowns</span> <span class="op">|&gt;</span></span>
+<p>The baseline in these traces drifts along a curve. By default,
+<code><a href="../reference/step_sec_baseline.html">step_sec_baseline()</a></code> draws a straight line from the start of
+the run to the end, which leaves part of the drift under the peak.
+<code>method = "rf"</code> follows the curve.</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">unknown_a</span> <span class="op">&lt;-</span> <span class="va">sec_raw_unknowns</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">sample_id</span> <span class="op">==</span> <span class="st">"Unknown-A"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Build the analysis recipe</span></span>
-<span><span class="va">rec_unknown</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">ri_mv</span> <span class="op">+</span> <span class="va">time_min</span> <span class="op">~</span> <span class="va">sample_id</span>, data <span class="op">=</span> <span class="va">unknown_a</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">sample_id</span>, new_role <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span>
-<span>    <span class="va">ri_mv</span>,</span>
-<span>    location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">time_min</span><span class="op">)</span>,</span>
-<span>    col_name <span class="op">=</span> <span class="st">"ri"</span></span>
-<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/step_sec_conventional_cal.html">step_sec_conventional_cal</a></span><span class="op">(</span></span>
-<span>    calibration <span class="op">=</span> <span class="va">cal_saved</span>,</span>
-<span>    extrapolation <span class="op">=</span> <span class="st">"none"</span></span>
-<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span>integration_range <span class="op">=</span> <span class="va">calibration_range</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Process</span></span>
-<span><span class="va">result_a</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_unknown</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
-<span></span>
-<span><span class="co"># View results</span></span>
-<span><span class="va">result_a</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">mw_mn</span>, <span class="va">mw_mw</span>, <span class="va">mw_mz</span>, <span class="va">mw_dispersity</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 5</span></span></span>
-<span><span class="co">#&gt;   sample_id mw_mn   mw_mw   mw_mz mw_dispersity</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> Unknown-A <span style="text-decoration: underline;">4</span>829. <span style="text-decoration: underline;">137</span>331. <span style="text-decoration: underline;">409</span>434.          28.4</span></span></code></pre></div>
-</div>
-<div class="section level3">
-<h3 id="process-the-remaining-unknowns">Process the remaining unknowns<a class="anchor" aria-label="anchor" href="#process-the-remaining-unknowns"></a>
-</h3>
-<p>Process the remaining synthetic samples with the same recipe:</p>
-<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">analyze_unknown</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">sample_data</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">sample_id</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">sample_data</span><span class="op">$</span><span class="va">sample_id</span><span class="op">)</span></span>
-<span></span>
-<span>  <span class="va">rec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">ri_mv</span> <span class="op">+</span> <span class="va">time_min</span> <span class="op">~</span> <span class="va">sample_id</span>, data <span class="op">=</span> <span class="va">sample_data</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span><span class="va">correct_baseline</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">method</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">ri_mv</span> <span class="op">+</span> <span class="va">time_min</span> <span class="op">~</span> <span class="va">sample_id</span>, data <span class="op">=</span> <span class="va">unknown_a</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>    <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">sample_id</span>, new_role <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>    <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span>
 <span>      <span class="va">ri_mv</span>,</span>
 <span>      location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">time_min</span><span class="op">)</span>,</span>
 <span>      col_name <span class="op">=</span> <span class="st">"ri"</span></span>
 <span>    <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>    <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>    <span class="fu"><a href="../reference/step_sec_conventional_cal.html">step_sec_conventional_cal</a></span><span class="op">(</span></span>
-<span>      calibration <span class="op">=</span> <span class="va">cal_saved</span>,</span>
-<span>      extrapolation <span class="op">=</span> <span class="st">"none"</span></span>
-<span>    <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>    <span class="fu"><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span>integration_range <span class="op">=</span> <span class="va">calibration_range</span><span class="op">)</span></span>
-<span></span>
-<span>  <span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
-<span></span>
-<span>  <span class="va">result</span> <span class="op">|&gt;</span></span>
-<span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">mw_mn</span>, <span class="va">mw_mw</span>, <span class="va">mw_mz</span>, <span class="va">mw_dispersity</span><span class="op">)</span></span>
+<span>    <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span>, method <span class="op">=</span> <span class="va">method</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>    <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>    <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://tibble.tidyverse.org/reference/tibble.html" class="external-link">tibble</a></span><span class="op">(</span></span>
+<span>    method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">"method = \""</span>, <span class="va">method</span>, <span class="st">"\""</span><span class="op">)</span>,</span>
+<span>    time_min <span class="op">=</span> <span class="va">result</span><span class="op">$</span><span class="va">ri</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">location</span>,</span>
+<span>    ri_mv <span class="op">=</span> <span class="va">result</span><span class="op">$</span><span class="va">ri</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">value</span></span>
+<span>  <span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span></span>
-<span><span class="co"># Analyze the non-bimodal samples in this example</span></span>
-<span><span class="va">all_results</span> <span class="op">&lt;-</span> <span class="va">sec_raw_unknowns</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">sample_id</span> <span class="op">!=</span> <span class="st">"Unknown-Bimodal"</span><span class="op">)</span> <span class="op">|&gt;</span>  <span class="co"># Skip bimodal for standard analysis</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html" class="external-link">group_by</a></span><span class="op">(</span><span class="va">sample_id</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_split.html" class="external-link">group_split</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu">purrr</span><span class="fu">::</span><span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html" class="external-link">map</a></span><span class="op">(</span><span class="va">analyze_unknown</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
+<span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="fu">correct_baseline</span><span class="op">(</span><span class="st">"linear"</span><span class="op">)</span>, <span class="fu">correct_baseline</span><span class="op">(</span><span class="st">"rf"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/slice.html" class="external-link">slice</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://dplyr.tidyverse.org/reference/context.html" class="external-link">n</a></span><span class="op">(</span><span class="op">)</span>, by <span class="op">=</span> <span class="fl">10</span><span class="op">)</span>, .by <span class="op">=</span> <span class="va">method</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">time_min</span>, <span class="va">ri_mv</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_hline</a></span><span class="op">(</span>yintercept <span class="op">=</span> <span class="fl">0</span>, color <span class="op">=</span> <span class="st">"gray50"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span>color <span class="op">=</span> <span class="st">"#2E86AB"</span>, linewidth <span class="op">=</span> <span class="fl">0.35</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/facet_wrap.html" class="external-link">facet_wrap</a></span><span class="op">(</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">method</span><span class="op">)</span>, ncol <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_cartesian.html" class="external-link">coord_cartesian</a></span><span class="op">(</span>ylim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">5</span>, <span class="fl">15</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span></span>
+<span>    x <span class="op">=</span> <span class="st">"Elution time (min)"</span>,</span>
+<span>    y <span class="op">=</span> <span class="st">"Baseline-corrected RI signal (mV)"</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span>base_size <span class="op">=</span> <span class="fl">11</span><span class="op">)</span></span></code></pre></div>
+<div class="figure">
+<img src="tutorial-conventional-calibration_files/figure-html/curved-baseline-1.png" class="r-plt" alt="Two-panel line chart of the baseline-corrected RI signal of Unknown-A against elution time, with the vertical axis cut off at 15 millivolts. In the upper panel, method linear, the signal before and after the peak curves away from zero. In the lower panel, method rf, it stays at zero on both sides of the peak." width="672"><p class="caption">
+Unknown-A after two baseline corrections, zoomed in on the baseline. The
+straight line between the ends of the run leaves several millivolts of
+drift on both sides of the peak. The robust local fit does not.
+</p>
+</div>
+<p>A few millivolts matter. Mn gives extra weight to signal at low
+molecular weight, and Mw and Mz to signal at high molecular weight, so a
+small error far from the peak can change them a lot.</p>
+</div>
+<div class="section level3">
+<h3 id="analyze-the-unknown-samples">Analyze the unknown samples<a class="anchor" aria-label="anchor" href="#analyze-the-unknown-samples"></a>
+</h3>
+<p>One recipe handles all six samples.
+<code><a href="../reference/step_sec_integration_window.html">step_sec_integration_window()</a></code> finds each peak and limits
+the averages to it.</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">rec_unknowns</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">ri_mv</span> <span class="op">+</span> <span class="va">time_min</span> <span class="op">~</span> <span class="va">sample_id</span>, data <span class="op">=</span> <span class="va">sec_raw_unknowns</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">sample_id</span>, new_role <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span>
+<span>    <span class="va">ri_mv</span>,</span>
+<span>    location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">time_min</span><span class="op">)</span>,</span>
+<span>    col_name <span class="op">=</span> <span class="st">"ri"</span></span>
+<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span>, method <span class="op">=</span> <span class="st">"rf"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_integration_window.html">step_sec_integration_window</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_conventional_cal.html">step_sec_conventional_cal</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span>, calibration <span class="op">=</span> <span class="va">cal_saved</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">all_results</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 5 × 5</span></span></span>
-<span><span class="co">#&gt;   sample_id   mw_mn   mw_mw   mw_mz mw_dispersity</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> Unknown-A   <span style="text-decoration: underline;">4</span>829. <span style="text-decoration: underline;">137</span>331. <span style="text-decoration: underline;">409</span>434.          28.4</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> Unknown-B   <span style="text-decoration: underline;">4</span>820. <span style="text-decoration: underline;">136</span>697. <span style="text-decoration: underline;">408</span>986.          28.4</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> Unknown-C   <span style="text-decoration: underline;">4</span>791. <span style="text-decoration: underline;">135</span>656. <span style="text-decoration: underline;">408</span>528.          28.3</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> Unknown-HMW <span style="text-decoration: underline;">4</span>941. <span style="text-decoration: underline;">140</span>724. <span style="text-decoration: underline;">410</span>757.          28.5</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> Unknown-LMW <span style="text-decoration: underline;">4</span>613. <span style="text-decoration: underline;">129</span>848. <span style="text-decoration: underline;">406</span>376.          28.1</span></span></code></pre></div>
+<span><span class="va">results</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_unknowns</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 1)</span></span>
+<span></span>
+<span><span class="va">results</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">mw_mn</span>, <span class="va">mw_mw</span>, <span class="va">mw_mz</span>, <span class="va">mw_dispersity</span><span class="op">)</span></span>
+<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 5</span></span></span>
+<span><span class="co">#&gt;   sample_id          mw_mn    mw_mw    mw_mz mw_dispersity</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>              <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> Unknown-A         <span style="text-decoration: underline;">22</span>313.   <span style="text-decoration: underline;">44</span>335.   <span style="text-decoration: underline;">83</span>850.          1.99</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> Unknown-B         <span style="text-decoration: underline;">94</span>508.  <span style="text-decoration: underline;">125</span>846.  <span style="text-decoration: underline;">167</span>824.          1.33</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> Unknown-C         <span style="text-decoration: underline;">74</span>501.   <span style="text-decoration: underline;">82</span>725.   <span style="text-decoration: underline;">92</span>082.          1.11</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> Unknown-Bimodal   <span style="text-decoration: underline;">77</span>622.  <span style="text-decoration: underline;">140</span>973.  <span style="text-decoration: underline;">218</span>321.          1.82</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> Unknown-HMW     1<span style="text-decoration: underline;">194</span>522. 1<span style="text-decoration: underline;">565</span>952. 2<span style="text-decoration: underline;">781</span>619.          1.31</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> Unknown-LMW        <span style="text-decoration: underline;">2</span>792.    <span style="text-decoration: underline;">3</span>519.    <span style="text-decoration: underline;">4</span>439.          1.26</span></span></code></pre></div>
+<p>The chunk hides two warnings. One says that noise readings just below
+zero were set to zero. The other says that some samples elute outside
+the calibrated range, which matters for the comparison below.</p>
 </div>
 <div class="section level3">
 <h3 id="compare-with-the-assigned-values">Compare with the assigned values<a class="anchor" aria-label="anchor" href="#compare-with-the-assigned-values"></a>
 </h3>
-<p>Compare the moments calculated inside the calibrated window with the
-assigned values for each sample. A large difference here cannot tell you
-whether an instrument would recover the sample’s molecular-weight
-distribution.</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Join with generator-assigned values</span></span>
-<span><span class="va">validation</span> <span class="op">&lt;-</span> <span class="va">all_results</span> <span class="op">|&gt;</span></span>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Share of each peak between the first and last standard</span></span>
+<span><span class="va">calibrated_share</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">chrom</span>, <span class="va">window</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">in_peak</span> <span class="op">&lt;-</span> <span class="va">chrom</span><span class="op">$</span><span class="va">location</span> <span class="op">&gt;=</span> <span class="va">window</span><span class="op">$</span><span class="va">start</span> <span class="op">&amp;</span> <span class="va">chrom</span><span class="op">$</span><span class="va">location</span> <span class="op">&lt;=</span> <span class="va">window</span><span class="op">$</span><span class="va">end</span></span>
+<span>  <span class="va">in_range</span> <span class="op">&lt;-</span> <span class="va">chrom</span><span class="op">$</span><span class="va">location</span> <span class="op">&gt;=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">ps_cal</span><span class="op">$</span><span class="va">retention</span><span class="op">)</span> <span class="op">&amp;</span></span>
+<span>    <span class="va">chrom</span><span class="op">$</span><span class="va">location</span> <span class="op">&lt;=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">ps_cal</span><span class="op">$</span><span class="va">retention</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">chrom</span><span class="op">$</span><span class="va">value</span><span class="op">[</span><span class="va">in_peak</span> <span class="op">&amp;</span> <span class="va">in_range</span><span class="op">]</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">chrom</span><span class="op">$</span><span class="va">value</span><span class="op">[</span><span class="va">in_peak</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">validation</span> <span class="op">&lt;-</span> <span class="va">results</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span>calibrated <span class="op">=</span> <span class="fu">purrr</span><span class="fu">::</span><span class="fu"><a href="https://purrr.tidyverse.org/reference/map2.html" class="external-link">map2_dbl</a></span><span class="op">(</span><span class="va">ri</span>, <span class="va">.integration_window</span>, <span class="va">calibrated_share</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">mw_mn</span>, <span class="va">mw_mw</span>, <span class="va">mw_mz</span>, <span class="va">calibrated</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html" class="external-link">left_join</a></span><span class="op">(</span></span>
-<span>    <span class="va">sec_raw_unknowns</span> <span class="op">|&gt;</span></span>
-<span>      <span class="fu"><a href="https://dplyr.tidyverse.org/reference/distinct.html" class="external-link">distinct</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">true_mw</span>, <span class="va">true_dispersity</span><span class="op">)</span>,</span>
+<span>    <span class="fu"><a href="https://dplyr.tidyverse.org/reference/distinct.html" class="external-link">distinct</a></span><span class="op">(</span><span class="va">sec_raw_unknowns</span>, <span class="va">sample_id</span>, <span class="va">true_mn</span>, <span class="va">true_mw</span>, <span class="va">true_mz</span><span class="op">)</span>,</span>
 <span>    by <span class="op">=</span> <span class="st">"sample_id"</span></span>
-<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">true_mw</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
-<span>    mw_error_pct <span class="op">=</span> <span class="op">(</span><span class="va">mw_mw</span> <span class="op">-</span> <span class="va">true_mw</span><span class="op">)</span> <span class="op">/</span> <span class="va">true_mw</span> <span class="op">*</span> <span class="fl">100</span>,</span>
-<span>    disp_error_pct <span class="op">=</span> <span class="op">(</span><span class="va">mw_dispersity</span> <span class="op">-</span> <span class="va">true_dispersity</span><span class="op">)</span> <span class="op">/</span> <span class="va">true_dispersity</span> <span class="op">*</span> <span class="fl">100</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Summary table</span></span>
 <span><span class="va">validation</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/transmute.html" class="external-link">transmute</a></span><span class="op">(</span></span>
 <span>    <span class="va">sample_id</span>,</span>
-<span>    `Calc Mw` <span class="op">=</span> <span class="va">mw_mw</span>,</span>
 <span>    `Assigned Mw` <span class="op">=</span> <span class="va">true_mw</span>,</span>
-<span>    `Mw Difference %` <span class="op">=</span> <span class="va">mw_error_pct</span>,</span>
-<span>    `Calc Đ` <span class="op">=</span> <span class="va">mw_dispersity</span>,</span>
-<span>    `Assigned Đ` <span class="op">=</span> <span class="va">true_dispersity</span></span>
+<span>    `Calc Mw` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">mw_mw</span><span class="op">)</span>,</span>
+<span>    `Mn difference %` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="op">(</span><span class="va">mw_mn</span> <span class="op">/</span> <span class="va">true_mn</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="fl">100</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>    `Mw difference %` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="op">(</span><span class="va">mw_mw</span> <span class="op">/</span> <span class="va">true_mw</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="fl">100</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>    `Mz difference %` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="op">(</span><span class="va">mw_mz</span> <span class="op">/</span> <span class="va">true_mz</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="fl">100</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>    `In calibrated range %` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">calibrated</span> <span class="op">*</span> <span class="fl">100</span><span class="op">)</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span></span>
-<span>    `Calc Mw` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">`Calc Mw`</span><span class="op">)</span>,</span>
-<span>    `Mw Difference %` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">`Mw Difference %`</span>, <span class="fl">1</span><span class="op">)</span>,</span>
-<span>    `Calc Đ` <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">`Calc Đ`</span>, <span class="fl">2</span><span class="op">)</span></span>
-<span>  <span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 5 × 6</span></span></span>
-<span><span class="co">#&gt;   sample_id   `Calc Mw` `Assigned Mw` `Mw Difference %` `Calc Đ` `Assigned Đ`</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>             <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> Unknown-A      <span style="text-decoration: underline;">137</span>331         <span style="text-decoration: underline;">45</span>000             205.      28.4         2.05</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> Unknown-B      <span style="text-decoration: underline;">136</span>697        <span style="text-decoration: underline;">125</span>000               9.4     28.4         1.32</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> Unknown-C      <span style="text-decoration: underline;">135</span>656         <span style="text-decoration: underline;">82</span>000              65.4     28.3         1.09</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> Unknown-HMW    <span style="text-decoration: underline;">140</span>724       1<span style="text-decoration: underline;">500</span>000             -<span style="color: #BB0000;">90.6</span>     28.5         1.25</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> Unknown-LMW    <span style="text-decoration: underline;">129</span>848          <span style="text-decoration: underline;">3</span>500            <span style="text-decoration: underline;">3</span>610.      28.2         1.25</span></span></code></pre></div>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<span>  <span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<colgroup>
+<col width="15%">
+<col width="11%">
+<col width="7%">
+<col width="15%">
+<col width="15%">
+<col width="15%">
+<col width="20%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">sample_id</th>
+<th align="right">Assigned Mw</th>
+<th align="right">Calc Mw</th>
+<th align="right">Mn difference %</th>
+<th align="right">Mw difference %</th>
+<th align="right">Mz difference %</th>
+<th align="right">In calibrated range %</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Unknown-A</td>
+<td align="right">45000</td>
+<td align="right">44335</td>
+<td align="right">1.4</td>
+<td align="right">-1.5</td>
+<td align="right">-8.9</td>
+<td align="right">100</td>
+</tr>
+<tr class="even">
+<td align="left">Unknown-B</td>
+<td align="right">125000</td>
+<td align="right">125846</td>
+<td align="right">-0.5</td>
+<td align="right">0.7</td>
+<td align="right">2.0</td>
+<td align="right">100</td>
+</tr>
+<tr class="odd">
+<td align="left">Unknown-C</td>
+<td align="right">82000</td>
+<td align="right">82725</td>
+<td align="right">-0.7</td>
+<td align="right">0.9</td>
+<td align="right">2.7</td>
+<td align="right">100</td>
+</tr>
+<tr class="even">
+<td align="left">Unknown-Bimodal</td>
+<td align="right">140000</td>
+<td align="right">140973</td>
+<td align="right">-0.7</td>
+<td align="right">0.7</td>
+<td align="right">2.3</td>
+<td align="right">100</td>
+</tr>
+<tr class="odd">
+<td align="left">Unknown-HMW</td>
+<td align="right">1500000</td>
+<td align="right">1565952</td>
+<td align="right">-0.5</td>
+<td align="right">4.4</td>
+<td align="right">21.6</td>
+<td align="right">21</td>
+</tr>
+<tr class="even">
+<td align="left">Unknown-LMW</td>
+<td align="right">3500</td>
+<td align="right">3519</td>
+<td align="right">-0.3</td>
+<td align="right">0.5</td>
+<td align="right">1.5</td>
+<td align="right">100</td>
+</tr>
+</tbody>
+</table>
+<p>For the five samples inside the calibrated range, Mn and Mw agree
+with the assigned values within 2%. Mz depends on the far edge of the
+peak, where signal and noise are hard to tell apart, so it agrees less
+well for the broad <code>Unknown-A</code>.</p>
+<p>About four fifths of <code>Unknown-HMW</code> elutes before the first
+standard. Its molecular weights come from the fitted curve continued
+past 930,000 Da, where no standard supports it. Use larger standards for
+such a sample. If the calibration is fitted with
+<code>extrapolation = "none"</code>, <code><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages()</a></code>
+stops with an error instead.</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Parity plot: calculated vs assigned values</span></span>
 <span><span class="va">parity_limits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">validation</span><span class="op">$</span><span class="va">true_mw</span>, <span class="va">validation</span><span class="op">$</span><span class="va">mw_mw</span><span class="op">)</span>, finite <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">validation</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">true_mw</span>, <span class="va">mw_mw</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_abline</a></span><span class="op">(</span>slope <span class="op">=</span> <span class="fl">1</span>, intercept <span class="op">=</span> <span class="fl">0</span>, linetype <span class="op">=</span> <span class="st">"dashed"</span>, color <span class="op">=</span> <span class="st">"gray50"</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span>size <span class="op">=</span> <span class="fl">4</span>, color <span class="op">=</span> <span class="st">"#2E86AB"</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>shape <span class="op">=</span> <span class="va">calibrated</span> <span class="op">&gt;</span> <span class="fl">0.99</span><span class="op">)</span>,</span>
+<span>    size <span class="op">=</span> <span class="fl">4</span>,</span>
+<span>    color <span class="op">=</span> <span class="st">"#2E86AB"</span>,</span>
+<span>    show.legend <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  <span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html" class="external-link">scale_shape_manual</a></span><span class="op">(</span>values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"TRUE"</span> <span class="op">=</span> <span class="fl">19</span>, <span class="st">"FALSE"</span> <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html" class="external-link">scale_x_log10</a></span><span class="op">(</span>limits <span class="op">=</span> <span class="va">parity_limits</span>, labels <span class="op">=</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/label_number.html" class="external-link">label_comma</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html" class="external-link">scale_y_log10</a></span><span class="op">(</span>limits <span class="op">=</span> <span class="va">parity_limits</span>, labels <span class="op">=</span> <span class="fu">scales</span><span class="fu">::</span><span class="fu"><a href="https://scales.r-lib.org/reference/label_number.html" class="external-link">label_comma</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html" class="external-link">labs</a></span><span class="op">(</span></span>
-<span>    x <span class="op">=</span> <span class="st">"Assigned generator Mw (Da)"</span>,</span>
+<span>    x <span class="op">=</span> <span class="st">"Assigned Mw (Da)"</span>,</span>
 <span>    y <span class="op">=</span> <span class="st">"Calculated Mw (Da)"</span>,</span>
 <span>    title <span class="op">=</span> <span class="st">"Calculated and assigned Mw"</span></span>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/coord_fixed.html" class="external-link">coord_equal</a></span><span class="op">(</span>xlim <span class="op">=</span> <span class="va">parity_limits</span>, ylim <span class="op">=</span> <span class="va">parity_limits</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span>base_size <span class="op">=</span> <span class="fl">11</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="tutorial-conventional-calibration_files/figure-html/validation-plot-1.png" class="r-plt" alt="Log-scale parity chart comparing assigned generator Mw on the horizontal axis with calculated Mw on the vertical axis, both in daltons. Five calculated values cluster near 130–141 thousand Da; the 125 thousand Da assignment is closest to the identity line. The dashed identity line marks agreement; most samples lie far from it. The table above identifies the samples." width="672"><p class="caption">
-Calculated and assigned generator weight-average molecular weights for
-the synthetic unknown samples, using only the measured portion within
-calibration support. The dashed identity line marks agreement; omitted
-signal outside the calibration range is not represented. The calculated
-values cluster near 130–141 kDa while assigned values span about 3.5 kDa
-to 1.5 MDa. The table above gives sample IDs.
+<img src="tutorial-conventional-calibration_files/figure-html/validation-plot-1.png" class="r-plt" alt="Log-scale chart comparing assigned Mw on the horizontal axis with calculated Mw on the vertical axis, both in daltons, from 3,500 to 1.5 million. All six points lie on or very close to the dashed identity line. The point with the highest molecular weight is drawn as an open circle." width="672"><p class="caption">
+Calculated and assigned weight-average molecular weights of the six
+synthetic unknowns. The dashed line marks agreement. The open point is
+Unknown-HMW, which elutes mostly outside the calibrated range.
 </p>
 </div>
 </div>
@@ -853,44 +827,22 @@ to 1.5 MDa. The table above gives sample IDs.
 <div class="section level2">
 <h2 id="special-case-bimodal-signal">Special case: bimodal signal<a class="anchor" aria-label="anchor" href="#special-case-bimodal-signal"></a>
 </h2>
-<p>The synthetic <code>Unknown-Bimodal</code> trace is described as a
-mixture with generator-assigned component values of 50,000 and 200,000
-Da. Molecular-weight averages summarize the calibrated portion of the
-trace; inspect the signal and support before interpreting
-components.</p>
-<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Process bimodal sample</span></span>
-<span><span class="va">bimodal</span> <span class="op">&lt;-</span> <span class="va">sec_raw_unknowns</span> <span class="op">|&gt;</span></span>
+<p><code>Unknown-Bimodal</code> is a mixture of 40% by mass with an Mw
+of 50,000 Da and 60% with an Mw of 200,000 Da. Its averages describe the
+mixture and neither component, so look at the distribution too.</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">result_bimodal</span> <span class="op">&lt;-</span> <span class="va">results</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">sample_id</span> <span class="op">==</span> <span class="st">"Unknown-Bimodal"</span><span class="op">)</span></span>
+<span><span class="va">window_bimodal</span> <span class="op">&lt;-</span> <span class="va">result_bimodal</span><span class="op">$</span><span class="va">.integration_window</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span></span>
 <span></span>
-<span><span class="va">rec_bimodal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">ri_mv</span> <span class="op">+</span> <span class="va">time_min</span> <span class="op">~</span> <span class="va">sample_id</span>, data <span class="op">=</span> <span class="va">bimodal</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">sample_id</span>, new_role <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span>
-<span>    <span class="va">ri_mv</span>,</span>
-<span>    location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">time_min</span><span class="op">)</span>,</span>
-<span>    col_name <span class="op">=</span> <span class="st">"ri"</span></span>
-<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/step_sec_conventional_cal.html">step_sec_conventional_cal</a></span><span class="op">(</span></span>
-<span>    calibration <span class="op">=</span> <span class="va">cal_saved</span>,</span>
-<span>    extrapolation <span class="op">=</span> <span class="st">"none"</span></span>
-<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span>integration_range <span class="op">=</span> <span class="va">calibration_range</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">result_bimodal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_bimodal</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
-<span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"Bimodal sample results:\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Bimodal sample results:</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"  Mn ="</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">result_bimodal</span><span class="op">$</span><span class="va">mw_mn</span><span class="op">)</span>, <span class="st">"Da\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   Mn = 4802 Da</span></span>
+<span><span class="co">#&gt;   Mn = 77622 Da</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"  Mw ="</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">result_bimodal</span><span class="op">$</span><span class="va">mw_mw</span><span class="op">)</span>, <span class="st">"Da\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   Mw = 135990 Da</span></span>
+<span><span class="co">#&gt;   Mw = 140973 Da</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"  Dispersity ="</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">result_bimodal</span><span class="op">$</span><span class="va">mw_dispersity</span>, <span class="fl">2</span><span class="op">)</span>, <span class="st">"\n"</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   Dispersity = 28.32</span></span>
+<span><span class="co">#&gt;   Dispersity = 1.82</span></span>
 <span></span>
-<span><span class="co"># Pair RI response with calibrated MW at the exact measured location.</span></span>
-<span><span class="co"># Points avoid drawing a line across excluded calibration support.</span></span>
+<span><span class="co"># Pair the RI response with the calibrated MW at each time</span></span>
 <span><span class="va">ri_curve</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/as.data.frame.html" class="external-link">as.data.frame</a></span><span class="op">(</span><span class="va">result_bimodal</span><span class="op">$</span><span class="va">ri</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/rename.html" class="external-link">rename</a></span><span class="op">(</span>ri_response <span class="op">=</span> <span class="va">value</span><span class="op">)</span></span>
 <span></span>
@@ -899,10 +851,10 @@ components.</p>
 <span></span>
 <span><span class="va">bimodal_chrom</span> <span class="op">&lt;-</span> <span class="va">ri_curve</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html" class="external-link">left_join</a></span><span class="op">(</span><span class="va">mw_curve</span>, by <span class="op">=</span> <span class="st">"location"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/is.finite.html" class="external-link">is.finite</a></span><span class="op">(</span><span class="va">molecular_weight</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/is.finite.html" class="external-link">is.finite</a></span><span class="op">(</span><span class="va">ri_response</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">location</span> <span class="op">&gt;=</span> <span class="va">window_bimodal</span><span class="op">$</span><span class="va">start</span>, <span class="va">location</span> <span class="op">&lt;=</span> <span class="va">window_bimodal</span><span class="op">$</span><span class="va">end</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">bimodal_chrom</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span><span class="va">molecular_weight</span>, <span class="va">ri_response</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_point.html" class="external-link">geom_point</a></span><span class="op">(</span>color <span class="op">=</span> <span class="st">"#2E86AB"</span>, size <span class="op">=</span> <span class="fl">0.45</span>, alpha <span class="op">=</span> <span class="fl">0.65</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span>color <span class="op">=</span> <span class="st">"#2E86AB"</span>, linewidth <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html" class="external-link">geom_vline</a></span><span class="op">(</span></span>
 <span>    xintercept <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">50000</span>, <span class="fl">200000</span><span class="op">)</span>,</span>
 <span>    linetype <span class="op">=</span> <span class="st">"dashed"</span>,</span>
@@ -913,15 +865,15 @@ components.</p>
 <span>    x <span class="op">=</span> <span class="st">"Calibrated molecular weight (Da)"</span>,</span>
 <span>    y <span class="op">=</span> <span class="st">"Baseline-corrected RI signal (mV)"</span>,</span>
 <span>    title <span class="op">=</span> <span class="st">"Synthetic bimodal sample"</span>,</span>
-<span>    subtitle <span class="op">=</span> <span class="st">"Vertical guides mark the two generator-assigned component values"</span></span>
+<span>    subtitle <span class="op">=</span> <span class="st">"Dashed lines mark the Mw of the two components"</span></span>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggtheme.html" class="external-link">theme_minimal</a></span><span class="op">(</span>base_size <span class="op">=</span> <span class="fl">11</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="tutorial-conventional-calibration_files/figure-html/bimodal-1.png" class="r-plt" alt="Point chart of baseline-corrected RI response against calibrated molecular weight in daltons on a logarithmic horizontal axis. The displayed points form a broad cloud over the finite sampled calibration support; vertical guides mark the generator-assigned 50,000 and 200,000 Da component values. No line joins points across omitted support." width="672"><p class="caption">
-The synthetic bimodal trace is plotted against calibrated molecular
-weight only at measured locations with finite calibration values.
-Vertical guides mark the generator-assigned 50,000 and 200,000 Da
-component values; signal outside finite calibration support is omitted.
+<img src="tutorial-conventional-calibration_files/figure-html/bimodal-1.png" class="r-plt" alt="Line chart of baseline-corrected RI response against calibrated molecular weight in daltons on a logarithmic horizontal axis. The trace has two overlapping maxima, a smaller one near 47,000 Da and a larger one near 180,000 Da. Dashed vertical lines mark 50,000 and 200,000 Da." width="672"><p class="caption">
+RI response of the bimodal sample against calibrated molecular weight.
+Dashed lines mark the Mw of the two components. Each maximum lies
+slightly below its line, because the most abundant molecular weight of a
+distribution is lower than its Mw.
 </p>
 </div>
 </div>
@@ -974,9 +926,9 @@ response as molecular weight</td>
 <div class="section level2">
 <h2 id="summary">Summary<a class="anchor" aria-label="anchor" href="#summary"></a>
 </h2>
-<p>The code sequence demonstrates standard processing, calibration
-saving, application, and comparison with generator-assigned values. This
-synthetic example does not provide quantitative sample results.</p>
+<p>You processed twelve raw standards, saved a calibration, applied it
+to six unknowns and compared the results with the values they were made
+from.</p>
 <div class="section level3">
 <h3 id="key-points">Key points<a class="anchor" aria-label="anchor" href="#key-points"></a>
 </h3>
@@ -987,6 +939,9 @@ bracket the molecular-weight range of interest</li>
 <li>
 <strong>Review calibration fit</strong>: Inspect residuals and
 compare deviations with method-specific criteria</li>
+<li>
+<strong>Look at the baseline</strong>: A straight line between the
+ends of a run does not correct a curved drift</li>
 <li>
 <strong>Watch for extrapolation</strong>: MW values outside your
 calibration range are unreliable</li>
@@ -1036,7 +991,7 @@ Management</a></td>
 <div class="section level2">
 <h2 id="session-information">Session information<a class="anchor" aria-label="anchor" href="#session-information"></a>
 </h2>
-<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/sessionInfo.html" class="external-link">sessionInfo</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; R version 4.6.2 (2026-10-29)</span></span>
 <span><span class="co">#&gt; Platform: x86_64-pc-linux-gnu</span></span>
@@ -1085,7 +1040,8 @@ Management</a></td>
 <span><span class="co">#&gt; [58] ragg_1.6.0          evaluate_1.0.5      knitr_1.53         </span></span>
 <span><span class="co">#&gt; [61] hardhat_1.4.4       rlang_1.3.0         Rcpp_1.1.2         </span></span>
 <span><span class="co">#&gt; [64] glue_1.8.1          ipred_0.9-16        jsonlite_2.1.0     </span></span>
-<span><span class="co">#&gt; [67] R6_2.6.1            systemfonts_1.3.6   fs_2.1.0</span></span></code></pre></div>
+<span><span class="co">#&gt; [67] R6_2.6.1            IDPmisc_1.1.21      systemfonts_1.3.6  </span></span>
+<span><span class="co">#&gt; [70] fs_2.1.0</span></span></code></pre></div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

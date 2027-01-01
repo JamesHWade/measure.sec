@@ -106,11 +106,14 @@ ratio analysis for composition determination.</p>
     <p>The dataset includes 6 samples spanning the full composition range:</p><ul><li><p>Pure polyacrylate (0% styrene) - no UV absorption</p></li>
 <li><p>20%, 40%, 60%, 80% styrene copolymers</p></li>
 <li><p>Pure polystyrene (100% styrene) - strong UV absorption</p></li>
-</ul><p><strong>UV/RI Ratio Analysis:</strong>
+</ul><p>Each sample elutes where polystyrene of the same molecular weight does, so a
+calibration on <code>sec_ps_standards</code> gives Mn and Mw within 2% of <code>mw</code> and
+<code>dispersity</code>.</p>
+<p><strong>UV/RI Ratio Analysis:</strong>
 The UV signal at 254 nm is selective for styrene units, while the RI signal
-responds to total mass. The UV/RI ratio across the chromatogram reveals
-composition as a function of molecular weight, enabling detection of
-compositional drift.</p>
+responds to both components. In a real copolymer, the UV/RI ratio across the
+chromatogram can show composition drifting with molecular weight. Each sample
+here has one composition throughout, so its ratio is flat apart from noise.</p>
 <p><strong>Typical Workflow:</strong></p><ol><li><p>Load data and convert to measure format</p></li>
 <li><p>Apply <code><a href="step_sec_uv_ri_ratio.html">step_sec_uv_ri_ratio</a></code> to calculate ratios</p></li>
 <li><p>Calibrate ratio to composition using homopolymer standards</p></li>

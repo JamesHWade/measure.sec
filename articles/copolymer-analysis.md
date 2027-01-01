@@ -170,12 +170,12 @@ head(ratio_data)
 #> # A tibble: 6 × 5
 #>   sample_id  location value styrene_fraction segment
 #>   <chr>         <dbl> <dbl>            <dbl>   <int>
-#> 1 Copoly-20S     8.02  4.24              0.2       1
-#> 2 Copoly-20S     8.24  2.20              0.2      11
-#> 3 Copoly-20S     8.34  1.62              0.2      15
-#> 4 Copoly-20S     8.36  1.62              0.2      15
-#> 5 Copoly-20S     8.48  3.72              0.2      20
-#> 6 Copoly-20S     8.6   2.74              0.2      25
+#> 1 Copoly-20S     13.2  1.40              0.2     261
+#> 2 Copoly-20S     13.3  2.71              0.2     264
+#> 3 Copoly-20S     13.3  2.71              0.2     264
+#> 4 Copoly-20S     13.3  2.65              0.2     264
+#> 5 Copoly-20S     13.4  2.76              0.2     265
+#> 6 Copoly-20S     13.4  3.27              0.2     265
 ```
 
 ``` r
@@ -212,10 +212,12 @@ for the four synthetic copolymer samples. The ratio is not calibrated to
 a mass fraction.
 
 The ratio uses the native detector-response basis. Its magnitude depends
-on the detector channels and their calibration. A changing profile can
-be investigated as possible compositional variation, but interpreting it
-as composition requires response calibration and suitable detector
-alignment.
+on the detector channels and their calibration. Each of these synthetic
+samples has one composition throughout, so its ratio is level across the
+peak and gets noisier at the edges, where there is little signal. In a
+real copolymer, a changing profile can be investigated as possible
+compositional variation, but interpreting it as composition requires
+response calibration and suitable detector alignment.
 
 ## Calculating component mass fractions
 
