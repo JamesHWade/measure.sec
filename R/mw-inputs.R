@@ -18,6 +18,46 @@
   if (is.list(tag)) tag$calibration else NULL
 }
 
+#' Find out whether a molecular-weight curve holds log10 values or g/mol
+#'
+#' @param curve The measure column.
+#' @param column Its name, and `arg` the argument that selects it, for messages.
+#' @param mw_scale The scale given by the user, or `NULL` to read the tag.
+#' @return `"log10"` or `"absolute"`.
+#' @noRd
+.sec_resolve_mw_scale <- function(curve, column, mw_scale, arg) {
+  if (
+    identical(
+      attr(curve, "sec_scattering_basis", exact = TRUE),
+      "relative_uncalibrated"
+    )
+  ) {
+    cli::cli_abort(
+      "An uncalibrated scattering curve cannot provide molecular weights."
+    )
+  }
+  tag <- attr(curve, "sec_mw_curve", exact = TRUE)
+  if (is.null(mw_scale) && is.list(tag)) {
+    mw_scale <- tag$scale
+  }
+  if (
+    !is.character(mw_scale) ||
+      length(mw_scale) != 1 ||
+      is.na(mw_scale) ||
+      !mw_scale %in% c("log10", "absolute")
+  ) {
+    cli::cli_abort(
+      "Specify {.arg mw_scale} as {.val log10} or {.val absolute} for {.arg {arg}}."
+    )
+  }
+  if (is.list(tag) && !identical(tag$scale, mw_scale)) {
+    cli::cli_abort(
+      "{.arg mw_scale} conflicts with the recorded scale of {.val {column}}."
+    )
+  }
+  mw_scale
+}
+
 .sec_resolve_mw_input <- function(
   training,
   measures,
@@ -100,35 +140,12 @@
         "{.arg mw_col} and the concentration measure must be different columns."
       )
     }
-    if (
-      identical(
-        attr(training[[mw_col]], "sec_scattering_basis", exact = TRUE),
-        "relative_uncalibrated"
-      )
-    ) {
-      cli::cli_abort(
-        "An uncalibrated scattering curve cannot provide molecular weights."
-      )
-    }
-    tag <- attr(training[[mw_col]], "sec_mw_curve", exact = TRUE)
-    if (is.null(mw_scale) && is.list(tag)) {
-      mw_scale <- tag$scale
-    }
-    if (
-      !is.character(mw_scale) ||
-        length(mw_scale) != 1 ||
-        is.na(mw_scale) ||
-        !mw_scale %in% c("log10", "absolute")
-    ) {
-      cli::cli_abort(
-        "Specify {.arg mw_scale} as {.val log10} or {.val absolute} for {.arg mw_col}."
-      )
-    }
-    if (is.list(tag) && !identical(tag$scale, mw_scale)) {
-      cli::cli_abort(
-        "{.arg mw_scale} conflicts with the recorded scale of {.val {mw_col}}."
-      )
-    }
+    mw_scale <- .sec_resolve_mw_scale(
+      training[[mw_col]],
+      mw_col,
+      mw_scale,
+      "mw_col"
+    )
   } else if (!is.null(mw_scale)) {
     cli::cli_abort(
       "{.arg mw_scale} requires a molecular-weight curve in {.arg mw_col}."

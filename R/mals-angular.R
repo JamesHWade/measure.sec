@@ -639,7 +639,8 @@ tidy.sec_mals_normalization <- function(x, ...) {
 #' @param data Baked data frame containing molecular-weight and radius-of-
 #'   gyration measure columns (and optional concentration column for slice
 #'   weighting).
-#' @param mw_col Name of the absolute molecular-weight measure column (g/mol).
+#' @param mw_col Name of the molecular-weight measure column, in g/mol. A log10
+#'   column from a calibration step is converted.
 #' @param rg_col Name of the radius-of-gyration measure column (nm).
 #' @param concentration_col Optional name of the concentration measure column
 #'   used to weight slices by mass. When `NULL`, slices are weighted equally.
@@ -697,11 +698,14 @@ measure_sec_conformation <- function(
     }
   }
 
+  mw_tag <- attr(data[[mw_col]], "sec_mw_curve", exact = TRUE)
+  mw_is_log10 <- is.list(mw_tag) && identical(mw_tag$scale, "log10")
+
   rows <- lapply(seq_len(nrow(data)), function(i) {
     mw_curve <- data[[mw_col]][[i]]
     rg_curve <- data[[rg_col]][[i]]
     .sec_assert_aligned_curves(rg_curve, mw_curve, "Rg")
-    mw <- mw_curve$value
+    mw <- if (mw_is_log10) 10^mw_curve$value else mw_curve$value
     rg <- rg_curve$value
     if (!is.null(concentration_col)) {
       conc_curve <- data[[concentration_col]][[i]]

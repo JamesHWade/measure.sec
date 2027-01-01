@@ -383,3 +383,22 @@ test_that("MALS and conjugate fits respect detector identities across permutatio
     expect_error(mass(factors = c(a = 1, b = 1, b = 1)), "detector")
   }
 })
+
+test_that("measure_sec_conformation reads log10 molecular weights", {
+  mw <- 10^seq(5, 6, length.out = 50)
+  curve <- function(value) {
+    measure::new_measure_list(list(
+      measure::new_measure_tbl(
+        location = seq(15, 12, length.out = 50),
+        value = value
+      )
+    ))
+  }
+  data <- tibble::tibble(sample_id = "a")
+  data$rg <- curve(0.02 * mw^0.58)
+  data$mw <- .sec_tag_mw_curve(curve(log10(mw)), "ri", "log10")
+
+  result <- measure_sec_conformation(data, mw_col = "mw", rg_col = "rg")
+  expect_equal(result$slope, 0.58)
+  expect_identical(result$regime, "random_coil")
+})
