@@ -55,7 +55,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.0.0.9000" id="measuresec-0009000">measure.sec 0.0.0.9000<a class="anchor" aria-label="anchor" href="#measuresec-0009000"></a></h2>
-<ul><li>
+<ul><li><p><code><a href="../reference/step_sec_peaks_detect.html">step_sec_peaks_detect()</a></code> no longer passes on a warning about a “k-d tree” from R’s smoothing function. Shorter chromatograms gave it often, and it did not matter for the result (<a href="https://github.com/JamesHWade/measure.sec/issues/204" class="external-link">#204</a>).</p></li>
+<li>
 <p><code><a href="../reference/step_sec_oligomer.html">step_sec_oligomer()</a></code> and <code><a href="../reference/measure_sec_conformation.html">measure_sec_conformation()</a></code> now read log10 molecular weights, which is what <code><a href="../reference/step_sec_conventional_cal.html">step_sec_conventional_cal()</a></code> returns by default. They used to take them for g/mol without a warning. A sample with 94% monomer was reported as 0% monomer and 100% fragments, and a random coil as a rigid rod. If you already used <code>log_output = FALSE</code> or a light scattering column, results do not change (<a href="https://github.com/JamesHWade/measure.sec/issues/200" class="external-link">#200</a>).</p>
 <p><code><a href="../reference/step_sec_oligomer.html">step_sec_oligomer()</a></code> has a new argument, <code>mw_scale</code>, for columns that do not record their scale. It stops with an error when such a column cannot be in g/mol, or when it comes from an uncalibrated detector.</p>
 </li>

@@ -2,6 +2,12 @@
 
 ## measure.sec 0.0.0.9000
 
+- [`step_sec_peaks_detect()`](https://jameshwade.github.io/measure.sec/reference/step_sec_peaks_detect.md)
+  no longer passes on a warning about a “k-d tree” from R’s smoothing
+  function. Shorter chromatograms gave it often, and it did not matter
+  for the result
+  ([\#204](https://github.com/JamesHWade/measure.sec/issues/204)).
+
 - [`step_sec_oligomer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_oligomer.md)
   and
   [`measure_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_conformation.md)
