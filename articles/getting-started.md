@@ -162,9 +162,9 @@ glimpse(sec_triple_detect)
 #> $ sample_type      <chr> "standard", "standard", "standard", "standard", "stan…
 #> $ polymer_type     <chr> "polystyrene", "polystyrene", "polystyrene", "polysty…
 #> $ elution_time     <dbl> 5.00, 5.01, 5.02, 5.03, 5.04, 5.05, 5.06, 5.07, 5.08,…
-#> $ ri_signal        <dbl> 6.926392e-04, 0.000000e+00, 3.199253e-04, 4.197175e-0…
-#> $ uv_signal        <dbl> 0.0002034583, 0.0000000000, 0.0000000000, 0.000000000…
-#> $ mals_signal      <dbl> 3.370385e-05, 3.483481e-05, 3.102092e-05, 3.261962e-0…
+#> $ ri_signal        <dbl> 6.92089e-04, -2.38709e-05, 3.19310e-04, 4.19074e-04, …
+#> $ uv_signal        <dbl> 0.000199815, -0.005006930, -0.006021690, -0.003448970…
+#> $ mals_signal      <dbl> 3.36840e-05, 3.48533e-05, 3.09097e-05, 3.25627e-05, 3…
 #> $ known_mw         <dbl> 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000,…
 #> $ known_dispersity <dbl> 1.05, 1.05, 1.05, 1.05, 1.05, 1.05, 1.05, 1.05, 1.05,…
 #> $ dn_dc            <dbl> 0.185, 0.185, 0.185, 0.185, 0.185, 0.185, 0.185, 0.18…
@@ -221,14 +221,14 @@ ps_sample |>
   select(sample_id, polymer_type, known_mw, elution_time, ri_signal) |>
   head()
 #> # A tibble: 6 × 5
-#>   sample_id polymer_type known_mw elution_time ri_signal
-#>   <chr>     <chr>           <dbl>        <dbl>     <dbl>
-#> 1 PS-50K    polystyrene     50000         5     0       
-#> 2 PS-50K    polystyrene     50000         5.01  0.000279
-#> 3 PS-50K    polystyrene     50000         5.02  0       
-#> 4 PS-50K    polystyrene     50000         5.03  0       
-#> 5 PS-50K    polystyrene     50000         5.04  0.000842
-#> 6 PS-50K    polystyrene     50000         5.05  0.000483
+#>   sample_id polymer_type known_mw elution_time  ri_signal
+#>   <chr>     <chr>           <dbl>        <dbl>      <dbl>
+#> 1 PS-50K    polystyrene     50000         5    -0.000787 
+#> 2 PS-50K    polystyrene     50000         5.01  0.000276 
+#> 3 PS-50K    polystyrene     50000         5.02 -0.0000607
+#> 4 PS-50K    polystyrene     50000         5.03 -0.000548 
+#> 5 PS-50K    polystyrene     50000         5.04  0.000838 
+#> 6 PS-50K    polystyrene     50000         5.05  0.000479
 ```
 
 ### Step 1: Create a Recipe
@@ -454,6 +454,8 @@ rec_cal <- recipe(
     col_name = "ri"
   ) |>
   step_sec_baseline(measures = "ri") |>
+  # Find where the sample elutes, so that baseline noise is left out
+  step_sec_integration_window(measures = "ri") |>
   # Apply conventional calibration using polystyrene standards
   # This creates a separate log10(MW) curve on the same elution axis
   # fit_type options: "linear", "quadratic", "cubic" (most common)
@@ -463,31 +465,35 @@ rec_cal <- recipe(
   ) |>
   # Calculate MW averages from the calibrated chromatogram
   # The averages step pairs the original signal with the calibrated curve
-  step_sec_mw_averages(integration_range = range(ps_cal$retention))
+  step_sec_mw_averages()
 
 prepped_cal <- prep(rec_cal)
 #> Warning: Standard at 12.58 has 14.4% MW deviation.
 #> ℹ Consider removing outlier standards or using a different fit type.
 #> Warning: 1037 points (51.8%) are outside calibration range.
 #> ℹ Calibration range: 11.15 to 20.79
+#> Warning: Negative concentration values were clipped to zero for molecular-weight
+#> calculations.
 result_cal <- bake(prepped_cal, new_data = NULL)
 
 # View molecular weight results
 # New columns are added with mw_ prefix
+# The trace was made from Mw 50,000 and a dispersity of 1.02
 result_cal |>
   select(sample_id, mw_mn, mw_mw, mw_mz, mw_dispersity)
 #> # A tibble: 1 × 5
-#>   sample_id mw_mn   mw_mw    mw_mz mw_dispersity
-#>   <chr>     <dbl>   <dbl>    <dbl>         <dbl>
-#> 1 PS-50K    1816. 205442. 1236629.          113.
+#>   sample_id  mw_mn  mw_mw  mw_mz mw_dispersity
+#>   <chr>      <dbl>  <dbl>  <dbl>         <dbl>
+#> 1 PS-50K    48771. 50260. 51792.          1.03
 ```
 
-> The example integrates only the portion within the standards’
-> retention range. Signal outside that range is excluded, so the results
-> may not represent whole-sample averages. Conventional calibration
-> assumes sample and standard hydrodynamic behavior are comparable;
-> choose standards or another calibration approach appropriate to the
-> sample and method.
+> [`step_sec_integration_window()`](https://jameshwade.github.io/measure.sec/reference/step_sec_integration_window.md)
+> limits the averages to the peak. Integrating the whole trace would add
+> baseline noise, which mostly distorts Mn and Mz. The warning is about
+> noise readings just below zero at the edges of the peak, which the
+> averages step sets to zero. Conventional calibration assumes sample
+> and standard hydrodynamic behavior are comparable; choose standards or
+> another calibration approach appropriate to the sample and method.
 
 ## Available steps
 

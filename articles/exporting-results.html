@@ -320,18 +320,18 @@ corrects its RI baseline, and extracts slice values.</p>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">slices_long</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 10 × 5</span></span></span>
-<span><span class="co">#&gt;    sample_id slice location measure   value</span></span>
-<span><span class="co">#&gt;    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> PS-100K       1     5    ri      0.001<span style="text-decoration: underline;">32</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> PS-100K       2     5.01 ri      0.001<span style="text-decoration: underline;">89</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> PS-100K       3     5.02 ri      0.001<span style="text-decoration: underline;">56</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> PS-100K       4     5.03 ri      0.001<span style="text-decoration: underline;">23</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> PS-100K       5     5.04 ri      0.001<span style="text-decoration: underline;">57</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> PS-100K       6     5.05 ri      0.001<span style="text-decoration: underline;">16</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> PS-100K       7     5.06 ri      0.001<span style="text-decoration: underline;">88</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> PS-100K       8     5.07 ri      0.001<span style="text-decoration: underline;">10</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> PS-100K       9     5.08 ri      0.001<span style="text-decoration: underline;">35</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> PS-100K      10     5.09 ri      0.001<span style="text-decoration: underline;">26</span></span></span></code></pre></div>
+<span><span class="co">#&gt;    sample_id slice location measure      value</span></span>
+<span><span class="co">#&gt;    <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 1</span> PS-100K       1     5    ri      -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">442</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 2</span> PS-100K       2     5.01 ri       0.000<span style="text-decoration: underline;">450</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 3</span> PS-100K       3     5.02 ri       0.000<span style="text-decoration: underline;">146</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 4</span> PS-100K       4     5.03 ri      -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">342</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 5</span> PS-100K       5     5.04 ri       0.000<span style="text-decoration: underline;">220</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 6</span> PS-100K       6     5.05 ri      -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">823</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 7</span> PS-100K       7     5.06 ri       0.000<span style="text-decoration: underline;">593</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 8</span> PS-100K       8     5.07 ri      -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">479</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;"> 9</span> PS-100K       9     5.08 ri       0.000<span style="text-decoration: underline;">131</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">10</span> PS-100K      10     5.09 ri       0.000<span style="text-decoration: underline;">068</span>8</span></span></code></pre></div>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/ggplot.html" class="external-link">ggplot</a></span><span class="op">(</span><span class="va">slices_long</span>, <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html" class="external-link">aes</a></span><span class="op">(</span>x <span class="op">=</span> <span class="va">location</span>, y <span class="op">=</span> <span class="va">value</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_path.html" class="external-link">geom_line</a></span><span class="op">(</span>colour <span class="op">=</span> <span class="st">"#2E86AB"</span>, linewidth <span class="op">=</span> <span class="fl">0.7</span><span class="op">)</span> <span class="op">+</span></span>
@@ -341,7 +341,7 @@ corrects its RI baseline, and extracts slice values.</p>
 <span>  <span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu">theme_measure_sec</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="exporting-results_files/figure-html/slice-view-1.png" class="r-plt" alt="Line chart of elution time in minutes versus baseline-corrected RI detector response in its native units for the synthetic PS-100K trace. The signal forms one broad peak in the middle of the displayed elution range and approaches baseline on either side." width="672"><p class="caption">
+<img src="exporting-results_files/figure-html/slice-view-1.png" class="r-plt" alt="Line chart of elution time in minutes versus baseline-corrected RI detector response in its native units for the synthetic PS-100K trace. The signal forms one narrow peak between 13.8 and 15.2 minutes and stays at the baseline on either side." width="672"><p class="caption">
 The baseline-corrected RI slice table for the synthetic PS-100K example,
 plotted against its stored elution-time locations.
 </p>
@@ -362,14 +362,14 @@ exporting several aligned measures from the same baked recipe.</p>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">slices_wide</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 4</span></span></span>
-<span><span class="co">#&gt;   sample_id slice location      ri</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-100K       1     5    0.001<span style="text-decoration: underline;">32</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> PS-100K       2     5.01 0.001<span style="text-decoration: underline;">89</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> PS-100K       3     5.02 0.001<span style="text-decoration: underline;">56</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> PS-100K       4     5.03 0.001<span style="text-decoration: underline;">23</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> PS-100K       5     5.04 0.001<span style="text-decoration: underline;">57</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> PS-100K       6     5.05 0.001<span style="text-decoration: underline;">16</span></span></span></code></pre></div>
+<span><span class="co">#&gt;   sample_id slice location        ri</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-100K       1     5    -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">442</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> PS-100K       2     5.01  0.000<span style="text-decoration: underline;">450</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> PS-100K       3     5.02  0.000<span style="text-decoration: underline;">146</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> PS-100K       4     5.03 -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">342</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> PS-100K       5     5.04  0.000<span style="text-decoration: underline;">220</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> PS-100K       6     5.05 -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">823</span></span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="write-csv-files-to-a-temporary-directory">Write CSV files to a temporary directory<a class="anchor" aria-label="anchor" href="#write-csv-files-to-a-temporary-directory"></a>
@@ -393,7 +393,7 @@ tree.</p>
 <span><span class="co">#&gt;   file                  bytes</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>                 <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
 <span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> sec_summary_table.csv   604</span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> sec_slice_data.csv    <span style="text-decoration: underline;">88</span>325</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> sec_slice_data.csv    <span style="text-decoration: underline;">93</span>106</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="other-export-targets">Other export targets<a class="anchor" aria-label="anchor" href="#other-export-targets"></a>

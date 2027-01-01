@@ -139,9 +139,9 @@ glimpse(mals_samples)
 #> $ sample_type      <chr> "sample", "sample", "sample", "sample", "sample", "sa…
 #> $ polymer_type     <chr> "pmma", "pmma", "pmma", "pmma", "pmma", "pmma", "pmma…
 #> $ elution_time     <dbl> 5.00, 5.01, 5.02, 5.03, 5.04, 5.05, 5.06, 5.07, 5.08,…
-#> $ ri_signal        <dbl> 2.177879e-04, 0.000000e+00, 2.307149e-04, 1.490633e-0…
-#> $ uv_signal        <dbl> 0.000000e+00, 0.000000e+00, 0.000000e+00, 6.442527e-0…
-#> $ mals_signal      <dbl> 3.454417e-06, 1.210776e-05, 1.804800e-05, 2.001408e-0…
+#> $ ri_signal        <dbl> 2.07561e-04, -1.27407e-05, 2.19571e-04, 1.37479e-04, …
+#> $ uv_signal        <dbl> -2.09867e-04, -3.11596e-04, -1.08436e-04, -5.60472e-0…
+#> $ mals_signal      <dbl> 3.06552e-06, 1.16882e-05, 1.76019e-05, 1.95477e-05, -…
 #> $ known_mw         <dbl> 25000, 25000, 25000, 25000, 25000, 25000, 25000, 2500…
 #> $ known_dispersity <dbl> 1.8, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8, 1.8…
 #> $ dn_dc            <dbl> 0.084, 0.084, 0.084, 0.084, 0.084, 0.084, 0.084, 0.08…
@@ -163,6 +163,8 @@ rec_mals <- recipe(
   # Convert signals to measure format
   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
   step_measure_input_long(mals_signal, location = vars(elution_time), col_name = "mals") |>
+  # Align MALS with RI, using the delay the data were made with
+  step_sec_detector_delay(reference = "ri", delay_volumes = c(mals = 0.15)) |>
   # Baseline correction
   step_sec_baseline(measures = c("ri", "mals")) |>
   # Process RI for concentration
@@ -187,10 +189,10 @@ rec_mals <- recipe(
 
 prepped_mals <- prep(rec_mals)
 #> Warning: Negative detector values were excluded during mass normalization.
-#> ℹ 2222 of 14007 signal points (15.9%) were set to zero.
-#> ℹ Column "ri": maximum negative share of absolute sampled signal area was 2% in
-#>   row 4.
-#> Warning: In 2 injections the molecular weight of up to 28% of the mass is extrapolated.
+#> ℹ 6991 of 14007 signal points (49.9%) were set to zero.
+#> ℹ Column "ri": maximum negative share of absolute sampled signal area was 3.1%
+#>   in row 4.
+#> Warning: In 1 injection the molecular weight of up to 14% of the mass is extrapolated.
 #> ✖ Signals there are too weak. Mn and Mz depend on the extrapolation most.
 #> ℹ Inject more, or average repeat runs.
 result_mals <- bake(prepped_mals, new_data = NULL)
@@ -232,16 +234,16 @@ ggplot(mals_plot, aes(elution_time, estimate)) +
 ![Line chart of the relative, uncalibrated single-angle estimate from
 \`mw_mals\` against elution time in minutes for PMMA-Med in the
 synthetic \`sec_triple_detect\` dataset. The logarithmic y-axis has no
-molecular-weight unit. The estimate is much noisier near the
-chromatogram edges than through the middle; gaps mark missing output
-points, which the line does not
-bridge.](mals-detection_files/figure-html/mals-output-1.png)
+molecular-weight unit. The estimate falls steadily from about 12 to 18
+minutes, by about two orders of magnitude. It is noisier near both edges
+of the peak than through the middle, and is missing outside the
+peak.](mals-detection_files/figure-html/mals-output-1.png)
 
 Relative, uncalibrated
 [`step_sec_mals()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mals.md)
 output for PMMA-Med from the synthetic `sec_triple_detect` example data.
-The output has no molecular-weight unit; gaps are missing estimates and
-remain unconnected.
+The output has no molecular-weight unit. There is no estimate where no
+sample elutes, and the straight ends of the line are extrapolated.
 
 ### Key parameters
 

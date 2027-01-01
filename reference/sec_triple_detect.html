@@ -109,26 +109,36 @@
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>The simulated curves include detector delays, response factors and baseline
-drift:</p>
-<p><strong>Sample Composition:</strong></p><ul><li><p>5 polystyrene standards (1K to 500K MW, narrow dispersity ~1.01-1.05)</p></li>
+    <p>Each trace is made from the sample's <code>known_mw</code> and
+<code>known_dispersity</code>. After a baseline correction and a cubic calibration
+on <code><a href="sec_ps_standards.html">sec_ps_standards</a></code>, the averages over the peak are within 1\<!-- % of -->
+those values. Use <code><a href="step_sec_integration_window.html">step_sec_integration_window</a></code> to find the peak.</p>
+<p><strong>Simulation:</strong></p><ul><li><p>The mass distribution is log-normal in molecular weight</p></li>
+<li><p>Every polymer elutes along the cubic calibration of
+<code><a href="sec_ps_standards.html">sec_ps_standards</a></code></p></li>
+<li><p>Gaussian broadening with a standard deviation of 0.1 min. Without
+correction it raises Mw and lowers Mn by about 0.5\<!-- % each --></p></li>
+<li><p>The flow rate is 1 mL/min</p></li>
+</ul><p><strong>Sample Composition:</strong></p><ul><li><p>5 polystyrene standards (1K to 500K MW, narrow dispersity ~1.01-1.05)</p></li>
 <li><p>3 PMMA samples (25K to 200K MW, broader dispersity 1.8-2.2)</p></li>
 <li><p>2 PEG samples (5K and 20K MW, low dispersity ~1.1-1.15)</p></li>
 <li><p>2 copolymer samples (40K and 80K MW, intermediate dispersity 1.5-1.7)</p></li>
-</ul><p><strong>Multi-Detector Features:</strong></p><ul><li><p>The legacy generator moved a positive-delay target earlier on the
-time axis. <code><a href="step_sec_detector_delay.html">step_sec_detector_delay</a></code> expects it later.
-Do not use this dataset as a known-delay reference.</p></li>
+</ul><p><strong>Multi-Detector Features:</strong></p><ul><li><p>UV sees the sample 0.05 mL before RI and MALS 0.15 mL after RI. Correct
+this with <code><a href="step_sec_detector_delay.html">step_sec_detector_delay</a></code> and
+<code>delay_volumes = c(uv = -0.05, mals = 0.15)</code></p></li>
 <li><p>Different detector responses based on polymer chemistry</p></li>
 <li><p>PEG has no UV response (extinction_coef = 0)</p></li>
-<li><p>Scattering signal depends on the molecular weight used in the simulation</p></li>
-</ul><p><strong>Signal Characteristics:</strong></p><ul><li><p>Gaussian noise appropriate for each detector</p></li>
+<li><p>Scattering is proportional to concentration times molecular weight in
+each slice, with no angular dependence</p></li>
+</ul><p><strong>Signal Characteristics:</strong></p><ul><li><p>Gaussian noise of 0.2\<!-- % (RI), 0.3\\% (UV) and 0.5\\% (MALS) of the peak -->
+height, so the baseline has readings below zero</p></li>
 <li><p>Slight baseline drift</p></li>
-<li><p>Log-normal peak shapes with tailing</p></li>
 </ul><p><strong>Typical SEC Workflow:</strong></p><ol><li><p>Convert to measure format with <code><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></code></p></li>
 <li><p>Correct inter-detector delays with <code><a href="step_sec_detector_delay.html">step_sec_detector_delay</a></code></p></li>
 <li><p>Apply baseline correction with <code><a href="step_sec_baseline.html">step_sec_baseline</a></code></p></li>
 <li><p>Process detectors with <code><a href="step_sec_ri.html">step_sec_ri</a></code> or <code><a href="step_sec_uv.html">step_sec_uv</a></code></p></li>
 <li><p>Convert to concentration with <code><a href="step_sec_concentration.html">step_sec_concentration</a></code></p></li>
+<li><p>Apply a calibration with <code><a href="step_sec_conventional_cal.html">step_sec_conventional_cal</a></code></p></li>
 <li><p>Calculate MW averages with <code><a href="step_sec_mw_averages.html">step_sec_mw_averages</a></code></p></li>
 </ol></div>
     <div class="section level2">

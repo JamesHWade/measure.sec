@@ -250,18 +250,18 @@ slices_long <- measure_sec_slice_table(
 
 head(slices_long, 10)
 #> # A tibble: 10 × 5
-#>    sample_id slice location measure   value
-#>    <chr>     <int>    <dbl> <chr>     <dbl>
-#>  1 PS-100K       1     5    ri      0.00132
-#>  2 PS-100K       2     5.01 ri      0.00189
-#>  3 PS-100K       3     5.02 ri      0.00156
-#>  4 PS-100K       4     5.03 ri      0.00123
-#>  5 PS-100K       5     5.04 ri      0.00157
-#>  6 PS-100K       6     5.05 ri      0.00116
-#>  7 PS-100K       7     5.06 ri      0.00188
-#>  8 PS-100K       8     5.07 ri      0.00110
-#>  9 PS-100K       9     5.08 ri      0.00135
-#> 10 PS-100K      10     5.09 ri      0.00126
+#>    sample_id slice location measure      value
+#>    <chr>     <int>    <dbl> <chr>        <dbl>
+#>  1 PS-100K       1     5    ri      -0.000442 
+#>  2 PS-100K       2     5.01 ri       0.000450 
+#>  3 PS-100K       3     5.02 ri       0.000146 
+#>  4 PS-100K       4     5.03 ri      -0.000342 
+#>  5 PS-100K       5     5.04 ri       0.000220 
+#>  6 PS-100K       6     5.05 ri      -0.000823 
+#>  7 PS-100K       7     5.06 ri       0.000593 
+#>  8 PS-100K       8     5.07 ri      -0.000479 
+#>  9 PS-100K       9     5.08 ri       0.000131 
+#> 10 PS-100K      10     5.09 ri       0.0000688
 ```
 
 ``` r
@@ -277,8 +277,8 @@ ggplot(slices_long, aes(x = location, y = value)) +
 
 ![Line chart of elution time in minutes versus baseline-corrected RI
 detector response in its native units for the synthetic PS-100K trace.
-The signal forms one broad peak in the middle of the displayed elution
-range and approaches baseline on either
+The signal forms one narrow peak between 13.8 and 15.2 minutes and stays
+at the baseline on either
 side.](exporting-results_files/figure-html/slice-view-1.png)
 
 The baseline-corrected RI slice table for the synthetic PS-100K example,
@@ -300,14 +300,14 @@ slices_wide <- measure_sec_slice_table(
 
 head(slices_wide)
 #> # A tibble: 6 × 4
-#>   sample_id slice location      ri
-#>   <chr>     <int>    <dbl>   <dbl>
-#> 1 PS-100K       1     5    0.00132
-#> 2 PS-100K       2     5.01 0.00189
-#> 3 PS-100K       3     5.02 0.00156
-#> 4 PS-100K       4     5.03 0.00123
-#> 5 PS-100K       5     5.04 0.00157
-#> 6 PS-100K       6     5.05 0.00116
+#>   sample_id slice location        ri
+#>   <chr>     <int>    <dbl>     <dbl>
+#> 1 PS-100K       1     5    -0.000442
+#> 2 PS-100K       2     5.01  0.000450
+#> 3 PS-100K       3     5.02  0.000146
+#> 4 PS-100K       4     5.03 -0.000342
+#> 5 PS-100K       5     5.04  0.000220
+#> 6 PS-100K       6     5.05 -0.000823
 ```
 
 ## Write CSV files to a temporary directory
@@ -332,7 +332,7 @@ tibble::tibble(
 #>   file                  bytes
 #>   <chr>                 <dbl>
 #> 1 sec_summary_table.csv   604
-#> 2 sec_slice_data.csv    88325
+#> 2 sec_slice_data.csv    93106
 ```
 
 ## Other export targets

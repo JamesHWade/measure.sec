@@ -496,11 +496,12 @@ shifts the input times forward: the target at time <em>t</em> takes its
 value from the source at <em>t − Δ</em>. To align that target, the
 recipe reads it at <em>t + Δ</em>. Divide the signed volume in mL by the
 flow in mL/min to obtain Δ.</p>
-<p>The older <code>sec_triple_detect</code> fixture was generated with
-the opposite sign. Use it to explore detector responses, not to estimate
-a delay from a known offset. Both datasets include detector-specific
-responses and noise, so even in the current convention the distance
-between two maxima need not equal the declared delay. The <a href="tutorial-triple-detection.html">triple-detection tutorial</a>
+<p><code>sec_triple_detect</code> follows the same convention, with UV
+0.05 mL before RI and MALS 0.15 mL after RI. Its MALS signal also
+depends on the molecular weight in each slice, so in a broad sample the
+MALS maximum comes earlier than the delay alone would put it. Both
+datasets include noise. For these reasons the distance between two
+maxima need not equal the declared delay. The <a href="tutorial-triple-detection.html">triple-detection tutorial</a>
 shows the distinction on a recorded synthetic run.</p>
 </div>
 </div>

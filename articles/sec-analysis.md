@@ -72,9 +72,9 @@ glimpse(sec_triple_detect)
 #> $ sample_type      <chr> "standard", "standard", "standard", "standard", "stan…
 #> $ polymer_type     <chr> "polystyrene", "polystyrene", "polystyrene", "polysty…
 #> $ elution_time     <dbl> 5.00, 5.01, 5.02, 5.03, 5.04, 5.05, 5.06, 5.07, 5.08,…
-#> $ ri_signal        <dbl> 6.926392e-04, 0.000000e+00, 3.199253e-04, 4.197175e-0…
-#> $ uv_signal        <dbl> 0.0002034583, 0.0000000000, 0.0000000000, 0.000000000…
-#> $ mals_signal      <dbl> 3.370385e-05, 3.483481e-05, 3.102092e-05, 3.261962e-0…
+#> $ ri_signal        <dbl> 6.92089e-04, -2.38709e-05, 3.19310e-04, 4.19074e-04, …
+#> $ uv_signal        <dbl> 0.000199815, -0.005006930, -0.006021690, -0.003448970…
+#> $ mals_signal      <dbl> 3.36840e-05, 3.48533e-05, 3.09097e-05, 3.25627e-05, 3…
 #> $ known_mw         <dbl> 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000,…
 #> $ known_dispersity <dbl> 1.05, 1.05, 1.05, 1.05, 1.05, 1.05, 1.05, 1.05, 1.05,…
 #> $ dn_dc            <dbl> 0.185, 0.185, 0.185, 0.185, 0.185, 0.185, 0.185, 0.18…
@@ -246,13 +246,6 @@ ps_cal <- sec_ps_standards |>
 ps_sample <- sec_triple_detect |>
   filter(sample_id == "PS-50K")
 
-# Restrict this sample to measured locations inside the calibration domain.
-# A stored MW curve cannot supply off-grid endpoints beyond its finite samples.
-sampled_calibration_range <- range(ps_sample$elution_time[
-  ps_sample$elution_time >= min(ps_cal$retention) &
-    ps_sample$elution_time <= max(ps_cal$retention)
-])
-
 # Build the calibration recipe
 # Note: Use explicit formula with sample_id as the grouping variable
 rec_cal <- recipe(
@@ -266,6 +259,8 @@ rec_cal <- recipe(
     col_name = "ri"
   ) |>
   step_sec_baseline(measures = "ri") |>
+  # Find where the sample elutes, so that baseline noise is left out
+  step_sec_integration_window(measures = "ri") |>
   # Apply calibration to convert elution time to log(MW)
   step_sec_conventional_cal(
     measures = "ri",
@@ -275,30 +270,34 @@ rec_cal <- recipe(
     extrapolation = "none"
   ) |>
   # Calculate MW averages from RI signal weighted by MW
-  step_sec_mw_averages(measures = "ri", integration_range = sampled_calibration_range)
+  step_sec_mw_averages(measures = "ri")
 
 # Prep and bake
 prepped <- prep(rec_cal)
 #> Warning: Standard at 12.58 has 14.4% MW deviation.
 #> ℹ Consider removing outlier standards or using a different fit type.
+#> Warning: Negative concentration values were clipped to zero for molecular-weight
+#> calculations.
 result <- bake(prepped, new_data = NULL)
 
 # View molecular weight results
+# The trace was made from Mw 50,000 and a dispersity of 1.02
 result |>
   select(sample_id, mw_mn, mw_mw, mw_mz, mw_dispersity)
 #> # A tibble: 1 × 5
-#>   sample_id mw_mn   mw_mw    mw_mz mw_dispersity
-#>   <chr>     <dbl>   <dbl>    <dbl>         <dbl>
-#> 1 PS-50K    1825. 205538. 1236629.          113.
+#>   sample_id  mw_mn  mw_mw  mw_mz mw_dispersity
+#>   <chr>      <dbl>  <dbl>  <dbl>         <dbl>
+#> 1 PS-50K    48771. 50260. 51792.          1.03
 ```
 
-With `extrapolation = "none"`, the stored MW curve is finite only at
-sampled locations inside the calibration domain. This example selects
-that finite sampled support for this one sample. If a nominal
-calibration endpoint falls between samples, its unsampled endpoint strip
-is omitted; this does not establish that the omitted mass is negligible.
-Different sample grids need their own supported windows or a common
-range bracketed by finite calibration values.
+[`step_sec_integration_window()`](https://jameshwade.github.io/measure.sec/reference/step_sec_integration_window.md)
+finds the peak in each sample and limits the averages to it. At the
+edges of the peak some noise readings fall below zero. The averages step
+sets them to zero and warns about it. With `extrapolation = "none"`,
+molecular weights exist only between the first and last standard. If a
+peak runs past them,
+[`step_sec_mw_averages()`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
+stops with an error instead of leaving out that part.
 
 ### Review calibration quality
 
@@ -308,7 +307,7 @@ provides comprehensive diagnostics for evaluating calibration quality:
 ``` r
 
 # Get calibration diagnostics
-diagnostics <- tidy(prepped, number = 3)  # step_sec_conventional_cal is step 3
+diagnostics <- tidy(prepped, number = 4)  # step_sec_conventional_cal is step 4
 
 # Overview metrics
 diagnostics |>
@@ -511,8 +510,11 @@ rec_multi <- recipe(
     location = vars(elution_time),
     col_name = "mals"
   ) |>
-  # No delay correction is applied; the package traces do not establish
-  # known input delays for an alignment example.
+  # Align the detectors with the delays used to make the data
+  step_sec_detector_delay(
+    reference = "ri",
+    delay_volumes = c(uv = -0.05, mals = 0.15)
+  ) |>
   # Apply baseline correction
   step_sec_baseline(measures = c("ri", "uv", "mals")) |>
   # Process detectors
@@ -533,15 +535,12 @@ rec_multi <- recipe(
 
 prepped_multi <- prep(rec_multi)
 #> Warning: Negative detector values were excluded during mass normalization.
-#> ℹ 3335 of 20010 signal points (16.7%) were set to zero.
-#> ℹ Column "ri": maximum negative share of absolute sampled signal area was 3.4%
-#>   in row 1.
+#> ℹ 10888 of 20010 signal points (54.4%) were set to zero.
+#> ℹ Column "ri": maximum negative share of absolute sampled signal area was 7.5%
+#>   in row 4.
 #> Warning: Light scattering gave no molecular weight for 1 injection.
 #> ℹ No slice had enough scattering and concentration signal together. Check
 #>   delays, baselines and calibration.
-#> Warning: In 1 injection the molecular weight of up to 18% of the mass is extrapolated.
-#> ✖ Signals there are too weak. Mn and Mz depend on the extrapolation most.
-#> ℹ Inject more, or average repeat runs.
 result_multi <- bake(prepped_multi, new_data = NULL)
 
 # View multi-detector results
@@ -621,8 +620,8 @@ rec_aggregates <- recipe(
   # Demonstration windows only; define boundaries from the method.
   step_sec_aggregates(
     measures = "uv",
-    monomer_start = 10,  # Monomer peak start time
-    monomer_end = 14,    # Monomer peak end time
+    monomer_start = 15,  # Monomer peak start time
+    monomer_end = 17.5,  # Monomer peak end time
     method = "manual"
   )
 
@@ -635,16 +634,15 @@ result_aggregates |>
 #> # A tibble: 1 × 4
 #>   sample_id purity_hmws purity_monomer purity_lmws
 #>   <chr>           <dbl>          <dbl>       <dbl>
-#> 1 PMMA-Low         2.03           25.8        72.2
+#> 1 PMMA-Low         7.45           90.2        2.35
 ```
 
 ## Molecular-weight distribution
 
 Generate differential and cumulative molecular weight distributions.
-These demonstration samples share the grid used above, so the same
-finite sampled calibration range applies to them. Signal outside that
-selected range is excluded; the distribution need not represent the
-entire sample.
+Each sample is integrated over its own peak. The chunk hides the same
+warning about negative readings, which comes once for each of the 12
+samples.
 
 ``` r
 
@@ -656,22 +654,23 @@ rec_mwd <- recipe(
   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
   step_sec_baseline(measures = "ri") |>
   step_sec_ri(measures = "ri", dn_dc_column = "dn_dc") |>
+  step_sec_integration_window(
+    measures = "ri",
+    calibration_range = range(ps_cal$retention)
+  ) |>
   # Create a calibrated MW curve on the elution axis
   step_sec_conventional_cal(
     measures = "ri", standards = ps_cal, fit_type = "cubic", extrapolation = "none"
   ) |>
   step_sec_mw_distribution(
     measures = "ri",
-    type = "both",  # "differential", "cumulative", or "both"
-    integration_range = sampled_calibration_range
+    type = "both"  # "differential", "cumulative", or "both"
   )
 
 prepped_mwd <- prep(rec_mwd)
-#> Warning: Standard at 12.58 has 14.4% MW deviation.
-#> ℹ Consider removing outlier standards or using a different fit type.
 result_mwd <- bake(prepped_mwd, new_data = NULL)
 
-# Inspect the differential and cumulative outputs on the calibrated range.
+# Inspect the differential and cumulative outputs.
 ```
 
 ## Quality-control functions
@@ -823,14 +822,14 @@ slices <- measure_sec_slice_table(
 
 head(slices)
 #> # A tibble: 6 × 4
-#>   sample_id slice location      ri
-#>   <chr>     <int>    <dbl>   <dbl>
-#> 1 PS-50K        1     5    0.00143
-#> 2 PS-50K        2     5.01 0.00167
-#> 3 PS-50K        3     5.02 0.00136
-#> 4 PS-50K        4     5.03 0.00132
-#> 5 PS-50K        5     5.04 0.00213
-#> 6 PS-50K        6     5.05 0.00174
+#>   sample_id slice location         ri
+#>   <chr>     <int>    <dbl>      <dbl>
+#> 1 PS-50K        1     5    -0.000989 
+#> 2 PS-50K        2     5.01  0.0000742
+#> 3 PS-50K        3     5.02 -0.000262 
+#> 4 PS-50K        4     5.03 -0.000750 
+#> 5 PS-50K        5     5.04  0.000636 
+#> 6 PS-50K        6     5.05  0.000277
 ```
 
 ### Summary table
@@ -852,9 +851,9 @@ print(summary_tbl)
 #> Samples: 1 
 #> 
 #> # A tibble: 1 × 5
-#>   sample_id mw_mn  mw_mw   mw_mz mw_dispersity
-#>   <chr>     <dbl>  <dbl>   <dbl>         <dbl>
-#> 1 PS-50K     1825 205538 1236629           113
+#>   sample_id mw_mn mw_mw mw_mz mw_dispersity
+#>   <chr>     <dbl> <dbl> <dbl>         <dbl>
+#> 1 PS-50K    48771 50260 51792             1
 ```
 
 ## Complete workflow example
@@ -876,8 +875,12 @@ rec_complete <- recipe(
   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
   step_measure_input_long(uv_signal, location = vars(elution_time), col_name = "uv") |>
   step_measure_input_long(mals_signal, location = vars(elution_time), col_name = "mals") |>
-  # These synthetic traces are not a known-input delay fixture.
-  # Apply baseline correction; supply measured delays for real data.
+  # Align the detectors; supply measured delays for real data
+  step_sec_detector_delay(
+    reference = "ri",
+    delay_volumes = c(uv = -0.05, mals = 0.15)
+  ) |>
+  # Apply baseline correction
   step_sec_baseline(measures = c("ri", "uv", "mals")) |>
   # Detector processing
   step_sec_ri(measures = "ri", dn_dc_column = "dn_dc") |>
@@ -899,15 +902,12 @@ rec_complete <- recipe(
 # Process
 prepped_complete <- prep(rec_complete)
 #> Warning: Negative detector values were excluded during mass normalization.
-#> ℹ 3335 of 20010 signal points (16.7%) were set to zero.
-#> ℹ Column "ri": maximum negative share of absolute sampled signal area was 3.4%
-#>   in row 1.
+#> ℹ 10888 of 20010 signal points (54.4%) were set to zero.
+#> ℹ Column "ri": maximum negative share of absolute sampled signal area was 7.5%
+#>   in row 4.
 #> Warning: Light scattering gave no molecular weight for 1 injection.
 #> ℹ No slice had enough scattering and concentration signal together. Check
 #>   delays, baselines and calibration.
-#> Warning: In 1 injection the molecular weight of up to 18% of the mass is extrapolated.
-#> ✖ Signals there are too weak. Mn and Mz depend on the extrapolation most.
-#> ℹ Inject more, or average repeat runs.
 result_complete <- bake(prepped_complete, new_data = NULL)
 
 # View processed results

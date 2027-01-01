@@ -162,9 +162,9 @@ detector signal columns do not declare response units.</p>
 <span><span class="co">#&gt; $ sample_type      <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> "standard"<span style="color: #949494;">, </span>"standard"<span style="color: #949494;">, </span>"standard"<span style="color: #949494;">, </span>"standard"<span style="color: #949494;">, </span>"stan…</span></span>
 <span><span class="co">#&gt; $ polymer_type     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> "polystyrene"<span style="color: #949494;">, </span>"polystyrene"<span style="color: #949494;">, </span>"polystyrene"<span style="color: #949494;">, </span>"polysty…</span></span>
 <span><span class="co">#&gt; $ elution_time     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 5.00<span style="color: #949494;">, </span>5.01<span style="color: #949494;">, </span>5.02<span style="color: #949494;">, </span>5.03<span style="color: #949494;">, </span>5.04<span style="color: #949494;">, </span>5.05<span style="color: #949494;">, </span>5.06<span style="color: #949494;">, </span>5.07<span style="color: #949494;">, </span>5.08<span style="color: #949494;">,</span>…</span></span>
-<span><span class="co">#&gt; $ ri_signal        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 6.926392e-04<span style="color: #949494;">, </span>0.000000e+00<span style="color: #949494;">, </span>3.199253e-04<span style="color: #949494;">, </span>4.197175e-0…</span></span>
-<span><span class="co">#&gt; $ uv_signal        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 0.0002034583<span style="color: #949494;">, </span>0.0000000000<span style="color: #949494;">, </span>0.0000000000<span style="color: #949494;">, </span>0.000000000…</span></span>
-<span><span class="co">#&gt; $ mals_signal      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 3.370385e-05<span style="color: #949494;">, </span>3.483481e-05<span style="color: #949494;">, </span>3.102092e-05<span style="color: #949494;">, </span>3.261962e-0…</span></span>
+<span><span class="co">#&gt; $ ri_signal        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 6.92089e-04<span style="color: #949494;">, </span>-2.38709e-05<span style="color: #949494;">, </span>3.19310e-04<span style="color: #949494;">, </span>4.19074e-04<span style="color: #949494;">, </span>…</span></span>
+<span><span class="co">#&gt; $ uv_signal        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 0.000199815<span style="color: #949494;">, </span>-0.005006930<span style="color: #949494;">, </span>-0.006021690<span style="color: #949494;">, </span>-0.003448970…</span></span>
+<span><span class="co">#&gt; $ mals_signal      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 3.36840e-05<span style="color: #949494;">, </span>3.48533e-05<span style="color: #949494;">, </span>3.09097e-05<span style="color: #949494;">, </span>3.25627e-05<span style="color: #949494;">, </span>3…</span></span>
 <span><span class="co">#&gt; $ known_mw         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">,</span>…</span></span>
 <span><span class="co">#&gt; $ known_dispersity <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">,</span>…</span></span>
 <span><span class="co">#&gt; $ dn_dc            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.18…</span></span>
@@ -374,13 +374,6 @@ Parameters:</strong></p>
 <span><span class="va">ps_sample</span> <span class="op">&lt;-</span> <span class="va">sec_triple_detect</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">sample_id</span> <span class="op">==</span> <span class="st">"PS-50K"</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Restrict this sample to measured locations inside the calibration domain.</span></span>
-<span><span class="co"># A stored MW curve cannot supply off-grid endpoints beyond its finite samples.</span></span>
-<span><span class="va">sampled_calibration_range</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">ps_sample</span><span class="op">$</span><span class="va">elution_time</span><span class="op">[</span></span>
-<span>  <span class="va">ps_sample</span><span class="op">$</span><span class="va">elution_time</span> <span class="op">&gt;=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">ps_cal</span><span class="op">$</span><span class="va">retention</span><span class="op">)</span> <span class="op">&amp;</span></span>
-<span>    <span class="va">ps_sample</span><span class="op">$</span><span class="va">elution_time</span> <span class="op">&lt;=</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="va">ps_cal</span><span class="op">$</span><span class="va">retention</span><span class="op">)</span></span>
-<span><span class="op">]</span><span class="op">)</span></span>
-<span></span>
 <span><span class="co"># Build the calibration recipe</span></span>
 <span><span class="co"># Note: Use explicit formula with sample_id as the grouping variable</span></span>
 <span><span class="va">rec_cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span></span>
@@ -394,6 +387,8 @@ Parameters:</strong></p>
 <span>    col_name <span class="op">=</span> <span class="st">"ri"</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="co"># Find where the sample elutes, so that baseline noise is left out</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_integration_window.html">step_sec_integration_window</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Apply calibration to convert elution time to log(MW)</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_conventional_cal.html">step_sec_conventional_cal</a></span><span class="op">(</span></span>
 <span>    measures <span class="op">=</span> <span class="st">"ri"</span>,</span>
@@ -403,28 +398,31 @@ Parameters:</strong></p>
 <span>    extrapolation <span class="op">=</span> <span class="st">"none"</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Calculate MW averages from RI signal weighted by MW</span></span>
-<span>  <span class="fu"><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span>, integration_range <span class="op">=</span> <span class="va">sampled_calibration_range</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Prep and bake</span></span>
 <span><span class="va">prepped</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_cal</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: Standard at 12.58 has 14.4% MW deviation.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Consider removing outlier standards or using a different fit type.</span></span>
+<span><span class="co">#&gt; Warning: Negative concentration values were clipped to zero for molecular-weight</span></span>
+<span><span class="co">#&gt; calculations.</span></span>
 <span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span><span class="va">prepped</span>, new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># View molecular weight results</span></span>
+<span><span class="co"># The trace was made from Mw 50,000 and a dispersity of 1.02</span></span>
 <span><span class="va">result</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">mw_mn</span>, <span class="va">mw_mw</span>, <span class="va">mw_mz</span>, <span class="va">mw_dispersity</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 5</span></span></span>
-<span><span class="co">#&gt;   sample_id mw_mn   mw_mw    mw_mz mw_dispersity</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K    <span style="text-decoration: underline;">1</span>825. <span style="text-decoration: underline;">205</span>538. 1<span style="text-decoration: underline;">236</span>629.          113.</span></span></code></pre></div>
-<p>With <code>extrapolation = "none"</code>, the stored MW curve is
-finite only at sampled locations inside the calibration domain. This
-example selects that finite sampled support for this one sample. If a
-nominal calibration endpoint falls between samples, its unsampled
-endpoint strip is omitted; this does not establish that the omitted mass
-is negligible. Different sample grids need their own supported windows
-or a common range bracketed by finite calibration values.</p>
+<span><span class="co">#&gt;   sample_id  mw_mn  mw_mw  mw_mz mw_dispersity</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K    <span style="text-decoration: underline;">48</span>771. <span style="text-decoration: underline;">50</span>260. <span style="text-decoration: underline;">51</span>792.          1.03</span></span></code></pre></div>
+<p><code><a href="../reference/step_sec_integration_window.html">step_sec_integration_window()</a></code> finds the peak in each
+sample and limits the averages to it. At the edges of the peak some
+noise readings fall below zero. The averages step sets them to zero and
+warns about it. With <code>extrapolation = "none"</code>, molecular
+weights exist only between the first and last standard. If a peak runs
+past them, <code><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages()</a></code> stops with an error
+instead of leaving out that part.</p>
 </div>
 <div class="section level3">
 <h3 id="review-calibration-quality">Review calibration quality<a class="anchor" aria-label="anchor" href="#review-calibration-quality"></a>
@@ -433,7 +431,7 @@ or a common range bracketed by finite calibration values.</p>
 evaluating calibration quality:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Get calibration diagnostics</span></span>
-<span><span class="va">diagnostics</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">prepped</span>, number <span class="op">=</span> <span class="fl">3</span><span class="op">)</span>  <span class="co"># step_sec_conventional_cal is step 3</span></span>
+<span><span class="va">diagnostics</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy</a></span><span class="op">(</span><span class="va">prepped</span>, number <span class="op">=</span> <span class="fl">4</span><span class="op">)</span>  <span class="co"># step_sec_conventional_cal is step 4</span></span>
 <span></span>
 <span><span class="co"># Overview metrics</span></span>
 <span><span class="va">diagnostics</span> <span class="op">|&gt;</span></span>
@@ -621,8 +619,11 @@ values for real samples.</p>
 <span>    location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">elution_time</span><span class="op">)</span>,</span>
 <span>    col_name <span class="op">=</span> <span class="st">"mals"</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="co"># No delay correction is applied; the package traces do not establish</span></span>
-<span>  <span class="co"># known input delays for an alignment example.</span></span>
+<span>  <span class="co"># Align the detectors with the delays used to make the data</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_detector_delay.html">step_sec_detector_delay</a></span><span class="op">(</span></span>
+<span>    reference <span class="op">=</span> <span class="st">"ri"</span>,</span>
+<span>    delay_volumes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>uv <span class="op">=</span> <span class="op">-</span><span class="fl">0.05</span>, mals <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Apply baseline correction</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ri"</span>, <span class="st">"uv"</span>, <span class="st">"mals"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Process detectors</span></span>
@@ -643,15 +644,12 @@ values for real samples.</p>
 <span></span>
 <span><span class="va">prepped_multi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_multi</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: Negative detector values were excluded during mass normalization.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> 3335 of 20010 signal points (16.7%) were set to zero.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Column <span style="color: #0000BB;">"ri"</span>: maximum negative share of absolute sampled signal area was 3.4%</span></span>
-<span><span class="co">#&gt;   in row 1.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> 10888 of 20010 signal points (54.4%) were set to zero.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Column <span style="color: #0000BB;">"ri"</span>: maximum negative share of absolute sampled signal area was 7.5%</span></span>
+<span><span class="co">#&gt;   in row 4.</span></span>
 <span><span class="co">#&gt; Warning: Light scattering gave no molecular weight for 1 injection.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> No slice had enough scattering and concentration signal together. Check</span></span>
 <span><span class="co">#&gt;   delays, baselines and calibration.</span></span>
-<span><span class="co">#&gt; Warning: In 1 injection the molecular weight of up to 18% of the mass is extrapolated.</span></span>
-<span><span class="co">#&gt; <span style="color: #BB0000;">✖</span> Signals there are too weak. Mn and Mz depend on the extrapolation most.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Inject more, or average repeat runs.</span></span>
 <span><span class="va">result_multi</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span><span class="va">prepped_multi</span>, new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># View multi-detector results</span></span>
@@ -727,8 +725,8 @@ fields are illustrative only.</p>
 <span>  <span class="co"># Demonstration windows only; define boundaries from the method.</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_aggregates.html">step_sec_aggregates</a></span><span class="op">(</span></span>
 <span>    measures <span class="op">=</span> <span class="st">"uv"</span>,</span>
-<span>    monomer_start <span class="op">=</span> <span class="fl">10</span>,  <span class="co"># Monomer peak start time</span></span>
-<span>    monomer_end <span class="op">=</span> <span class="fl">14</span>,    <span class="co"># Monomer peak end time</span></span>
+<span>    monomer_start <span class="op">=</span> <span class="fl">15</span>,  <span class="co"># Monomer peak start time</span></span>
+<span>    monomer_end <span class="op">=</span> <span class="fl">17.5</span>,  <span class="co"># Monomer peak end time</span></span>
 <span>    method <span class="op">=</span> <span class="st">"manual"</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
@@ -741,16 +739,15 @@ fields are illustrative only.</p>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 4</span></span></span>
 <span><span class="co">#&gt;   sample_id purity_hmws purity_monomer purity_lmws</span></span>
 <span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>          <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>       <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PMMA-Low         2.03           25.8        72.2</span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PMMA-Low         7.45           90.2        2.35</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="molecular-weight-distribution">Molecular-weight distribution<a class="anchor" aria-label="anchor" href="#molecular-weight-distribution"></a>
 </h2>
 <p>Generate differential and cumulative molecular weight distributions.
-These demonstration samples share the grid used above, so the same
-finite sampled calibration range applies to them. Signal outside that
-selected range is excluded; the distribution need not represent the
-entire sample.</p>
+Each sample is integrated over its own peak. The chunk hides the same
+warning about negative readings, which comes once for each of the 12
+samples.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rec_mwd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span></span>
 <span>  <span class="va">ri_signal</span> <span class="op">+</span> <span class="va">elution_time</span> <span class="op">+</span> <span class="va">dn_dc</span> <span class="op">+</span> <span class="va">known_mw</span> <span class="op">~</span> <span class="va">sample_id</span>,</span>
@@ -760,22 +757,23 @@ entire sample.</p>
 <span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span><span class="va">ri_signal</span>, location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">elution_time</span><span class="op">)</span>, col_name <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_ri.html">step_sec_ri</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span>, dn_dc_column <span class="op">=</span> <span class="st">"dn_dc"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_integration_window.html">step_sec_integration_window</a></span><span class="op">(</span></span>
+<span>    measures <span class="op">=</span> <span class="st">"ri"</span>,</span>
+<span>    calibration_range <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">ps_cal</span><span class="op">$</span><span class="va">retention</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Create a calibrated MW curve on the elution axis</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_conventional_cal.html">step_sec_conventional_cal</a></span><span class="op">(</span></span>
 <span>    measures <span class="op">=</span> <span class="st">"ri"</span>, standards <span class="op">=</span> <span class="va">ps_cal</span>, fit_type <span class="op">=</span> <span class="st">"cubic"</span>, extrapolation <span class="op">=</span> <span class="st">"none"</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_mw_distribution.html">step_sec_mw_distribution</a></span><span class="op">(</span></span>
 <span>    measures <span class="op">=</span> <span class="st">"ri"</span>,</span>
-<span>    type <span class="op">=</span> <span class="st">"both"</span>,  <span class="co"># "differential", "cumulative", or "both"</span></span>
-<span>    integration_range <span class="op">=</span> <span class="va">sampled_calibration_range</span></span>
+<span>    type <span class="op">=</span> <span class="st">"both"</span>  <span class="co"># "differential", "cumulative", or "both"</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="va">prepped_mwd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_mwd</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: Standard at 12.58 has 14.4% MW deviation.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Consider removing outlier standards or using a different fit type.</span></span>
 <span><span class="va">result_mwd</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span><span class="va">prepped_mwd</span>, new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># Inspect the differential and cumulative outputs on the calibrated range.</span></span></code></pre></div>
+<span><span class="co"># Inspect the differential and cumulative outputs.</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="quality-control-functions">Quality-control functions<a class="anchor" aria-label="anchor" href="#quality-control-functions"></a>
@@ -920,14 +918,14 @@ conclusion about a polymer.</p>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">slices</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 4</span></span></span>
-<span><span class="co">#&gt;   sample_id slice location      ri</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K        1     5    0.001<span style="text-decoration: underline;">43</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> PS-50K        2     5.01 0.001<span style="text-decoration: underline;">67</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> PS-50K        3     5.02 0.001<span style="text-decoration: underline;">36</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> PS-50K        4     5.03 0.001<span style="text-decoration: underline;">32</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> PS-50K        5     5.04 0.002<span style="text-decoration: underline;">13</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> PS-50K        6     5.05 0.001<span style="text-decoration: underline;">74</span></span></span></code></pre></div>
+<span><span class="co">#&gt;   sample_id slice location         ri</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;int&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K        1     5    -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">989</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> PS-50K        2     5.01  0.000<span style="text-decoration: underline;">074</span>2</span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> PS-50K        3     5.02 -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">262</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> PS-50K        4     5.03 -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">750</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> PS-50K        5     5.04  0.000<span style="text-decoration: underline;">636</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> PS-50K        6     5.05  0.000<span style="text-decoration: underline;">277</span></span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="summary-table">Summary table<a class="anchor" aria-label="anchor" href="#summary-table"></a>
@@ -947,9 +945,9 @@ conclusion about a polymer.</p>
 <span><span class="co">#&gt; Samples: 1 </span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 5</span></span></span>
-<span><span class="co">#&gt;   sample_id mw_mn  mw_mw   mw_mz mw_dispersity</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K     <span style="text-decoration: underline;">1</span>825 <span style="text-decoration: underline;">205</span>538 1<span style="text-decoration: underline;">236</span>629           113</span></span></code></pre></div>
+<span><span class="co">#&gt;   sample_id mw_mn mw_mw mw_mz mw_dispersity</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K    <span style="text-decoration: underline;">48</span>771 <span style="text-decoration: underline;">50</span>260 <span style="text-decoration: underline;">51</span>792             1</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
@@ -970,8 +968,12 @@ conclusion about a polymer.</p>
 <span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span><span class="va">ri_signal</span>, location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">elution_time</span><span class="op">)</span>, col_name <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span><span class="va">uv_signal</span>, location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">elution_time</span><span class="op">)</span>, col_name <span class="op">=</span> <span class="st">"uv"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span><span class="va">mals_signal</span>, location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">elution_time</span><span class="op">)</span>, col_name <span class="op">=</span> <span class="st">"mals"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
-<span>  <span class="co"># These synthetic traces are not a known-input delay fixture.</span></span>
-<span>  <span class="co"># Apply baseline correction; supply measured delays for real data.</span></span>
+<span>  <span class="co"># Align the detectors; supply measured delays for real data</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_detector_delay.html">step_sec_detector_delay</a></span><span class="op">(</span></span>
+<span>    reference <span class="op">=</span> <span class="st">"ri"</span>,</span>
+<span>    delay_volumes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>uv <span class="op">=</span> <span class="op">-</span><span class="fl">0.05</span>, mals <span class="op">=</span> <span class="fl">0.15</span><span class="op">)</span></span>
+<span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="co"># Apply baseline correction</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ri"</span>, <span class="st">"uv"</span>, <span class="st">"mals"</span><span class="op">)</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Detector processing</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_ri.html">step_sec_ri</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span>, dn_dc_column <span class="op">=</span> <span class="st">"dn_dc"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
@@ -993,15 +995,12 @@ conclusion about a polymer.</p>
 <span><span class="co"># Process</span></span>
 <span><span class="va">prepped_complete</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_complete</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: Negative detector values were excluded during mass normalization.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> 3335 of 20010 signal points (16.7%) were set to zero.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Column <span style="color: #0000BB;">"ri"</span>: maximum negative share of absolute sampled signal area was 3.4%</span></span>
-<span><span class="co">#&gt;   in row 1.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> 10888 of 20010 signal points (54.4%) were set to zero.</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Column <span style="color: #0000BB;">"ri"</span>: maximum negative share of absolute sampled signal area was 7.5%</span></span>
+<span><span class="co">#&gt;   in row 4.</span></span>
 <span><span class="co">#&gt; Warning: Light scattering gave no molecular weight for 1 injection.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> No slice had enough scattering and concentration signal together. Check</span></span>
 <span><span class="co">#&gt;   delays, baselines and calibration.</span></span>
-<span><span class="co">#&gt; Warning: In 1 injection the molecular weight of up to 18% of the mass is extrapolated.</span></span>
-<span><span class="co">#&gt; <span style="color: #BB0000;">✖</span> Signals there are too weak. Mn and Mz depend on the extrapolation most.</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Inject more, or average repeat runs.</span></span>
 <span><span class="va">result_complete</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span><span class="va">prepped_complete</span>, new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># View processed results</span></span>

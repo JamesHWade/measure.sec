@@ -64,8 +64,24 @@ Synthetic data generated for package testing and examples.
 
 ## Details
 
-The simulated curves include detector delays, response factors and
-baseline drift:
+Each trace is made from the sample's `known_mw` and `known_dispersity`.
+After a baseline correction and a cubic calibration on
+[`sec_ps_standards`](https://jameshwade.github.io/measure.sec/reference/sec_ps_standards.md),
+the averages over the peak are within 1\\ those values. Use
+[`step_sec_integration_window`](https://jameshwade.github.io/measure.sec/reference/step_sec_integration_window.md)
+to find the peak.
+
+**Simulation:**
+
+- The mass distribution is log-normal in molecular weight
+
+- Every polymer elutes along the cubic calibration of
+  [`sec_ps_standards`](https://jameshwade.github.io/measure.sec/reference/sec_ps_standards.md)
+
+- Gaussian broadening with a standard deviation of 0.1 min. Without
+  correction it raises Mw and lowers Mn by about 0.5\\
+
+- The flow rate is 1 mL/min
 
 **Sample Composition:**
 
@@ -79,25 +95,24 @@ baseline drift:
 
 **Multi-Detector Features:**
 
-- The legacy generator moved a positive-delay target earlier on the time
-  axis.
+- UV sees the sample 0.05 mL before RI and MALS 0.15 mL after RI.
+  Correct this with
   [`step_sec_detector_delay`](https://jameshwade.github.io/measure.sec/reference/step_sec_detector_delay.md)
-  expects it later. Do not use this dataset as a known-delay reference.
+  and `delay_volumes = c(uv = -0.05, mals = 0.15)`
 
 - Different detector responses based on polymer chemistry
 
 - PEG has no UV response (extinction_coef = 0)
 
-- Scattering signal depends on the molecular weight used in the
-  simulation
+- Scattering is proportional to concentration times molecular weight in
+  each slice, with no angular dependence
 
 **Signal Characteristics:**
 
-- Gaussian noise appropriate for each detector
+- Gaussian noise of 0.2\\ height, so the baseline has readings below
+  zero
 
 - Slight baseline drift
-
-- Log-normal peak shapes with tailing
 
 **Typical SEC Workflow:**
 
@@ -118,7 +133,10 @@ baseline drift:
 5.  Convert to concentration with
     [`step_sec_concentration`](https://jameshwade.github.io/measure.sec/reference/step_sec_concentration.md)
 
-6.  Calculate MW averages with
+6.  Apply a calibration with
+    [`step_sec_conventional_cal`](https://jameshwade.github.io/measure.sec/reference/step_sec_conventional_cal.md)
+
+7.  Calculate MW averages with
     [`step_sec_mw_averages`](https://jameshwade.github.io/measure.sec/reference/step_sec_mw_averages.md)
 
 ## See also

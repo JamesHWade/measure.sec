@@ -263,9 +263,9 @@ to follow the workflow; it is not instrument data.</p>
 <span><span class="co">#&gt; $ sample_type      <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> "standard"<span style="color: #949494;">, </span>"standard"<span style="color: #949494;">, </span>"standard"<span style="color: #949494;">, </span>"standard"<span style="color: #949494;">, </span>"stan…</span></span>
 <span><span class="co">#&gt; $ polymer_type     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span> "polystyrene"<span style="color: #949494;">, </span>"polystyrene"<span style="color: #949494;">, </span>"polystyrene"<span style="color: #949494;">, </span>"polysty…</span></span>
 <span><span class="co">#&gt; $ elution_time     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 5.00<span style="color: #949494;">, </span>5.01<span style="color: #949494;">, </span>5.02<span style="color: #949494;">, </span>5.03<span style="color: #949494;">, </span>5.04<span style="color: #949494;">, </span>5.05<span style="color: #949494;">, </span>5.06<span style="color: #949494;">, </span>5.07<span style="color: #949494;">, </span>5.08<span style="color: #949494;">,</span>…</span></span>
-<span><span class="co">#&gt; $ ri_signal        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 6.926392e-04<span style="color: #949494;">, </span>0.000000e+00<span style="color: #949494;">, </span>3.199253e-04<span style="color: #949494;">, </span>4.197175e-0…</span></span>
-<span><span class="co">#&gt; $ uv_signal        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 0.0002034583<span style="color: #949494;">, </span>0.0000000000<span style="color: #949494;">, </span>0.0000000000<span style="color: #949494;">, </span>0.000000000…</span></span>
-<span><span class="co">#&gt; $ mals_signal      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 3.370385e-05<span style="color: #949494;">, </span>3.483481e-05<span style="color: #949494;">, </span>3.102092e-05<span style="color: #949494;">, </span>3.261962e-0…</span></span>
+<span><span class="co">#&gt; $ ri_signal        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 6.92089e-04<span style="color: #949494;">, </span>-2.38709e-05<span style="color: #949494;">, </span>3.19310e-04<span style="color: #949494;">, </span>4.19074e-04<span style="color: #949494;">, </span>…</span></span>
+<span><span class="co">#&gt; $ uv_signal        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 0.000199815<span style="color: #949494;">, </span>-0.005006930<span style="color: #949494;">, </span>-0.006021690<span style="color: #949494;">, </span>-0.003448970…</span></span>
+<span><span class="co">#&gt; $ mals_signal      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 3.36840e-05<span style="color: #949494;">, </span>3.48533e-05<span style="color: #949494;">, </span>3.09097e-05<span style="color: #949494;">, </span>3.25627e-05<span style="color: #949494;">, </span>3…</span></span>
 <span><span class="co">#&gt; $ known_mw         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">, </span>1000<span style="color: #949494;">,</span>…</span></span>
 <span><span class="co">#&gt; $ known_dispersity <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">, </span>1.05<span style="color: #949494;">,</span>…</span></span>
 <span><span class="co">#&gt; $ dn_dc            <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span> 0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.185<span style="color: #949494;">, </span>0.18…</span></span>
@@ -327,14 +327,14 @@ with the RI detector.</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">polymer_type</span>, <span class="va">known_mw</span>, <span class="va">elution_time</span>, <span class="va">ri_signal</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 6 × 5</span></span></span>
-<span><span class="co">#&gt;   sample_id polymer_type known_mw elution_time ri_signal</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5     0       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.01  0.000<span style="text-decoration: underline;">279</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.02  0       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.03  0       </span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.04  0.000<span style="text-decoration: underline;">842</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.05  0.000<span style="text-decoration: underline;">483</span></span></span></code></pre></div>
+<span><span class="co">#&gt;   sample_id polymer_type known_mw elution_time  ri_signal</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>           <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5    -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">787</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">2</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.01  0.000<span style="text-decoration: underline;">276</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">3</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.02 -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">060</span><span style="color: #BB0000;">7</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">4</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.03 -<span style="color: #BB0000;">0.000</span><span style="color: #BB0000; text-decoration: underline;">548</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">5</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.04  0.000<span style="text-decoration: underline;">838</span> </span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">6</span> PS-50K    polystyrene     <span style="text-decoration: underline;">50</span>000         5.05  0.000<span style="text-decoration: underline;">479</span></span></span></code></pre></div>
 <div class="section level3">
 <h3 id="step-1-create-a-recipe">Step 1: Create a Recipe<a class="anchor" aria-label="anchor" href="#step-1-create-a-recipe"></a>
 </h3>
@@ -532,6 +532,8 @@ across the supplied range.
 <span>    col_name <span class="op">=</span> <span class="st">"ri"</span></span>
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="../reference/step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
+<span>  <span class="co"># Find where the sample elutes, so that baseline noise is left out</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_integration_window.html">step_sec_integration_window</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Apply conventional calibration using polystyrene standards</span></span>
 <span>  <span class="co"># This creates a separate log10(MW) curve on the same elution axis</span></span>
 <span>  <span class="co"># fit_type options: "linear", "quadratic", "cubic" (most common)</span></span>
@@ -541,30 +543,34 @@ across the supplied range.
 <span>  <span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="co"># Calculate MW averages from the calibrated chromatogram</span></span>
 <span>  <span class="co"># The averages step pairs the original signal with the calibrated curve</span></span>
-<span>  <span class="fu"><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span>integration_range <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">ps_cal</span><span class="op">$</span><span class="va">retention</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">prepped_cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_cal</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Warning: Standard at 12.58 has 14.4% MW deviation.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Consider removing outlier standards or using a different fit type.</span></span>
 <span><span class="co">#&gt; Warning: 1037 points (51.8%) are outside calibration range.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Calibration range: 11.15 to 20.79</span></span>
+<span><span class="co">#&gt; Warning: Negative concentration values were clipped to zero for molecular-weight</span></span>
+<span><span class="co">#&gt; calculations.</span></span>
 <span><span class="va">result_cal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span><span class="va">prepped_cal</span>, new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># View molecular weight results</span></span>
 <span><span class="co"># New columns are added with mw_ prefix</span></span>
+<span><span class="co"># The trace was made from Mw 50,000 and a dispersity of 1.02</span></span>
 <span><span class="va">result_cal</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html" class="external-link">select</a></span><span class="op">(</span><span class="va">sample_id</span>, <span class="va">mw_mn</span>, <span class="va">mw_mw</span>, <span class="va">mw_mz</span>, <span class="va">mw_dispersity</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 1 × 5</span></span></span>
-<span><span class="co">#&gt;   sample_id mw_mn   mw_mw    mw_mz mw_dispersity</span></span>
-<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
-<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K    <span style="text-decoration: underline;">1</span>816. <span style="text-decoration: underline;">205</span>442. 1<span style="text-decoration: underline;">236</span>629.          113.</span></span></code></pre></div>
+<span><span class="co">#&gt;   sample_id  mw_mn  mw_mw  mw_mz mw_dispersity</span></span>
+<span><span class="co">#&gt;   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>  <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span></span>
+<span><span class="co">#&gt; <span style="color: #BCBCBC;">1</span> PS-50K    <span style="text-decoration: underline;">48</span>771. <span style="text-decoration: underline;">50</span>260. <span style="text-decoration: underline;">51</span>792.          1.03</span></span></code></pre></div>
 <blockquote>
-<p>The example integrates only the portion within the standards’
-retention range. Signal outside that range is excluded, so the results
-may not represent whole-sample averages. Conventional calibration
-assumes sample and standard hydrodynamic behavior are comparable; choose
-standards or another calibration approach appropriate to the sample and
-method.</p>
+<p><code><a href="../reference/step_sec_integration_window.html">step_sec_integration_window()</a></code> limits the averages to the
+peak. Integrating the whole trace would add baseline noise, which mostly
+distorts Mn and Mz. The warning is about noise readings just below zero
+at the edges of the peak, which the averages step sets to zero.
+Conventional calibration assumes sample and standard hydrodynamic
+behavior are comparable; choose standards or another calibration
+approach appropriate to the sample and method.</p>
 </blockquote>
 </div>
 <div class="section level2">

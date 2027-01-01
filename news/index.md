@@ -2,6 +2,15 @@
 
 ## measure.sec 0.0.0.9000
 
+- The traces in `sec_triple_detect` now match the molecular weights
+  listed beside them. The peaks were 5 to 28 times too wide, so Mn came
+  out about 70% to 99.9% too low. Mn and Mw over the peak are now within
+  1% of the listed values when calibrated on `sec_ps_standards`. The
+  detector delays had the wrong sign and now match
+  [`step_sec_detector_delay()`](https://jameshwade.github.io/measure.sec/reference/step_sec_detector_delay.md).
+  Results you calculated from this dataset will change
+  ([\#180](https://github.com/JamesHWade/measure.sec/issues/180)).
+
 - [`step_sec_flow_marker()`](https://jameshwade.github.io/measure.sec/reference/step_sec_flow_marker.md)
   now works with the steps that follow it. It used to drop the measure
   column class, so a later
