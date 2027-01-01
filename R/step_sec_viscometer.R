@@ -19,7 +19,8 @@
 #'   quarter of IP, which a dilute polymer cannot cause: some software exports DP
 #'   in Pa or mV and IP in kPa.
 #' @param output_col Name for the specific viscosity output column.
-#'   Default is `"specific_visc"`.
+#'   Default is `"specific_visc"`. The step stops with an error if the data
+#'   already have a column with this name.
 #' @param viscometer_constant Instrument calibration constant. Default is 1.0.
 #'   Obtain from viscosity standard calibration.
 #' @param min_signal Minimum signal threshold (as fraction of max) below which
@@ -134,6 +135,7 @@ step_sec_viscometer_new <- function(
 #' @export
 prep.step_sec_viscometer <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(c(output_col = x$output_col), training)
 
   measure_cols <- find_measure_cols(training)
 

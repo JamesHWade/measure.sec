@@ -42,7 +42,8 @@
 #'   - `"warn"` (default): Extrapolate but warn
 #'   - `"none"`: Return NA for out-of-range values
 #' @param output_col Name for the output molecular weight column.
-#'   Default is `"mw"`.
+#'   Default is `"mw"`. The step stops with an error if the data already
+#'   have a column with this name.
 #' @param log_output Logical. If `TRUE` (default), output column contains
 #'   log10(MW). If `FALSE`, output contains MW in Daltons.
 #' @param role Role for generated columns.
@@ -834,6 +835,7 @@ step_sec_broad_standard_new <- function(
 #' @export
 prep.step_sec_broad_standard <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(c(output_col = x$output_col), training)
 
   # Find measure columns if not specified
   if (is.null(x$measures)) {

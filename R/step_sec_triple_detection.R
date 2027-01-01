@@ -37,7 +37,8 @@
 #' @param min_signal Smallest trusted signal as a fraction of the maximum.
 #' @param output_mw,output_iv,output_rg,output_rh Names of the new columns for
 #'   molecular weight (g/mol), intrinsic viscosity (`viscosity_units`), radius
-#'   of gyration (nm) and hydrodynamic radius (nm).
+#'   of gyration (nm) and hydrodynamic radius (nm). The step stops with an error
+#'   if the data already have one of its output columns.
 #' @param output_summary Name of a list column with one tibble per injection,
 #'   described below.
 #' @param viscosity_units `"dL/g"` or `"mL/g"`.
@@ -307,6 +308,16 @@ step_sec_triple_detection_new <- function(..., role, trained, skip, id) {
 #' @export
 prep.step_sec_triple_detection <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(
+    c(
+      output_mw = x$output_mw,
+      output_iv = x$output_iv,
+      output_rg = x$output_rg,
+      output_rh = x$output_rh,
+      output_summary = x$output_summary
+    ),
+    training
+  )
   columns <- c(x$concentration_col, x$scattering_cols, x$visc_col)
   absent <- setdiff(columns, find_measure_cols(training))
   if (length(absent) > 0) {

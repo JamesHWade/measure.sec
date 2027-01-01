@@ -27,7 +27,8 @@ step_sec_intrinsic_visc(
 \item{concentration_col}{Name of the concentration measure column.}
 
 \item{output_col}{Name for the intrinsic viscosity output column.
-Default is \code{"intrinsic_visc"}.}
+Default is \code{"intrinsic_visc"}. The step stops with an error if the data
+already have a column with this name.}
 
 \item{min_concentration}{Minimum concentration threshold in mg/mL below
 which intrinsic viscosity is set to \code{NA}. Default is \code{1e-6} mg/mL.}

@@ -28,7 +28,9 @@ step_sec_uv_ri_ratio(
 
 \item{ri_col}{Name of the RI detector measure column.}
 
-\item{output_col}{Name for the output ratio column. Default is \code{"uv_ri_ratio"}.}
+\item{output_col}{Name for the output ratio column. Default is \code{"uv_ri_ratio"}.
+The step stops with an error if the data already have a column with this
+name.}
 
 \item{min_signal}{Minimum signal threshold (as fraction of max) below which
 ratio is set to \code{NA}. Default is 0.01 (1\%). The threshold is a fraction of

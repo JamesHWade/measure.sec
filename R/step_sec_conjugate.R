@@ -56,7 +56,8 @@
 #' @param output_mw,output_mw_a,output_mw_b,output_fraction_a,output_conc
 #'   Output measure column names for total MW (g/mol), component A MW,
 #'   component B MW, component A weight fraction, and total mass concentration
-#'   (g/mL).
+#'   (g/mL). The step stops with an error if the data already have one of its
+#'   output columns.
 #' @param output_rg Optional output column name for radius of gyration (nm)
 #'   when `length(angles) >= 2L`.
 #' @param output_summary Name of list column storing per-injection summary
@@ -268,6 +269,18 @@ step_sec_conjugate_new <- function(..., role, trained, skip, id) {
 #' @export
 prep.step_sec_conjugate <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(
+    c(
+      output_mw = x$output_mw,
+      output_mw_a = x$output_mw_a,
+      output_mw_b = x$output_mw_b,
+      output_fraction_a = x$output_fraction_a,
+      output_conc = x$output_conc,
+      output_rg = x$output_rg,
+      output_summary = x$output_summary
+    ),
+    training
+  )
   needed <- c(x$uv_col, x$ri_col, x$mals_col)
   absent <- setdiff(needed, find_measure_cols(training))
   if (length(absent) > 0L) {

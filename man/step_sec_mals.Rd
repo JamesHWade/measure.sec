@@ -70,7 +70,9 @@ Rayleigh ratio (\eqn{\mathrm{cm}^{-1}}): either a single positive scalar
 (applied to all angles after normalization) or a numeric vector matching
 \code{mals_col}. If \code{NULL}, results are relative and uncalibrated.}
 
-\item{output_mw}{Name for the molecular weight output column. Default is \code{"mw_mals"}.}
+\item{output_mw}{Name for the molecular weight output column. Default is
+\code{"mw_mals"}. The step stops with an error if the data already have a column
+with this name. The same applies to \code{output_rg} and \code{output_summary}.}
 
 \item{output_rg}{Optional name for the radius of gyration output column (in
 nm). Requires at least 2 angles; \code{NULL} omits \code{Rg}.}

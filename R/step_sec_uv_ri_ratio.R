@@ -30,6 +30,8 @@
 #'   curve. Any recorded unit must agree. Leave both arguments `NULL`
 #'   for raw detector responses.
 #' @param output_col Name for the output ratio column. Default is `"uv_ri_ratio"`.
+#'   The step stops with an error if the data already have a column with this
+#'   name.
 #' @param min_signal Minimum signal threshold (as fraction of max) below which
 #'   ratio is set to `NA`. Default is 0.01 (1%). The threshold is a fraction of
 #'   the maximum absolute RI value; its effective units are native RI-response
@@ -232,6 +234,7 @@ step_sec_uv_ri_ratio_new <- function(
 #' @export
 prep.step_sec_uv_ri_ratio <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(c(output_col = x$output_col), training)
 
   measure_cols <- find_measure_cols(training)
 

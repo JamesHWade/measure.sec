@@ -53,7 +53,9 @@
 #' @param normalization_factors Optional per-angle photodiode normalization
 #'   factors from [measure_sec_mals_normalize()] or a numeric vector matching
 #'   `mals_col`, applied prior to `calibration_constant`.
-#' @param output_mw Name for the molecular weight output column. Default is `"mw_mals"`.
+#' @param output_mw Name for the molecular weight output column. Default is
+#'   `"mw_mals"`. The step stops with an error if the data already have a column
+#'   with this name. The same applies to `output_rg` and `output_summary`.
 #' @param output_rg Optional name for the radius of gyration output column (in
 #'   nm). Requires at least 2 angles; `NULL` omits `Rg`.
 #' @param output_summary Optional name of a list column storing per-injection
@@ -401,6 +403,14 @@ step_sec_mals_new <- function(
 #' @export
 prep.step_sec_mals <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(
+    c(
+      output_mw = x$output_mw,
+      output_rg = x$output_rg,
+      output_summary = x$output_summary
+    ),
+    training
+  )
 
   measure_cols <- find_measure_cols(training)
 
