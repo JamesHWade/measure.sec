@@ -529,8 +529,8 @@ calibration_recipe <- recipe(
   )
 
 prepped_calibration <- prep(calibration_recipe)
-#> Warning: Calibration fit quality is low (R\u00b2 = 0.8324).
-#> ℹ Typical calibrations have R\u00b2 > 0.999.
+#> Warning: Calibration fit quality is low (R² = 0.8324).
+#> ℹ Typical calibrations have R² > 0.999.
 #> Warning: Standard at 15.67 has 484.9% MW deviation.
 #> ℹ Consider removing outlier standards or using a different fit type.
 ```
@@ -551,7 +551,7 @@ save_sec_calibration(
     temperature = "<temperature>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/RtmpAgcxxk/file2c0051c5a436.rds
+#> ✔ Saved cubic calibration to /tmp/RtmpcjaGWF/file2bd3231b998f.rds
 ```
 
 > Include the date and method details in the filename or metadata.
@@ -567,7 +567,7 @@ save_sec_calibration(
 
 # Load the calibration saved above
 cal_saved <- load_sec_calibration(cal_file)
-#> ℹ Loaded cubic calibration (R\u00b2 = 0.8324)
+#> ℹ Loaded cubic calibration (R² = 0.8324)
 
 # View the metadata
 stopifnot(
@@ -687,7 +687,7 @@ rec_unknown <- recipe(ri_mv + time_min ~ sample_id, data = unknown_a) |>
 
 # Process
 result_a <- prep(rec_unknown) |> bake(new_data = NULL)
-#> ℹ Using pre-loaded cubic calibration (R\u00b2 = 0.8324)
+#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
 
 # View results
 result_a |>
@@ -734,11 +734,11 @@ all_results <- sec_raw_unknowns |>
   group_split() |>
   purrr::map(analyze_unknown) |>
   bind_rows()
-#> ℹ Using pre-loaded cubic calibration (R\u00b2 = 0.8324)
-#> ℹ Using pre-loaded cubic calibration (R\u00b2 = 0.8324)
-#> ℹ Using pre-loaded cubic calibration (R\u00b2 = 0.8324)
-#> ℹ Using pre-loaded cubic calibration (R\u00b2 = 0.8324)
-#> ℹ Using pre-loaded cubic calibration (R\u00b2 = 0.8324)
+#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
+#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
+#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
+#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
+#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
 
 print(all_results)
 #> # A tibble: 5 × 5
@@ -860,7 +860,7 @@ rec_bimodal <- recipe(ri_mv + time_min ~ sample_id, data = bimodal) |>
   step_sec_mw_averages(integration_range = calibration_range)
 
 result_bimodal <- prep(rec_bimodal) |> bake(new_data = NULL)
-#> ℹ Using pre-loaded cubic calibration (R\u00b2 = 0.8324)
+#> ℹ Using pre-loaded cubic calibration (R² = 0.8324)
 
 cat("Bimodal sample results:\n")
 #> Bimodal sample results:

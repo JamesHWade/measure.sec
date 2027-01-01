@@ -118,7 +118,7 @@ save_sec_calibration(
     notes = "<method notes>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/Rtmpm7WO7U/file291b76fc6ffe.rds
+#> ✔ Saved cubic calibration to /tmp/RtmpBu7wwN/file28eec263151.rds
 ```
 
 ### File formats
@@ -147,7 +147,7 @@ save_sec_calibration(prepped, "calibration.yaml")
 
 # Load the calibration
 cal <- load_sec_calibration(cal_file)
-#> ℹ Loaded cubic calibration (R\u00b2 = 0.9995)
+#> ℹ Loaded cubic calibration (R² = 0.9995)
 
 # View calibration details
 print(cal)
@@ -159,7 +159,7 @@ print(cal)
 #> 
 #> ── Fit Quality ──
 #> 
-#> R\u00b2: 0.999466
+#> R²: 0.999466
 #> RMSE (log MW): 0.0294
 #> Max % deviation: 14.43%
 #> 
@@ -171,7 +171,7 @@ print(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2027-01-01 02:30:54
+#> Created: 2027-01-01 02:53:03
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata
@@ -207,7 +207,7 @@ rec_new <- recipe(ri_signal + elution_time ~ sample_id, data = new_samples) |>
 
 # Prep and bake
 prepped_new <- prep(rec_new)
-#> ℹ Using pre-loaded cubic calibration (R\u00b2 = 0.9995)
+#> ℹ Using pre-loaded cubic calibration (R² = 0.9995)
 result <- bake(prepped_new, new_data = NULL)
 ```
 
@@ -227,7 +227,7 @@ summary(cal)
 #> 
 #> ── Fit Quality ──
 #> 
-#> R\u00b2: 0.999466
+#> R²: 0.999466
 #> RMSE (log MW): 0.0294
 #> Max % deviation: 14.43%
 #> 
@@ -239,7 +239,7 @@ summary(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2027-01-01 02:30:54
+#> Created: 2027-01-01 02:53:03
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata

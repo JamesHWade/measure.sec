@@ -118,9 +118,8 @@ method, estimated from <code>calibration_peak</code>.</p></dd>
 
 
 <dt id="arg-iterations">iterations<a class="anchor" aria-label="anchor" href="#arg-iterations"></a></dt>
-<dd><p>Number of passes. Default is 1. Further passes of Tung's
-method remove the error left by the first one, and amplify noise. See
-Details.</p></dd>
+<dd><p>Number of passes. Default is 1. Further passes remove the
+error left by the first one, and add noise. See Details.</p></dd>
 
 
 <dt id="arg-damping">damping<a class="anchor" aria-label="anchor" href="#arg-damping"></a></dt>
@@ -157,26 +156,39 @@ and 0.5 for the EMG method.</p></dd>
 </ul><p>This causes:</p><ul><li><p>Artificially broadened peaks</p></li>
 <li><p>Underestimated Mn (number-average MW)</p></li>
 <li><p>Overestimated dispersity (Mw/Mn)</p></li>
-</ul><p><strong>Tung's Method</strong> (default):</p>
-<p>The observed chromatogram F(V) is related to the true distribution W(V) by:
+</ul><p>The observed chromatogram F(V) is related to the true distribution W(V) by:
 $$F(V) = \int W(V') G(V - V') dV'$$</p>
-<p>where G is a Gaussian spreading function with standard deviation sigma.
-Tung's linear correction keeps the first two terms of the expansion of this
-integral:
+<p>where G is the spreading function.</p>
+<p><strong>Tung's Method</strong> (default):</p>
+<p>G is a Gaussian with standard deviation sigma. Tung's linear correction keeps
+the first two terms of the expansion of this integral:
 $$W(V) \approx F(V) - \frac{\sigma^2}{2} \frac{d^2 F(V)}{dV^2}$$</p>
+<p>A second derivative taken from neighboring readings is mostly noise. The step
+finds the same term by broadening the observed chromatogram again. With
+\(D = F - G * F\), the part that broadening takes away, where \(*\) is
+convolution:
+$$-\frac{\sigma^2}{2} \frac{d^2 F}{dV^2} \approx D + \frac{1}{2}(D - G * D)$$</p>
 <p>This removes exactly \(\sigma^2\) from the peak variance. The peak shape is
 approximate, and the approximation is good when sigma is small compared with
 the peak width.</p>
 <p>With <code>iterations &gt; 1</code>, each further pass broadens the current estimate with G,
 compares it with the observed chromatogram and adds the difference. The
 estimate then approaches the signal that G would broaden into the observed
-one, and the peak variance stays correct. Every pass also adds noise, so use
-the fewest that change the result. <code>damping</code> below 1 applies only part of the
-correction: after <code>n</code> passes, <code>1 - (1 - damping)^n</code> of the variance has been
-removed.</p>
+one, and the peak variance stays correct. <code>damping</code> below 1 applies only part
+of the correction: after <code>n</code> passes, <code>1 - (1 - damping)^n</code> of the variance has
+been removed.</p>
 <p><strong>EMG Method</strong>:</p>
-<p>Models band broadening as convolution with an Exponentially Modified
-Gaussian, which better handles asymmetric peak shapes caused by tailing.</p>
+<p>G is an Exponentially Modified Gaussian, which also describes tailing. One pass
+with <code>damping = 1</code> moves the peak back by tau and removes
+\(\sigma^2 + \tau^2\) from its variance. It adds all of
+\(D - G * D\) instead of half, because a tail shifts the peak as well as
+widening it. Further passes work as they do for Tung's method. The default
+<code>damping</code> of 0.5 and a single pass remove half of the shift.</p>
+<p><strong>Noise</strong>:</p>
+<p>Every pass adds noise, so use the fewest that change the result. Noise grows at
+most <code>1 + damping * (iterations + 0.5)</code> times with Tung's method and
+<code>1 + damping * (iterations + 1)</code> times with the EMG method. With default
+settings that is 2.5 and 2 times.</p>
 <p><strong>Sigma Determination</strong>:</p>
 <p>The spreading parameter sigma should be determined from a narrow molecular
 weight standard (e.g., polystyrene with PDI &lt; 1.05). Use <code><a href="estimate_sigma.html">estimate_sigma()</a></code>
@@ -189,9 +201,6 @@ to calculate sigma from such a standard.</p>
 <li><p>Large corrections (&gt; 50% change in peak width) may indicate
 unreliable sigma or poor chromatographic conditions</p></li>
 <li><p>This step preserves the area under the curve (mass conservation)</p></li>
-<li><p>Tung's method uses a second derivative, which amplifies noise by about
-<code>1.2 * (sigma / spacing)^2</code> when neighbouring readings are independent.
-Smooth a noisy trace first</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

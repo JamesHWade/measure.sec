@@ -576,8 +576,8 @@ standards.</p>
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="va">prepped_calibration</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">calibration_recipe</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Warning: Calibration fit quality is low (R\u00b2 = 0.8324).</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Typical calibrations have R\u00b2 &gt; 0.999.</span></span>
+<span><span class="co">#&gt; Warning: Calibration fit quality is low (R² = 0.8324).</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Typical calibrations have R² &gt; 0.999.</span></span>
 <span><span class="co">#&gt; Warning: Standard at 15.67 has 484.9% MW deviation.</span></span>
 <span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Consider removing outlier standards or using a different fit type.</span></span></code></pre></div>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
@@ -595,7 +595,7 @@ standards.</p>
 <span>    temperature <span class="op">=</span> <span class="st">"&lt;temperature&gt;"</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Saved <span style="color: #00BB00;">cubic</span> calibration to <span style="color: #0000BB;">/tmp/RtmpAgcxxk/file2c0051c5a436.rds</span></span></span></code></pre></div>
+<span><span class="co">#&gt; <span style="color: #00BB00;">✔</span> Saved <span style="color: #00BB00;">cubic</span> calibration to <span style="color: #0000BB;">/tmp/RtmpcjaGWF/file2bd3231b998f.rds</span></span></span></code></pre></div>
 <blockquote>
 <p>Include the date and method details in the filename or metadata.
 Follow your method criteria to decide when to repeat calibration.</p>
@@ -612,7 +612,7 @@ Follow your method criteria to decide when to repeat calibration.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Load the calibration saved above</span></span>
 <span><span class="va">cal_saved</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/load_sec_calibration.html">load_sec_calibration</a></span><span class="op">(</span><span class="va">cal_file</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Loaded <span style="color: #00BB00;">cubic</span> calibration (R\u00b2 = 0.8324)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
 <span></span>
 <span><span class="co"># View the metadata</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span></span>
@@ -717,7 +717,7 @@ not represent the entire sample.</p>
 <span></span>
 <span><span class="co"># Process</span></span>
 <span><span class="va">result_a</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_unknown</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R\u00b2 = 0.8324)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
 <span></span>
 <span><span class="co"># View results</span></span>
 <span><span class="va">result_a</span> <span class="op">|&gt;</span></span>
@@ -762,11 +762,11 @@ not represent the entire sample.</p>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_split.html" class="external-link">group_split</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu">purrr</span><span class="fu">::</span><span class="fu"><a href="https://purrr.tidyverse.org/reference/map.html" class="external-link">map</a></span><span class="op">(</span><span class="va">analyze_unknown</span><span class="op">)</span> <span class="op">|&gt;</span></span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/bind_rows.html" class="external-link">bind_rows</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R\u00b2 = 0.8324)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R\u00b2 = 0.8324)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R\u00b2 = 0.8324)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R\u00b2 = 0.8324)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R\u00b2 = 0.8324)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">all_results</span><span class="op">)</span></span>
 <span><span class="co">#&gt; <span style="color: #949494;"># A tibble: 5 × 5</span></span></span>
@@ -878,7 +878,7 @@ components.</p>
 <span>  <span class="fu"><a href="../reference/step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span>integration_range <span class="op">=</span> <span class="va">calibration_range</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">result_bimodal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="va">rec_bimodal</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
-<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R\u00b2 = 0.8324)</span></span>
+<span><span class="co">#&gt; <span style="color: #00BBBB;">ℹ</span> Using pre-loaded <span style="color: #00BB00;">cubic</span> calibration (R² = 0.8324)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cat.html" class="external-link">cat</a></span><span class="op">(</span><span class="st">"Bimodal sample results:\n"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Bimodal sample results:</span></span>
