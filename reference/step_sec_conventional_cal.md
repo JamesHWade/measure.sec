@@ -45,10 +45,10 @@ step_sec_conventional_cal(
 
 - calibration:
 
-  A pre-loaded calibration object from
+  A calibration object from
   [`load_sec_calibration()`](https://jameshwade.github.io/measure.sec/reference/load_sec_calibration.md).
-  When provided, skips fitting and uses the saved calibration directly.
-  Takes precedence over `standards`.
+  The step then uses the saved curve and fits nothing. See *Reusing a
+  saved calibration*.
 
 - fit_type:
 
@@ -135,6 +135,19 @@ estimate residual variation.
 [`tidy()`](https://generics.r-lib.org/reference/tidy.html) method
 returns calibration coefficients and R-squared values for assessing fit
 quality. R² \> 0.999 is typical for good calibrations.
+
+## Reusing a saved calibration
+
+With `calibration`, the curve, its range and its standards come from the
+saved calibration.
+
+`extrapolation`, `output_col` and `log_output` describe what to do with
+the new samples. A value in the call is used. Without one, the step uses
+the value that was saved.
+
+`fit_type` and `standards` describe the curve, which is not fitted
+again. Leave them out. The step stops with an error if either one
+disagrees with the saved calibration.
 
 ## See also
 

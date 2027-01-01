@@ -117,6 +117,16 @@
   recipes again before baking them
   ([\#144](https://github.com/JamesHWade/measure.sec/issues/144)).
 
+- [`step_sec_conventional_cal()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conventional_cal.md)
+  now uses the `extrapolation`, `output_col` and `log_output` you pass
+  with a saved `calibration`. It used to drop them without a message and
+  use the saved values, so a call with `extrapolation = "none"` could
+  still return extrapolated molecular weights. The saved values still
+  apply to any argument you leave out. A `fit_type` or `standards` that
+  disagrees with the saved calibration is now an error, because the
+  saved curve is not fitted again
+  ([\#187](https://github.com/JamesHWade/measure.sec/issues/187)).
+
 - Calibration messages print R² where they used to print `R\u00b2`
   ([\#174](https://github.com/JamesHWade/measure.sec/issues/174)).
 

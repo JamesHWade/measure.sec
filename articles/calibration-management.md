@@ -118,7 +118,7 @@ save_sec_calibration(
     notes = "<method notes>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/Rtmpu1QQ6z/file28e421877dad.rds
+#> ✔ Saved cubic calibration to /tmp/Rtmpms0vxO/file28f077767df8.rds
 ```
 
 ### File formats
@@ -171,7 +171,7 @@ print(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2027-01-01 12:53:46
+#> Created: 2027-01-01 13:07:07
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata
@@ -185,7 +185,9 @@ print(cal)
 
 Pass the loaded calibration to
 [`step_sec_conventional_cal()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conventional_cal.md)
-to skip fitting:
+to skip fitting. The curve and its standards come from the file. You can
+still set `extrapolation`, `output_col` and `log_output` for the new
+samples. The saved values apply to any you leave out.
 
 ``` r
 
@@ -239,7 +241,7 @@ summary(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2027-01-01 12:53:46
+#> Created: 2027-01-01 13:07:07
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata

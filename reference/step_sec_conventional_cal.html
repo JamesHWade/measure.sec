@@ -103,9 +103,9 @@ Required unless <code>calibration</code> is provided.</p></li>
 
 
 <dt id="arg-calibration">calibration<a class="anchor" aria-label="anchor" href="#arg-calibration"></a></dt>
-<dd><p>A pre-loaded calibration object from
-<code><a href="load_sec_calibration.html">load_sec_calibration()</a></code>. When provided, skips fitting and uses the saved
-calibration directly. Takes precedence over <code>standards</code>.</p></dd>
+<dd><p>A calibration object from <code><a href="load_sec_calibration.html">load_sec_calibration()</a></code>. The
+step then uses the saved curve and fits nothing. See <em>Reusing a saved
+calibration</em>.</p></dd>
 
 
 <dt id="arg-fit-type">fit_type<a class="anchor" aria-label="anchor" href="#arg-fit-type"></a></dt>
@@ -172,6 +172,19 @@ hydrodynamic volumes at the same MW)</p></li>
 </ul><p><strong>Fit Quality Metrics:</strong>
 The <code><a href="https://generics.r-lib.org/reference/tidy.html" class="external-link">tidy()</a></code> method returns calibration coefficients and R-squared values
 for assessing fit quality. R² &gt; 0.999 is typical for good calibrations.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="reusing-a-saved-calibration">Reusing a saved calibration<a class="anchor" aria-label="anchor" href="#reusing-a-saved-calibration"></a></h2>
+
+
+<p>With <code>calibration</code>, the curve, its range and its standards come from the saved
+calibration.</p>
+<p><code>extrapolation</code>, <code>output_col</code> and <code>log_output</code> describe what to do with the new
+samples. A value in the call is used. Without one, the step uses the value that
+was saved.</p>
+<p><code>fit_type</code> and <code>standards</code> describe the curve, which is not fitted again. Leave
+them out. The step stops with an error if either one disagrees with the saved
+calibration.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>

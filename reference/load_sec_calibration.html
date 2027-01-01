@@ -85,7 +85,9 @@ argument of <code><a href="step_sec_conventional_cal.html">step_sec_conventional
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The loaded calibration can be used in two ways:</p><ol><li><p><strong>Direct use</strong>: Pass to <code>step_sec_conventional_cal(calibration = cal)</code>
-to skip fitting and use the pre-established calibration.</p></li>
+to skip fitting and use the pre-established calibration. To treat the new
+samples differently, pass <code>extrapolation</code>, <code>output_col</code> or <code>log_output</code> too.
+Otherwise the saved values apply.</p></li>
 <li><p><strong>Inspection</strong>: Use <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> or <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> to view calibration details.</p></li>
 </ol></div>
     <div class="section level2">

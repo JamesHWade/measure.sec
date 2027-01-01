@@ -28,7 +28,9 @@ The loaded calibration can be used in two ways:
 
 1.  **Direct use**: Pass to
     `step_sec_conventional_cal(calibration = cal)` to skip fitting and
-    use the pre-established calibration.
+    use the pre-established calibration. To treat the new samples
+    differently, pass `extrapolation`, `output_col` or `log_output` too.
+    Otherwise the saved values apply.
 
 2.  **Inspection**: Use [`print()`](https://rdrr.io/r/base/print.html)
     or [`summary()`](https://rdrr.io/r/base/summary.html) to view
