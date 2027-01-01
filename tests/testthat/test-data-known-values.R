@@ -245,3 +245,105 @@ test_that("sec_branched gives its listed molecular weights and viscosities", {
   expect_length(result$mw, 8L)
   expect_lt(max(abs(result$mw / expected - 1)), 0.02)
 })
+
+test_that("sec_protein has the peak areas it lists", {
+  skip_if_not_installed("recipes")
+  data <- measure.sec::sec_protein
+  listed <- c("hmw_pct", "dimer_pct", "monomer_pct", "fragment_pct")
+
+  # The signal is at the baseline at each of these times.
+  for (trace in split(data, data$sample_id)) {
+    species <- cut(trace$elution_time, c(0, 13.3, 15.1, 17.4, 31))
+    for (channel in c("uv_280_signal", "uv_214_signal")) {
+      areas <- tapply(subtract_line(trace[[channel]]), species, sum)
+      percent <- 100 * as.numeric(areas) / sum(areas)
+      expect_lt(max(abs(percent - unlist(trace[1, listed]))), 0.25)
+    }
+  }
+
+  result <- recipes::recipe(
+    uv_280_signal + elution_time ~ sample_id,
+    data = data
+  ) |>
+    recipes::update_role(sample_id, new_role = "id") |>
+    measure::step_measure_input_long(
+      uv_280_signal,
+      location = dplyr::vars(elution_time),
+      col_name = "uv"
+    ) |>
+    step_sec_baseline(measures = "uv") |>
+    step_sec_aggregates(
+      measures = "uv",
+      monomer_start = 15.1,
+      monomer_end = 17.4,
+      method = "manual"
+    ) |>
+    recipes::prep() |>
+    recipes::bake(new_data = NULL)
+  expected <- data[match(result$sample_id, data$sample_id), ]
+  aggregates <- expected$hmw_pct + expected$dimer_pct
+  expect_equal(nrow(result), 5L)
+  expect_lt(max(abs(result$purity_hmws - aggregates)), 0.25)
+  expect_lt(max(abs(result$purity_monomer - expected$monomer_pct)), 0.25)
+  expect_lt(max(abs(result$purity_lmws - expected$fragment_pct)), 0.25)
+})
+
+# Retention, half-height width and the two half-widths at 10% height of one peak.
+# The fitted maximum is slightly late in a tailing peak, so the asymmetry comes
+# out up to 4% low.
+peak_shape <- function(time, signal) {
+  # A parabola through the top of the peak finds the maximum despite the noise.
+  top <- signal > 0.9 * max(signal)
+  center <- mean(time[top])
+  fit <- stats::coef(stats::lm(
+    signal[top] ~ I(time[top] - center) + I((time[top] - center)^2)
+  ))
+  apex <- center - fit[[2]] / (2 * fit[[3]])
+  height <- fit[[1]] - fit[[2]]^2 / (4 * fit[[3]])
+
+  crossings <- function(level) {
+    above <- range(which(signal > level * height))
+    before <- above[1] - 1:0
+    after <- above[2] + 0:1
+    c(
+      stats::approx(signal[before], time[before], level * height)$y,
+      stats::approx(signal[after], time[after], level * height)$y
+    )
+  }
+  list(
+    retention = apex,
+    width = diff(crossings(0.5)),
+    leading = apex - crossings(0.1)[1],
+    tailing = crossings(0.1)[2] - apex
+  )
+}
+
+test_that("sec_system_suitability has the metrics it lists", {
+  data <- measure.sec::sec_system_suitability
+  for (run in split(data, data$run_id)) {
+    signal <- subtract_line(run$ri_signal)
+    early <- run$elution_time < 15
+    peaks <- list(
+      peak_shape(run$elution_time[early], signal[early]),
+      peak_shape(run$elution_time[!early], signal[!early])
+    )
+    for (peak in peaks) {
+      plates <- measure_sec_plate_count(peak$retention, peak$width)
+      asymmetry <- measure_sec_asymmetry(
+        peak$leading,
+        peak$tailing,
+        method = "ep"
+      )
+      expect_lt(abs(plates / run$expected_plate_count[1] - 1), 0.02)
+      expect_lt(abs(asymmetry / run$expected_asymmetry[1] - 1), 0.05)
+    }
+    resolution <- measure_sec_resolution(
+      peaks[[1]]$retention,
+      peaks[[2]]$retention,
+      peaks[[1]]$width,
+      peaks[[2]]$width,
+      width_type = "half_height"
+    )
+    expect_lt(abs(resolution / run$expected_resolution[1] - 1), 0.02)
+  }
+})

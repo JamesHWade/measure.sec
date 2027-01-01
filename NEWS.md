@@ -1,5 +1,13 @@
 # measure.sec 0.0.0.9000
 
+* `sec_protein` and `sec_system_suitability` now match the values listed beside
+  them. In `sec_protein` all species used to merge into one peak nearly 4 minutes
+  wide. The HMW, dimer, monomer and fragment peaks are now separate, and their
+  areas are the listed percentages. Noise is ten times lower, so that a 0.2%
+  fragment shows. `sec_system_suitability` used to give about 150 plates where it
+  listed 45,000. Plate count, asymmetry and resolution measured on the traces now
+  agree with the `expected_*` columns (#184).
+
 * `sec_copolymer` and `sec_branched` now match the values listed beside them. The
   peaks used to fill most of the run. The copolymers now give Mn and Mw within 2% when
   calibrated on `sec_ps_standards`. In `sec_branched`, the MALS and viscometer

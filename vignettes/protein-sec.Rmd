@@ -66,14 +66,20 @@ sample_metadata
 ```
 
 The chart scales each trace to its own maximum to compare peak positions and
-shapes. The normalized signal is not an estimate of species percentage.
+shapes. Its y-axis stops at 8% of the main peak, because the other species are
+too small to see at full height. The normalized signal is not an estimate of
+species percentage.
 
-```{r chromatogram-comparison, fig.width = 7, fig.height = 4.5, fig.cap = "Full-range synthetic UV 280 nm traces for the reference and heat-stressed samples, each divided by its own maximum signal. Both show one dominant broad peak near 16 minutes and low signal elsewhere; area-based percentages are calculated separately below.", fig.alt = "Line chart from about 5 to 30 minutes of UV 280 nm signal normalized to each synthetic sample's own maximum. The mAb-Reference and mAb-Stressed-2 traces almost overlap, with one dominant broad peak near 16 minutes and signal near baseline on either side. Each trace is normalized separately, so the y values do not compare sample concentration or area-based component percentages."}
+```{r chromatogram-comparison, fig.width = 7, fig.height = 4.5, fig.cap = "Synthetic UV 280 nm traces for the reference and heat-stressed samples, each divided by its own maximum signal. The y-axis stops at 8% of the main peak near 16 minutes. Dashed lines mark the limits used for the main peak below.", fig.alt = "Line chart of UV 280 nm signal normalized to each synthetic sample's own maximum, with the y-axis cut at 8 percent. Both traces run off the top at the main peak near 16 minutes. The mAb-Stressed-2 trace has clear smaller peaks near 12.4, 14.2 and 18.9 minutes. In mAb-Reference the same peaks are much smaller. Dashed vertical lines at 15.1 and 17.4 minutes stand on the baseline on either side of the main peak."}
+main_peak <- c(15.1, 17.4)
+
 ggplot(
   chromatograms,
   aes(x = elution_time, y = relative_uv, colour = sample_id)
 ) +
+  geom_vline(xintercept = main_peak, linetype = "dashed", colour = "grey45") +
   geom_line(linewidth = 0.65) +
+  coord_cartesian(xlim = c(10, 22), ylim = c(0, 0.08)) +
   scale_colour_manual(
     values = c("mAb-Reference" = "#2E86AB", "mAb-Stressed-2" = "#A23B72")
   ) +
@@ -88,9 +94,13 @@ ggplot(
 ## Area-based aggregate summary
 
 `step_sec_aggregates()` divides the baseline-corrected signal into HMW,
-main-peak, and LMW regions. The boundaries are inferred from the chromatogram
-unless explicit limits are supplied. This example reports the step's
-calculated area percentages for all five synthetic samples.
+main-peak, and LMW regions. This example supplies the limits of the main peak,
+read from the baseline on either side of it in the chart above.
+
+Without limits, the step starts and ends the main peak where the signal falls to
+5% of the peak's height. The tails beyond those points then count as HMW and LMW
+area. For a symmetric peak that is about 0.7% of the main peak on each side, which
+matters when the aggregates are only 1% of the sample.
 
 ```{r aggregates-workflow}
 rec_aggregates <- recipe(
@@ -106,15 +116,32 @@ rec_aggregates <- recipe(
   step_sec_baseline(measures = "uv") |>
   step_sec_aggregates(
     measures = "uv",
-    method = "tallest"
+    monomer_start = main_peak[1],
+    monomer_end = main_peak[2],
+    method = "manual"
   )
 
 result_aggregates <- prep(rec_aggregates) |>
   bake(new_data = NULL)
 
 result_aggregates |>
-  select(sample_id, purity_hmws, purity_monomer, purity_lmws)
+  select(sample_id, purity_hmws, purity_monomer, purity_lmws) |>
+  left_join(
+    sample_metadata |>
+      transmute(
+        sample_id,
+        listed_hmws = hmw_pct + dimer_pct,
+        listed_monomer = monomer_pct,
+        listed_lmws = fragment_pct
+      ),
+    by = "sample_id"
+  ) |>
+  knitr::kable(digits = 1)
 ```
+
+The dataset was made with the listed percentages as peak areas, so the calculated
+values should come back close to them. The HMW region holds both the dimer and the
+larger aggregates.
 
 ## Protein summary with `step_sec_protein()`
 
@@ -136,6 +163,8 @@ rec_protein <- recipe(
   step_sec_protein(
     measures = "uv",
     type = "native",
+    monomer_start = main_peak[1],
+    monomer_end = main_peak[2],
     baseline_method = "linear",
     include_oligomer = FALSE
   )
@@ -189,9 +218,8 @@ ggplot(protein_fraction_data, aes(x = sample_id, y = percent)) +
 ```
 
 The provided `monomer_pct`, `dimer_pct`, `hmw_pct`, and `fragment_pct` columns
-are simulation metadata. They are not outputs from the recipe above. Compare
-them only when evaluating the synthetic example; keep the calculated step
-results and the dataset's supplied fields distinct.
+are simulation metadata, not outputs from the recipes above. A real sample has no
+such columns to compare with.
 
 ## Standards and mass assignment
 

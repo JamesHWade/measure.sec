@@ -21,25 +21,11 @@ source(file.path("data-raw", "elution-profile.R"), local = TRUE)
 # Common Helper Functions
 # =============================================================================
 
-# Convert MW to elution time (log-linear calibration)
-mw_to_time <- function(mw, slope = -0.8, intercept = 20) {
-  intercept + slope * log10(mw)
-}
-
-# Generate a chromatogram peak (log-normal shape)
-generate_peak <- function(time, peak_time, width = 0.3, intensity = 1) {
-  if (peak_time <= 0 || is.na(peak_time)) {
-    return(rep(0, length(time)))
-  }
-
-  mu <- log(peak_time)
-  x_shifted <- time - (peak_time - exp(mu - width^2))
-  x_shifted[x_shifted <= 0] <- 1e-10
-
-  y <- dlnorm(x_shifted, meanlog = mu, sdlog = width)
-  y <- y / max(y, na.rm = TRUE) * intensity
-  y[is.na(y)] <- 0
-  y
+# A Gaussian peak of height 1. `asymmetry` is the standard deviation after the
+# maximum over the one before it.
+gaussian_peak <- function(time, center, sigma, asymmetry = 1) {
+  sigma <- ifelse(time > center, sigma * asymmetry, sigma)
+  exp(-((time - center) / sigma)^2 / 2)
 }
 
 # Add Gaussian noise
@@ -227,41 +213,29 @@ mw_fragment <- 50000 # Fab fragment
 # Extinction coefficient at 280 nm (typical for mAb)
 ext_280 <- 1.4
 
+# The monomer elutes at 16 minutes, and tenfold heavier species 6 minutes
+# earlier. This spacing separates the dimer with a resolution of about 2.3.
+protein_time <- function(mw) 16 - 6 * log10(mw / mw_monomer)
+
+# Standard deviations in minutes. The HMW peak is broader because it holds
+# aggregates of several sizes.
+sigma_protein <- 0.20
+sigma_hmw <- 0.25
+
 generate_protein_chrom <- function(sample, time_points) {
-  # Peak positions
-  peak_hmw <- mw_to_time(mw_hmw)
-  peak_dimer <- mw_to_time(mw_dimer)
-  peak_monomer <- mw_to_time(mw_monomer)
-  peak_fragment <- mw_to_time(mw_fragment)
-
-  # Generate each species peak (proteins are narrow)
-  hmw_peak <- generate_peak(
-    time_points,
-    peak_hmw,
-    width = 0.15,
-    intensity = sample$hmw_pct / 100
-  )
-  dimer_peak <- generate_peak(
-    time_points,
-    peak_dimer,
-    width = 0.12,
-    intensity = sample$dimer_pct / 100
-  )
-  monomer_peak <- generate_peak(
-    time_points,
-    peak_monomer,
-    width = 0.10,
-    intensity = sample$monomer_pct / 100
-  )
-  fragment_peak <- generate_peak(
-    time_points,
-    peak_fragment,
-    width = 0.18,
-    intensity = sample$fragment_pct / 100
-  )
-
-  # Combined profile
-  total_signal <- hmw_peak + dimer_peak + monomer_peak + fragment_peak
+  # The listed percentages are the peak areas. A sample with only monomer would
+  # have a height of 1.
+  species <- function(percent, mw, sigma = sigma_protein) {
+    percent /
+      100 *
+      sigma_protein /
+      sigma *
+      gaussian_peak(time_points, protein_time(mw), sigma)
+  }
+  total_signal <- species(sample$hmw_pct, mw_hmw, sigma_hmw) +
+    species(sample$dimer_pct, mw_dimer) +
+    species(sample$monomer_pct, mw_monomer) +
+    species(sample$fragment_pct, mw_fragment)
 
   # UV 280 nm signal
   uv_280 <- total_signal * ext_280
@@ -271,8 +245,7 @@ generate_protein_chrom <- function(sample, time_points) {
     drift = 0.002,
     time = time_points
   )
-  uv_280 <- add_noise(uv_280, 0.002)
-  uv_280 <- pmax(uv_280, 0)
+  uv_280 <- add_noise(uv_280, 0.0002)
 
   # UV 214 nm signal (peptide bond, more sensitive)
   uv_214 <- total_signal * ext_280 * 15 # Much higher response
@@ -282,8 +255,7 @@ generate_protein_chrom <- function(sample, time_points) {
     drift = 0.005,
     time = time_points
   )
-  uv_214 <- add_noise(uv_214, 0.003)
-  uv_214 <- pmax(uv_214, 0)
+  uv_214 <- add_noise(uv_214, 0.0002)
 
   tibble(
     sample_id = sample$sample_id,
@@ -501,39 +473,28 @@ sst_samples <- tribble(
       2.0
 )
 
-# Resolution standard: two narrow PS standards
-mw_std1 <- 100000
-mw_std2 <- 50000
+# Resolution standard: 100,000 and 50,000 Da polystyrene, with equal peak heights.
+# Each is treated as a single species, so only the column broadens its peak.
+sst_midpoint <- 15 # minutes, halfway between the two maxima
 
 generate_sst_chrom <- function(sample, time_points) {
-  peak1_time <- mw_to_time(mw_std1)
-  peak2_time <- mw_to_time(mw_std2)
+  # Width at half height over retention time, from the plate count:
+  # N = 5.54 * (retention / width)^2
+  relative_width <- sqrt(5.54 / sample$plate_count)
 
-  # Width increases as column ages (lower plate count)
-  base_width <- 0.08
-  width_factor <- sqrt(45000 / sample$plate_count)
-  width <- base_width * width_factor
+  # Distance between the maxima, from the resolution:
+  # Rs = 1.18 * distance / (width_1 + width_2)
+  distance <- sample$resolution * relative_width * 2 * sst_midpoint / 1.18
 
-  # Asymmetry factor affects peak shape
-  asym <- sample$asymmetry
-
-  # Generate peaks
-  peak1 <- generate_peak(time_points, peak1_time, width, intensity = 1)
-  peak2 <- generate_peak(time_points, peak2_time, width, intensity = 1)
-
-  # Apply asymmetry (tail on the right side)
-  if (asym > 1.0) {
-    tail_idx <- time_points > peak1_time
-    peak1[tail_idx] <- peak1[tail_idx] *
-      (1 + (asym - 1) * 0.3 * (time_points[tail_idx] - peak1_time))
-    tail_idx2 <- time_points > peak2_time
-    peak2[tail_idx2] <- peak2[tail_idx2] *
-      (1 + (asym - 1) * 0.3 * (time_points[tail_idx2] - peak2_time))
+  sst_peak <- function(center) {
+    # Half height is sqrt(2 * log(2)) standard deviations from the maximum.
+    sigma <- relative_width *
+      center /
+      (sqrt(2 * log(2)) * (1 + sample$asymmetry))
+    gaussian_peak(time_points, center, sigma, sample$asymmetry)
   }
-
-  # Normalize
-  peak1 <- peak1 / max(peak1)
-  peak2 <- peak2 / max(peak2)
+  peak1 <- sst_peak(sst_midpoint - distance / 2)
+  peak2 <- sst_peak(sst_midpoint + distance / 2)
 
   # Combined signal
   ri_signal <- (peak1 + peak2) * 0.185 # PS dn/dc
@@ -544,7 +505,6 @@ generate_sst_chrom <- function(sample, time_points) {
     time = time_points
   )
   ri_signal <- add_noise(ri_signal, 0.001)
-  ri_signal <- pmax(ri_signal, 0)
 
   tibble(
     run_id = sample$run_id,
