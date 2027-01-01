@@ -458,10 +458,11 @@ test_that("correction keeps detector noise small", {
     for (sigma in c(0.1, 0.3)) {
       expect_no_warning(corrected <- correct(noisy, method, sigma))
       expect_lt(max(corrected[baseline]), 0.01 * max(peak))
+      # Noise of 0.1% may grow to 0.3%, and the highest reading is an extreme
       expect_equal(
         max(corrected),
         max(correct(peak, method, sigma)),
-        tolerance = 0.01
+        tolerance = 0.02
       )
     }
   }
@@ -512,21 +513,34 @@ test_that("a missing reading stays one missing reading", {
   }
 })
 
-test_that("default damping depends on the correction that runs", {
-  expect_equal(.default_damping("tung", sigma = 0.1, tau = NULL), 1)
-  expect_equal(.default_damping("emg", sigma = 0.1, tau = 0.05), 0.5)
-  # Without a usable tau the EMG method falls back to Tung's
-  expect_equal(.default_damping("emg", sigma = 0.1, tau = NULL), 1)
-  expect_equal(.default_damping("emg", sigma = 0.1, tau = 0.005), 1)
-})
+test_that("both methods apply the full correction by default", {
+  volume <- seq(5, 25, by = 0.01)
+  correct <- function(signal, ...) {
+    data <- tibble::tibble(sample_id = "known")
+    data$ri <- measure::new_measure_list(list(
+      measure::new_measure_tbl(location = volume, value = signal)
+    ))
+    prepped <- recipes::recipe(~., data = data) |>
+      step_sec_band_broadening(sigma = 0.1, ...) |>
+      recipes::prep()
+    expect_equal(recipes::tidy(prepped, number = 1)$damping, 1)
+    recipes::bake(prepped, new_data = NULL)$ri[[1]]$value
+  }
 
-test_that("tidy reports the damping that was used", {
-  test_data <- create_test_sec_data(create_broadened_peak_data())
-  rec <- recipes::recipe(~., data = test_data) |>
-    step_sec_band_broadening(sigma = 0.1, method = "emg", tau = 0.05)
-
-  expect_equal(recipes::tidy(rec, number = 1)$damping, NA_real_)
-  expect_equal(recipes::tidy(recipes::prep(rec), number = 1)$damping, 0.5)
+  # The true peak has a mean of 15 and a variance of 0.36. Broadening adds 0.01,
+  # and a tail adds tau^2 and moves the mean by tau.
+  corrected <- list(
+    correct(dnorm(volume, mean = 15, sd = sqrt(0.37))),
+    correct(
+      emg_peak(volume, mean = 15, sd = sqrt(0.37), tau = 0.2),
+      method = "emg",
+      tau = 0.2
+    )
+  )
+  for (signal in corrected) {
+    expect_equal(sum(volume * signal) / sum(signal), 15, tolerance = 2e-4)
+    expect_equal(peak_variance(volume, signal), 0.36, tolerance = 2e-3)
+  }
 })
 
 # -- estimate_sigma tests ------------------------------------------------------
