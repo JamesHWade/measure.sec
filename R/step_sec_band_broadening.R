@@ -24,9 +24,8 @@
 #' @param tau Exponential time constant for EMG method. If `NULL` with EMG
 
 #'   method, estimated from `calibration_peak`.
-#' @param iterations Number of passes. Default is 1. Further passes of Tung's
-#'   method remove the error left by the first one, and amplify noise. See
-#'   Details.
+#' @param iterations Number of passes. Default is 1. Further passes remove the
+#'   error left by the first one, and add noise. See Details.
 #' @param damping Fraction of the correction to apply in each pass, above 0 and
 #'   up to 1. If `NULL` (default), uses 1 (the full correction) for Tung's method
 #'   and 0.5 for the EMG method.
@@ -52,15 +51,22 @@
 #'   \item Overestimated dispersity (Mw/Mn)
 #' }
 #'
-#' **Tung's Method** (default):
-#'
 #' The observed chromatogram F(V) is related to the true distribution W(V) by:
 #' \deqn{F(V) = \int W(V') G(V - V') dV'}
 #'
-#' where G is a Gaussian spreading function with standard deviation sigma.
-#' Tung's linear correction keeps the first two terms of the expansion of this
-#' integral:
+#' where G is the spreading function.
+#'
+#' **Tung's Method** (default):
+#'
+#' G is a Gaussian with standard deviation sigma. Tung's linear correction keeps
+#' the first two terms of the expansion of this integral:
 #' \deqn{W(V) \approx F(V) - \frac{\sigma^2}{2} \frac{d^2 F(V)}{dV^2}}
+#'
+#' A second derivative taken from neighboring readings is mostly noise. The step
+#' finds the same term by broadening the observed chromatogram again. With
+#' \eqn{D = F - G * F}, the part that broadening takes away, where \eqn{*} is
+#' convolution:
+#' \deqn{-\frac{\sigma^2}{2} \frac{d^2 F}{dV^2} \approx D + \frac{1}{2}(D - G * D)}
 #'
 #' This removes exactly \eqn{\sigma^2} from the peak variance. The peak shape is
 #' approximate, and the approximation is good when sigma is small compared with
@@ -69,15 +75,22 @@
 #' With `iterations > 1`, each further pass broadens the current estimate with G,
 #' compares it with the observed chromatogram and adds the difference. The
 #' estimate then approaches the signal that G would broaden into the observed
-#' one, and the peak variance stays correct. Every pass also adds noise, so use
-#' the fewest that change the result. `damping` below 1 applies only part of the
-#' correction: after `n` passes, `1 - (1 - damping)^n` of the variance has been
-#' removed.
+#' one, and the peak variance stays correct. `damping` below 1 applies only part
+#' of the correction: after `n` passes, `1 - (1 - damping)^n` of the variance has
+#' been removed.
 #'
 #' **EMG Method**:
 #'
-#' Models band broadening as convolution with an Exponentially Modified
-#' Gaussian, which better handles asymmetric peak shapes caused by tailing.
+#' G is an Exponentially Modified Gaussian, which also describes tailing. The
+#' passes are the same. They move the peak back by tau as well as narrowing it.
+#' The default `damping` of 0.5 and a single pass remove half of the shift. Use
+#' more passes to remove the rest.
+#'
+#' **Noise**:
+#'
+#' Every pass adds noise, so use the fewest that change the result. Noise grows at
+#' most `1 + damping * (iterations + 0.5)` times: 2.5 times with the defaults of
+#' Tung's method and 1.75 times with those of the EMG method.
 #'
 #' **Sigma Determination**:
 #'
@@ -91,9 +104,6 @@
 #'   \item Large corrections (> 50% change in peak width) may indicate
 #'     unreliable sigma or poor chromatographic conditions
 #'   \item This step preserves the area under the curve (mass conservation)
-#'   \item Tung's method uses a second derivative, which amplifies noise by about
-#'     `1.2 * (sigma / spacing)^2` when neighbouring readings are independent.
-#'     Smooth a noisy trace first
 #' }
 #'
 #' @references
@@ -627,9 +637,9 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
   iterations,
   damping
 ) {
-  n <- length(value)
+  missing <- is.na(value)
 
-  if (n < 10) {
+  if (sum(!missing) < 10) {
     cli::cli_warn(
       "Chromatogram has fewer than 10 points; skipping band broadening correction."
     )
@@ -653,12 +663,30 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
   }
 
   if (method == "tung") {
-    corrected <- .tung_correction(value, sigma, dx, iterations, damping)
-  } else if (method == "emg") {
-    corrected <- .emg_correction(value, sigma, tau, dx, iterations, damping)
-  } else {
-    corrected <- value
+    tau <- NULL
+  } else if (!.has_usable_tau(sigma, tau)) {
+    cli::cli_warn(
+      c(
+        "EMG method requested but tau is unavailable or too small.",
+        "i" = "Falling back to Tung's method for band broadening correction."
+      )
+    )
+    tau <- NULL
   }
+
+  # Broadening spreads a missing reading over its neighbors, so bridge the gap
+  # for the calculation only
+  if (any(missing)) {
+    value <- stats::approx(
+      which(!missing),
+      value[!missing],
+      seq_along(value),
+      rule = 2
+    )$y
+  }
+  kernel <- .broadening_kernel(sigma, dx, tau)
+  corrected <- .remove_broadening(value, kernel, iterations, damping)
+  corrected[missing] <- NA_real_
 
   # Preserve area (mass conservation)
   corrected_area <- sum(corrected, na.rm = TRUE)
@@ -698,118 +726,67 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
   if (method == "emg" && .has_usable_tau(sigma, tau)) 0.5 else 1
 }
 
-#' Tung's linear correction method
+#' Remove broadening by adding back what it takes away
 #'
-#' The first pass is the second-order expansion. Repeating it would subtract the
+#' The first pass is Tung's second derivative term. With G the broadening, that
+#' term is -log(G) applied to the signal, or (1 - G) + (1 - G)^2 / 2 up to third
+#' order. Broadening only averages, so this cannot amplify noise without limit as
+#' differences between neighboring readings do. Repeating it would subtract the
 #' broadening again from a signal that no longer has it, so later passes add back
 #' what the current estimate, once broadened, fails to explain (Van Cittert).
 #' @noRd
-.tung_correction <- function(value, sigma, dx, iterations, damping) {
-  n <- length(value)
-
-  # Central differences, one-sided at the ends
-  d2y <- diff(value, differences = 2) / dx^2
-  d2y <- c(d2y[1], d2y, d2y[n - 2])
-
-  corrected <- value - damping * (sigma^2 / 2) * d2y
+.remove_broadening <- function(value, kernel, iterations, damping) {
+  lost <- value - .broaden(value, kernel)
+  corrected <- value + damping * (lost + (lost - .broaden(lost, kernel)) / 2)
 
   for (iter in seq_len(iterations - 1)) {
-    unexplained <- value - .gaussian_broaden(corrected, sigma, dx)
+    unexplained <- value - .broaden(corrected, kernel)
     corrected <- corrected + damping * unexplained
   }
 
   corrected
 }
 
-#' Broaden a signal with a Gaussian of standard deviation sigma
+#' Weights of the spreading function at steps of dx
+#'
+#' A Gaussian of standard deviation sigma, followed by an exponential tail toward
+#' later elution when tau is given. The weights cover equal distances before and
+#' after zero.
+#' @noRd
+.broadening_kernel <- function(sigma, dx, tau = NULL) {
+  half <- ceiling(6 * max(sigma / dx, 2))
+  steps <- seq(-half, half)
+  # Sampling a Gaussian narrower than the spacing loses most of its variance. The
+  # discrete Gaussian keeps variance sigma^2 at any spacing.
+  kernel <- if (sigma >= dx) {
+    stats::dnorm(steps * dx, sd = sigma)
+  } else {
+    besselI((sigma / dx)^2, abs(steps), expon.scaled = TRUE)
+  }
+
+  if (!is.null(tau)) {
+    # Share of the exponential within half a step of each reading
+    length_tail <- ceiling(15 * tau / dx)
+    edges <- c(0, (seq(0, length_tail) + 0.5) * dx)
+    tail <- diff(stats::pexp(edges, rate = 1 / tau))
+    # `convolve()` reverses its second argument
+    kernel <- stats::convolve(kernel, rev(tail), type = "open")
+    kernel <- c(rep(0, length_tail), kernel)
+  }
+
+  kernel / sum(kernel)
+}
+
+#' Broaden a signal with a kernel from `.broadening_kernel()`
 #'
 #' The ends are extended with their own values, so a constant offset is unchanged.
 #' @noRd
-.gaussian_broaden <- function(value, sigma, dx) {
-  half <- ceiling(6 * sigma / dx)
-  kernel <- stats::dnorm(seq(-half, half) * dx, sd = sigma)
-  kernel <- kernel / sum(kernel)
-
+.broaden <- function(value, kernel) {
+  half <- (length(kernel) - 1) / 2
   n <- length(value)
   padded <- c(rep(value[1], half), value, rep(value[n], half))
   broadened <- stats::filter(padded, kernel, sides = 2)
   as.numeric(broadened)[seq(half + 1, half + n)]
-}
-
-#' EMG (Exponentially Modified Gaussian) correction
-#' @noRd
-.emg_correction <- function(value, sigma, tau, dx, iterations, damping) {
-  # If tau is not available or very small, fall back to Tung's method
-  if (!.has_usable_tau(sigma, tau)) {
-    cli::cli_warn(
-      c(
-        "EMG method requested but tau is unavailable or too small.",
-        "i" = "Falling back to Tung's method for band broadening correction."
-      )
-    )
-    return(.tung_correction(value, sigma, dx, iterations, damping))
-  }
-
-  n <- length(value)
-
-  # Build EMG kernel for deconvolution
-  # EMG: convolution of Gaussian with exponential decay
-  kernel_width <- ceiling(4 * (sigma + tau) / dx)
-  kernel_x <- seq(-kernel_width, kernel_width) * dx
-
-  # Gaussian part
-  gaussian <- exp(-kernel_x^2 / (2 * sigma^2)) / (sigma * sqrt(2 * pi))
-
-  # Exponential part (causal - only positive x contributes to tailing)
-  exponential <- ifelse(kernel_x >= 0, exp(-kernel_x / tau) / tau, 0)
-
-  # Convolve to get EMG kernel
-  emg_kernel <- stats::convolve(gaussian, exponential, type = "open")
-  emg_kernel <- emg_kernel / sum(emg_kernel) # Normalize
-
-  # Simple iterative deconvolution (Richardson-Lucy style)
-  corrected <- value
-
-  for (iter in seq_len(iterations)) {
-    # Reconvolve the estimate
-    reconvolved <- stats::convolve(
-      corrected,
-      emg_kernel,
-      type = "open"
-    )
-
-    # Trim to original length
-    start_idx <- floor(length(reconvolved) / 2) - floor(n / 2) + 1
-    end_idx <- start_idx + n - 1
-
-    # Bounds check to prevent index errors
-    start_idx <- max(1, start_idx)
-    end_idx <- min(length(reconvolved), end_idx)
-
-    if (end_idx - start_idx + 1 != n) {
-      # If we can't extract the right length, pad with edge values
-      extracted <- reconvolved[start_idx:end_idx]
-      if (length(extracted) < n) {
-        pad_length <- n - length(extracted)
-        extracted <- c(
-          rep(extracted[1], floor(pad_length / 2)),
-          extracted,
-          rep(extracted[length(extracted)], ceiling(pad_length / 2))
-        )
-      }
-      reconvolved <- extracted[seq_len(n)]
-    } else {
-      reconvolved <- reconvolved[start_idx:end_idx]
-    }
-
-    # Update estimate with damping
-    ratio <- value / pmax(reconvolved, .Machine$double.eps)
-    ratio[!is.finite(ratio)] <- 1
-
-    corrected <- corrected * (1 + damping * (ratio - 1))
-  }
-
-  corrected
 }
 
 #' Estimate peak width from chromatogram
