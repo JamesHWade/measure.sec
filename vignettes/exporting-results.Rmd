@@ -195,7 +195,7 @@ slices_long <- measure_sec_slice_table(
 head(slices_long, 10)
 ```
 
-```{r slice-view, fig.width = 7, fig.height = 4.5, fig.cap = "The baseline-corrected RI slice table for the synthetic PS-100K example, plotted against its stored elution-time locations.", fig.alt = "Line chart of elution time in minutes versus baseline-corrected RI detector response in its native units for the synthetic PS-100K trace. The signal forms one broad peak in the middle of the displayed elution range and approaches baseline on either side."}
+```{r slice-view, fig.width = 7, fig.height = 4.5, fig.cap = "The baseline-corrected RI slice table for the synthetic PS-100K example, plotted against its stored elution-time locations.", fig.alt = "Line chart of elution time in minutes versus baseline-corrected RI detector response in its native units for the synthetic PS-100K trace. The signal forms one narrow peak between 13.8 and 15.2 minutes and stays at the baseline on either side."}
 ggplot(slices_long, aes(x = location, y = value)) +
   geom_line(colour = "#2E86AB", linewidth = 0.7) +
   labs(

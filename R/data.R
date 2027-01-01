@@ -23,8 +23,20 @@
 #' }
 #'
 #' @details
-#' The simulated curves include detector delays, response factors and baseline
-#' drift:
+#' Each trace is made from the sample's \code{known_mw} and
+#' \code{known_dispersity}. After a baseline correction and a cubic calibration
+#' on \code{\link{sec_ps_standards}}, the averages over the peak are within 1\% of
+#' those values. Use \code{\link{step_sec_integration_window}} to find the peak.
+#'
+#' **Simulation:**
+#' \itemize{
+#'   \item The mass distribution is log-normal in molecular weight
+#'   \item Every polymer elutes along the cubic calibration of
+#'     \code{\link{sec_ps_standards}}
+#'   \item Gaussian broadening with a standard deviation of 0.1 min. Without
+#'     correction it raises Mw and lowers Mn by about 0.5\% each
+#'   \item The flow rate is 1 mL/min
+#' }
 #'
 #' **Sample Composition:**
 #' \itemize{
@@ -36,19 +48,20 @@
 #'
 #' **Multi-Detector Features:**
 #' \itemize{
-#'   \item The legacy generator moved a positive-delay target earlier on the
-#'     time axis. \code{\link{step_sec_detector_delay}} expects it later.
-#'     Do not use this dataset as a known-delay reference.
+#'   \item UV sees the sample 0.05 mL before RI and MALS 0.15 mL after RI. Correct
+#'     this with \code{\link{step_sec_detector_delay}} and
+#'     \code{delay_volumes = c(uv = -0.05, mals = 0.15)}
 #'   \item Different detector responses based on polymer chemistry
 #'   \item PEG has no UV response (extinction_coef = 0)
-#'   \item Scattering signal depends on the molecular weight used in the simulation
+#'   \item Scattering is proportional to concentration times molecular weight in
+#'     each slice, with no angular dependence
 #' }
 #'
 #' **Signal Characteristics:**
 #' \itemize{
-#'   \item Gaussian noise appropriate for each detector
+#'   \item Gaussian noise of 0.2\% (RI), 0.3\% (UV) and 0.5\% (MALS) of the peak
+#'     height, so the baseline has readings below zero
 #'   \item Slight baseline drift
-#'   \item Log-normal peak shapes with tailing
 #' }
 #'
 #' **Typical SEC Workflow:**
@@ -57,7 +70,8 @@
 #' 3. Apply baseline correction with \code{\link{step_sec_baseline}}
 #' 4. Process detectors with \code{\link{step_sec_ri}} or \code{\link{step_sec_uv}}
 #' 5. Convert to concentration with \code{\link{step_sec_concentration}}
-#' 6. Calculate MW averages with \code{\link{step_sec_mw_averages}}
+#' 6. Apply a calibration with \code{\link{step_sec_conventional_cal}}
+#' 7. Calculate MW averages with \code{\link{step_sec_mw_averages}}
 #'
 #' @family sec-data
 #'

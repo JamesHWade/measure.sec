@@ -160,13 +160,6 @@ ps_cal <- sec_ps_standards |>
 ps_sample <- sec_triple_detect |>
   filter(sample_id == "PS-50K")
 
-# Restrict this sample to measured locations inside the calibration domain.
-# A stored MW curve cannot supply off-grid endpoints beyond its finite samples.
-sampled_calibration_range <- range(ps_sample$elution_time[
-  ps_sample$elution_time >= min(ps_cal$retention) &
-    ps_sample$elution_time <= max(ps_cal$retention)
-])
-
 # Build the calibration recipe
 # Note: Use explicit formula with sample_id as the grouping variable
 rec_cal <- recipe(
@@ -180,6 +173,8 @@ rec_cal <- recipe(
     col_name = "ri"
   ) |>
   step_sec_baseline(measures = "ri") |>
+  # Find where the sample elutes, so that baseline noise is left out
+  step_sec_integration_window(measures = "ri") |>
   # Apply calibration to convert elution time to log(MW)
   step_sec_conventional_cal(
     measures = "ri",
@@ -189,23 +184,23 @@ rec_cal <- recipe(
     extrapolation = "none"
   ) |>
   # Calculate MW averages from RI signal weighted by MW
-  step_sec_mw_averages(measures = "ri", integration_range = sampled_calibration_range)
+  step_sec_mw_averages(measures = "ri")
 
 # Prep and bake
 prepped <- prep(rec_cal)
 result <- bake(prepped, new_data = NULL)
 
 # View molecular weight results
+# The trace was made from Mw 50,000 and a dispersity of 1.02
 result |>
   select(sample_id, mw_mn, mw_mw, mw_mz, mw_dispersity)
 ```
 
-With `extrapolation = "none"`, the stored MW curve is finite only at sampled
-locations inside the calibration domain. This example selects that finite sampled
-support for this one sample. If a nominal calibration endpoint falls between
-samples, its unsampled endpoint strip is omitted; this does not establish that
-the omitted mass is negligible. Different sample grids need their own supported
-windows or a common range bracketed by finite calibration values.
+`step_sec_integration_window()` finds the peak in each sample and limits the
+averages to it. At the edges of the peak some noise readings fall below zero. The
+averages step sets them to zero and warns about it. With `extrapolation = "none"`, molecular weights exist only
+between the first and last standard. If a peak runs past them,
+`step_sec_mw_averages()` stops with an error instead of leaving out that part.
 
 ### Review calibration quality
 
@@ -213,7 +208,7 @@ The `tidy()` method provides comprehensive diagnostics for evaluating calibratio
 
 ```{r calibration-diagnostics}
 # Get calibration diagnostics
-diagnostics <- tidy(prepped, number = 3)  # step_sec_conventional_cal is step 3
+diagnostics <- tidy(prepped, number = 4)  # step_sec_conventional_cal is step 4
 
 # Overview metrics
 diagnostics |>
@@ -352,8 +347,11 @@ rec_multi <- recipe(
     location = vars(elution_time),
     col_name = "mals"
   ) |>
-  # No delay correction is applied; the package traces do not establish
-  # known input delays for an alignment example.
+  # Align the detectors with the delays used to make the data
+  step_sec_detector_delay(
+    reference = "ri",
+    delay_volumes = c(uv = -0.05, mals = 0.15)
+  ) |>
   # Apply baseline correction
   step_sec_baseline(measures = c("ri", "uv", "mals")) |>
   # Process detectors
@@ -436,8 +434,8 @@ rec_aggregates <- recipe(
   # Demonstration windows only; define boundaries from the method.
   step_sec_aggregates(
     measures = "uv",
-    monomer_start = 10,  # Monomer peak start time
-    monomer_end = 14,    # Monomer peak end time
+    monomer_start = 15,  # Monomer peak start time
+    monomer_end = 17.5,  # Monomer peak end time
     method = "manual"
   )
 
@@ -451,12 +449,11 @@ result_aggregates |>
 
 ## Molecular-weight distribution
 
-Generate differential and cumulative molecular weight distributions. These
-demonstration samples share the grid used above, so the same finite sampled
-calibration range applies to them. Signal outside that selected range is
-excluded; the distribution need not represent the entire sample.
+Generate differential and cumulative molecular weight distributions. Each
+sample is integrated over its own peak. The chunk hides the same warning about
+negative readings, which comes once for each of the 12 samples.
 
-```{r mwd}
+```{r mwd, warning = FALSE}
 rec_mwd <- recipe(
   ri_signal + elution_time + dn_dc + known_mw ~ sample_id,
   data = sec_triple_detect
@@ -465,20 +462,23 @@ rec_mwd <- recipe(
   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
   step_sec_baseline(measures = "ri") |>
   step_sec_ri(measures = "ri", dn_dc_column = "dn_dc") |>
+  step_sec_integration_window(
+    measures = "ri",
+    calibration_range = range(ps_cal$retention)
+  ) |>
   # Create a calibrated MW curve on the elution axis
   step_sec_conventional_cal(
     measures = "ri", standards = ps_cal, fit_type = "cubic", extrapolation = "none"
   ) |>
   step_sec_mw_distribution(
     measures = "ri",
-    type = "both",  # "differential", "cumulative", or "both"
-    integration_range = sampled_calibration_range
+    type = "both"  # "differential", "cumulative", or "both"
   )
 
 prepped_mwd <- prep(rec_mwd)
 result_mwd <- bake(prepped_mwd, new_data = NULL)
 
-# Inspect the differential and cumulative outputs on the calibrated range.
+# Inspect the differential and cumulative outputs.
 ```
 
 ## Quality-control functions
@@ -617,8 +617,12 @@ rec_complete <- recipe(
   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
   step_measure_input_long(uv_signal, location = vars(elution_time), col_name = "uv") |>
   step_measure_input_long(mals_signal, location = vars(elution_time), col_name = "mals") |>
-  # These synthetic traces are not a known-input delay fixture.
-  # Apply baseline correction; supply measured delays for real data.
+  # Align the detectors; supply measured delays for real data
+  step_sec_detector_delay(
+    reference = "ri",
+    delay_volumes = c(uv = -0.05, mals = 0.15)
+  ) |>
+  # Apply baseline correction
   step_sec_baseline(measures = c("ri", "uv", "mals")) |>
   # Detector processing
   step_sec_ri(measures = "ri", dn_dc_column = "dn_dc") |>

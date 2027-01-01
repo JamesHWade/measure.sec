@@ -318,11 +318,11 @@ the generator shifts the input times forward: the target at time *t* takes
 its value from the source at *t − Δ*. To align that target, the recipe reads
 it at *t + Δ*. Divide the signed volume in mL by the flow in mL/min to obtain Δ.
 
-The older `sec_triple_detect` fixture was generated with the opposite sign.
-Use it to explore detector responses, not to estimate a delay from a known
-offset. Both datasets include detector-specific responses and noise, so even
-in the current convention the distance between two maxima need not equal the
-declared delay. The [triple-detection tutorial](tutorial-triple-detection.html)
+`sec_triple_detect` follows the same convention, with UV 0.05 mL before RI and
+MALS 0.15 mL after RI. Its MALS signal also depends on the molecular weight in
+each slice, so in a broad sample the MALS maximum comes earlier than the delay
+alone would put it. Both datasets include noise. For these reasons the distance
+between two maxima need not equal the declared delay. The [triple-detection tutorial](tutorial-triple-detection.html)
 shows the distinction on a recorded synthetic run.
 
 ## Index shifting and interpolation

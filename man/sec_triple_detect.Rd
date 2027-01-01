@@ -31,8 +31,20 @@ A synthetic dataset containing multi-detector Size Exclusion Chromatography
 (SEC) responses for 12 example polymer samples.
 }
 \details{
-The simulated curves include detector delays, response factors and baseline
-drift:
+Each trace is made from the sample's \code{known_mw} and
+\code{known_dispersity}. After a baseline correction and a cubic calibration
+on \code{\link{sec_ps_standards}}, the averages over the peak are within 1\\% of
+those values. Use \code{\link{step_sec_integration_window}} to find the peak.
+
+\strong{Simulation:}
+\itemize{
+\item The mass distribution is log-normal in molecular weight
+\item Every polymer elutes along the cubic calibration of
+\code{\link{sec_ps_standards}}
+\item Gaussian broadening with a standard deviation of 0.1 min. Without
+correction it raises Mw and lowers Mn by about 0.5\\% each
+\item The flow rate is 1 mL/min
+}
 
 \strong{Sample Composition:}
 \itemize{
@@ -44,19 +56,20 @@ drift:
 
 \strong{Multi-Detector Features:}
 \itemize{
-\item The legacy generator moved a positive-delay target earlier on the
-time axis. \code{\link{step_sec_detector_delay}} expects it later.
-Do not use this dataset as a known-delay reference.
+\item UV sees the sample 0.05 mL before RI and MALS 0.15 mL after RI. Correct
+this with \code{\link{step_sec_detector_delay}} and
+\code{delay_volumes = c(uv = -0.05, mals = 0.15)}
 \item Different detector responses based on polymer chemistry
 \item PEG has no UV response (extinction_coef = 0)
-\item Scattering signal depends on the molecular weight used in the simulation
+\item Scattering is proportional to concentration times molecular weight in
+each slice, with no angular dependence
 }
 
 \strong{Signal Characteristics:}
 \itemize{
-\item Gaussian noise appropriate for each detector
+\item Gaussian noise of 0.2\\% (RI), 0.3\\% (UV) and 0.5\\% (MALS) of the peak
+height, so the baseline has readings below zero
 \item Slight baseline drift
-\item Log-normal peak shapes with tailing
 }
 
 \strong{Typical SEC Workflow:}
@@ -66,6 +79,7 @@ Do not use this dataset as a known-delay reference.
 \item Apply baseline correction with \code{\link{step_sec_baseline}}
 \item Process detectors with \code{\link{step_sec_ri}} or \code{\link{step_sec_uv}}
 \item Convert to concentration with \code{\link{step_sec_concentration}}
+\item Apply a calibration with \code{\link{step_sec_conventional_cal}}
 \item Calculate MW averages with \code{\link{step_sec_mw_averages}}
 }
 }

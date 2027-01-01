@@ -42,11 +42,10 @@ so the comparison does not require extrapolation.
 ## Check the direction of a detector delay
 
 `Rscript tools/fixture-qualification/delays.R . /tmp/sec-fixtures` replays
-the distributed detector fixtures. The legacy `sec_triple_detect` generator
-moves a positive-delay peak earlier. In `sec_raw_multidetector`, a positive
-delay places the target later: move the original sample times forward by
-the delay in minutes, then correct by sampling the target at time plus delay.
-The generator repeats the endpoint signal outside the original grid; the
+the distributed detector fixtures. In `sec_triple_detect` and
+`sec_raw_multidetector`, a positive delay places the target later: move the
+original sample times forward by the delay in minutes, then correct by sampling
+the target at time plus delay. The generators repeat the endpoint signal outside the original grid; the
 runtime correction returns missing values outside the target grid.
 
 The script runs the raw generator again at 0.5 mL/min to detect a missing

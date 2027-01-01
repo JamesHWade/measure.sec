@@ -304,6 +304,8 @@ rec_cal <- recipe(
     col_name = "ri"
   ) |>
   step_sec_baseline(measures = "ri") |>
+  # Find where the sample elutes, so that baseline noise is left out
+  step_sec_integration_window(measures = "ri") |>
   # Apply conventional calibration using polystyrene standards
   # This creates a separate log10(MW) curve on the same elution axis
   # fit_type options: "linear", "quadratic", "cubic" (most common)
@@ -313,18 +315,19 @@ rec_cal <- recipe(
   ) |>
   # Calculate MW averages from the calibrated chromatogram
   # The averages step pairs the original signal with the calibrated curve
-  step_sec_mw_averages(integration_range = range(ps_cal$retention))
+  step_sec_mw_averages()
 
 prepped_cal <- prep(rec_cal)
 result_cal <- bake(prepped_cal, new_data = NULL)
 
 # View molecular weight results
 # New columns are added with mw_ prefix
+# The trace was made from Mw 50,000 and a dispersity of 1.02
 result_cal |>
   select(sample_id, mw_mn, mw_mw, mw_mz, mw_dispersity)
 ```
 
-> The example integrates only the portion within the standards’ retention range. Signal outside that range is excluded, so the results may not represent whole-sample averages. Conventional calibration assumes sample and standard hydrodynamic behavior are comparable; choose standards or another calibration approach appropriate to the sample and method.
+> `step_sec_integration_window()` limits the averages to the peak. Integrating the whole trace would add baseline noise, which mostly distorts Mn and Mz. The warning is about noise readings just below zero at the edges of the peak, which the averages step sets to zero. Conventional calibration assumes sample and standard hydrodynamic behavior are comparable; choose standards or another calibration approach appropriate to the sample and method.
 
 
 ## Available steps
