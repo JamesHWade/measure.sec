@@ -105,19 +105,33 @@ Other sec-detectors:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(uv_254, location = vars(elution_time), col_name = "uv_254") |>
-  step_measure_input_long(uv_280, location = vars(elution_time), col_name = "uv_280") |>
+# A peak with twice the absorbance at 254 nm
+time <- seq(8, 12, by = 0.05)
+peak <- exp(-(time - 10)^2 / (2 * 0.3^2))
+run <- data.frame(
+  sample_id = "A",
+  time = time,
+  uv_254 = 1.2 * peak,
+  uv_280 = 0.6 * peak
+)
+
+result <- recipe(uv_254 + uv_280 + time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(uv_254, location = vars(time), col_name = "dad_254") |>
+  step_measure_input_long(uv_280, location = vars(time), col_name = "dad_280") |>
   step_sec_dad(
-    measures = c("uv_254", "uv_280"),
+    measures = c("dad_254", "dad_280"),
     wavelengths = c(254, 280),
     extinction_coefs = c(`254` = 1.2, `280` = 1.0),
     reference_wavelength = 280
   ) |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL)
+
+names(result)
+#> [1] "sample_id"     "dad_254"       "dad_280"       "time"         
+#> [5] "uv_254"        "uv_280"        "uv_254_to_280"
 ```

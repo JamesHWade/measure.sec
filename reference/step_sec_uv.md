@@ -144,20 +144,40 @@ Other sec-detectors:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# Apply fixed extinction coefficient
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(uv_signal, location = vars(elution_time), col_name = "uv") |>
-  step_sec_uv(extinction_coef = 1.0, wavelength = 280) |>
-  prep()
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
 
-# Use sample-specific extinction coefficients
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(uv_signal, location = vars(elution_time), col_name = "uv") |>
-  step_sec_uv(extinction_column = "ext_coef") |>
-  prep()
-} # }
+rec <- recipe(
+  uv_signal + elution_time + extinction_coef ~ sample_id,
+  data = run
+) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    uv_signal,
+    location = vars(elution_time),
+    col_name = "uv"
+  )
+
+# One extinction coefficient for all samples
+rec |>
+  step_sec_uv(extinction_coef = 1.0, wavelength = 280) |>
+  prep() |>
+  bake(new_data = NULL)
+#> # A tibble: 1 × 4
+#>   sample_id extinction_coef          uv elution_time 
+#>   <chr>               <dbl>      <meas> <list>       
+#> 1 PS-100K               1.2 [2,001 × 2] <dbl [2,001]>
+
+# A coefficient for each sample, from a column
+rec |>
+  step_sec_uv(extinction_column = "extinction_coef") |>
+  prep() |>
+  bake(new_data = NULL)
+#> # A tibble: 1 × 4
+#>   sample_id extinction_coef          uv elution_time 
+#>   <chr>               <dbl>      <meas> <list>       
+#> 1 PS-100K               1.2 [2,001 × 2] <dbl [2,001]>
 ```

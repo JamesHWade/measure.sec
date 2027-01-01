@@ -203,25 +203,59 @@ Other sec-chromatography:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# Assuming x-axis is already calibrated to log10(MW)
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_wide(starts_with("signal_")) |>
-  step_sec_baseline() |>
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
+# Baseline, integration limits and a molecular weight for each reading
+calibrated <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline(measures = "ri") |>
+  step_sec_integration_window(measures = "ri") |>
+  step_sec_conventional_cal(standards = standards, extrapolation = "none")
+
+calibrated |>
   step_sec_mw_averages() |>
-  prep()
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(sample_id, dplyr::starts_with("mw_"))
+#> Warning: Standard at 12.58 has 14.4% MW deviation.
+#> ℹ Consider removing outlier standards or using a different fit type.
+#> Warning: Negative concentration values were clipped to zero for molecular-weight
+#> calculations.
+#> # A tibble: 1 × 6
+#>   sample_id  mw_mn   mw_mw   mw_mz  mw_mp mw_dispersity
+#>   <chr>      <dbl>   <dbl>   <dbl>  <dbl>         <dbl>
+#> 1 PS-100K   98508. 100539. 102610. 99543.          1.02
 
 # With standard uncertainties from the calibration fit and detector noise
-rec_with_unc <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_wide(starts_with("signal_")) |>
-  step_sec_baseline() |>
+calibrated |>
   step_sec_mw_averages(
     include_uncertainty = TRUE,
-    calibration_error = 0.02  # RMSE in log10(MW)
+    calibration_error = 0.02 # RMSE in log10(MW)
   ) |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(sample_id, dplyr::starts_with("mw_"))
+#> Warning: Standard at 12.58 has 14.4% MW deviation.
+#> ℹ Consider removing outlier standards or using a different fit type.
+#> Warning: Negative concentration values were clipped to zero for molecular-weight
+#> calculations.
+#> # A tibble: 1 × 10
+#>   sample_id  mw_mn   mw_mw   mw_mz  mw_mp mw_dispersity mw_mn_uncertainty
+#>   <chr>      <dbl>   <dbl>   <dbl>  <dbl>         <dbl>             <dbl>
+#> 1 PS-100K   98508. 100539. 102610. 99543.          1.02              1900
+#> # ℹ 3 more variables: mw_mw_uncertainty <dbl>, mw_mz_uncertainty <dbl>,
+#> #   mw_dispersity_uncertainty <dbl>
 ```

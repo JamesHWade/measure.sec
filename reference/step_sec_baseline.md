@@ -192,26 +192,49 @@ Other sec-chromatography:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# SEC baseline correction with default settings
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_wide(starts_with("signal_")) |>
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+
+rec <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  )
+
+# Default settings
+rec |>
   step_sec_baseline() |>
-  prep()
+  prep() |>
+  bake(new_data = NULL)
+#> # A tibble: 1 × 3
+#>   sample_id          ri elution_time 
+#>   <chr>          <meas> <list>       
+#> 1 PS-100K   [2,001 × 2] <dbl [2,001]>
 
-# Using median method for robustness to outliers
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_wide(starts_with("signal_")) |>
+# Medians, which outliers affect less
+rec |>
   step_sec_baseline(left_frac = 0.1, right_frac = 0.1, method = "median") |>
-  prep()
+  prep() |>
+  bake(new_data = NULL)
+#> # A tibble: 1 × 3
+#>   sample_id          ri elution_time 
+#>   <chr>          <meas> <list>       
+#> 1 PS-100K   [2,001 × 2] <dbl [2,001]>
 
-# Using RF baseline for complex baseline shapes
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_wide(starts_with("signal_")) |>
-  step_sec_baseline(method = "rf", rf_span = 0.5) |>
-  prep()
-} # }
+# Robust fitting, for a curved baseline
+if (requireNamespace("IDPmisc", quietly = TRUE)) {
+  rec |>
+    step_sec_baseline(method = "rf", rf_span = 0.5) |>
+    prep() |>
+    bake(new_data = NULL)
+}
+#> # A tibble: 1 × 3
+#>   sample_id          ri elution_time 
+#>   <chr>          <meas> <list>       
+#> 1 PS-100K   [2,001 × 2] <dbl [2,001]>
 ```

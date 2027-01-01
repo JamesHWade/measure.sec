@@ -110,13 +110,32 @@ Other sec-detectors:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(dls_corr, location = vars(lag_time), col_name = "dls") |>
+# The correlation function of particles that diffuse at 4e-11 m^2/s
+lag_time <- seq(1e-6, 1e-3, length.out = 50) # s
+q <- 4 * pi * 1.333 / 633e-9 * sin(pi / 4) # 1/m, at 90 degrees and 633 nm
+run <- data.frame(
+  sample_id = "A",
+  lag_time = lag_time,
+  dls_corr = 1 + 0.8 * exp(-2 * 4e-11 * q^2 * lag_time)
+)
+
+result <- recipe(dls_corr + lag_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    dls_corr,
+    location = vars(lag_time),
+    col_name = "dls"
+  ) |>
   step_sec_dls(measures = "dls", temperature = 25, viscosity = 0.89) |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL)
+
+# Diffusion coefficient in m^2/s and hydrodynamic radius in nm
+result$diffusion_coef[[1]]$value[1]
+#> [1] 4e-11
+result$rh[[1]]$value[1]
+#> [1] 6.134328
 ```

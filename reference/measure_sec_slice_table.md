@@ -105,28 +105,67 @@ Other sec-export:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
 # Process SEC data
-prepped <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri, location = vars(time), col_name = "ri") |>
-  step_sec_baseline() |>
+processed <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline(measures = "ri") |>
+  step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
   prep() |>
   bake(new_data = NULL)
+#> Warning: Standard at 12.58 has 14.4% MW deviation.
+#> ℹ Consider removing outlier standards or using a different fit type.
 
 # Extract slice table (long format)
-slices <- measure_sec_slice_table(prepped, measures = "ri")
+slices <- measure_sec_slice_table(
+  processed,
+  measures = "ri",
+  sample_id = "sample_id"
+)
+head(slices)
+#> # A tibble: 6 × 5
+#>   sample_id slice location measure     value
+#>   <chr>     <int>    <dbl> <chr>       <dbl>
+#> 1 PS-100K       1     5    ri      -0.000442
+#> 2 PS-100K       2     5.01 ri       0.000450
+#> 3 PS-100K       3     5.02 ri       0.000146
+#> 4 PS-100K       4     5.03 ri      -0.000342
+#> 5 PS-100K       5     5.04 ri       0.000220
+#> 6 PS-100K       6     5.05 ri      -0.000823
 
 # Extract slice table (wide format)
 slices_wide <- measure_sec_slice_table(
-  prepped,
+  processed,
   measures = c("ri", "mw"),
+  sample_id = "sample_id",
   pivot = TRUE
 )
+head(slices_wide)
+#> # A tibble: 6 × 5
+#>   sample_id slice location        ri    mw
+#>   <chr>     <int>    <dbl>     <dbl> <dbl>
+#> 1 PS-100K       1     5    -0.000442    NA
+#> 2 PS-100K       2     5.01  0.000450    NA
+#> 3 PS-100K       3     5.02  0.000146    NA
+#> 4 PS-100K       4     5.03 -0.000342    NA
+#> 5 PS-100K       5     5.04  0.000220    NA
+#> 6 PS-100K       6     5.05 -0.000823    NA
 
 # Export to CSV
-write.csv(slices, "sec_slices.csv", row.names = FALSE)
-} # }
+file <- tempfile(fileext = ".csv")
+write.csv(slices, file, row.names = FALSE)
 ```

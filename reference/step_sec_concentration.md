@@ -185,21 +185,36 @@ Other sec-detectors:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# Convert RI signal to concentration
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-  step_sec_baseline() |>
-  step_sec_ri(dn_dc = 0.185) |>
-  step_sec_concentration(
-    detector = "ri",
-    injection_volume = 100,        # uL
-    sample_concentration = 2.0,    # mg/mL
-    flow_rate = 1.0                # mL/min
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+
+result <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
   ) |>
-  prep()
-} # }
+  step_sec_baseline(measures = "ri") |>
+  step_sec_ri(measures = "ri", dn_dc = 0.185) |>
+  step_sec_concentration(
+    measures = "ri",
+    detector = "ri",
+    injection_volume = 100, # uL
+    sample_concentration = 2.0, # mg/mL
+    flow_rate = 1.0 # mL/min
+  ) |>
+  prep() |>
+  bake(new_data = NULL)
+#> Warning: Negative detector values were excluded during mass normalization.
+#> ℹ 1311 of 2001 signal points (65.5%) were set to zero.
+#> ℹ Column "ri": maximum negative share of absolute sampled signal area was 7.5%
+#>   in row 1.
+
+# The highest concentration in the peak, in mg/mL
+max(result$ri[[1]]$value)
+#> [1] 0.5661532
 ```

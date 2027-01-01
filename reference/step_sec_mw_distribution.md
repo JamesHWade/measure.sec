@@ -156,15 +156,46 @@ Other sec-chromatography:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# Generate differential MW distribution
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_wide(starts_with("signal_")) |>
-  step_sec_baseline() |>
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
+# Baseline, integration limits and a molecular weight for each reading
+calibrated <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline(measures = "ri") |>
+  step_sec_integration_window(measures = "ri") |>
+  step_sec_conventional_cal(standards = standards, extrapolation = "none")
+
+result <- calibrated |>
   step_sec_mw_distribution(type = "differential") |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL)
+#> Warning: Standard at 12.58 has 14.4% MW deviation.
+#> ℹ Consider removing outlier standards or using a different fit type.
+#> Warning: Negative concentration values were clipped to zero for molecular-weight
+#> calculations.
+
+# The location is now log10(MW)
+head(result$ri[[1]])
+#> # A measure_tbl: 6 x 2
+#>   location    value
+#>      <dbl>    <dbl>
+#> 1     4.67 0       
+#> 2     4.67 0.000420
+#> 3     4.68 0.00106 
+#> 4     4.69 0.000637
+#> 5     4.69 0       
+#> 6     4.70 0       
 ```

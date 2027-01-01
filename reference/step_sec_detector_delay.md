@@ -133,20 +133,49 @@ Other sec-chromatography:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# Correct UV and MALS signals relative to RI on a minute axis
-rec <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-  step_measure_input_long(uv_signal, location = vars(elution_time), col_name = "uv") |>
-  step_measure_input_long(mals_signal, location = vars(elution_time), col_name = "mals") |>
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+
+# The UV detector sees the sample 0.05 mL before the RI detector, and the MALS
+# detector 0.15 mL after it
+result <- recipe(
+  ri_signal + uv_signal + mals_signal + elution_time ~ sample_id,
+  data = run
+) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_measure_input_long(
+    uv_signal,
+    location = vars(elution_time),
+    col_name = "uv"
+  ) |>
+  step_measure_input_long(
+    mals_signal,
+    location = vars(elution_time),
+    col_name = "mals"
+  ) |>
   step_sec_detector_delay(
     reference = "ri",
     delay_volumes = c(uv = -0.05, mals = 0.15),
+    flow_rate = 1, # mL/min
     elution_units = "min"
   ) |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL)
+
+# The peaks now line up, apart from detector noise
+vapply(
+  result[c("ri", "uv", "mals")],
+  function(x) x[[1]]$location[which.max(x[[1]]$value)],
+  numeric(1)
+)
+#>    ri    uv  mals 
+#> 14.51 14.52 14.49 
 ```
