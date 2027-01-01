@@ -27,7 +27,8 @@ measure_sec_conformation(
 
 - mw_col:
 
-  Name of the absolute molecular-weight measure column (g/mol).
+  Name of the molecular-weight measure column, in g/mol. A log10 column
+  from a calibration step is converted.
 
 - rg_col:
 

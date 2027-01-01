@@ -21,7 +21,8 @@ step_sec_oligomer(
   role = NA,
   trained = FALSE,
   skip = FALSE,
-  id = recipes::rand_id("sec_oligomer")
+  id = recipes::rand_id("sec_oligomer"),
+  mw_scale = NULL
 )
 ```
 
@@ -68,9 +69,9 @@ step_sec_oligomer(
 
 - mw_column:
 
-  Optional name of a molecular weight measure column (from MALS or
-  LALS). If provided, uses MW for species assignment; otherwise uses
-  retention time patterns.
+  Optional name of a molecular weight measure column (from light
+  scattering or a calibration). If provided, uses MW for species
+  assignment; otherwise uses retention time patterns.
 
 - min_area_pct:
 
@@ -96,6 +97,12 @@ step_sec_oligomer(
 - id:
 
   Unique step identifier.
+
+- mw_scale:
+
+  Scale of `mw_column`: `"log10"` or `"absolute"` (g/mol). The default
+  `NULL` uses the scale recorded by the step that made the column. A
+  column without a record is read as g/mol.
 
 ## Value
 
@@ -250,8 +257,7 @@ rec |>
   step_sec_conventional_cal(
     standards = standards,
     fit_type = "linear",
-    extrapolation = "linear",
-    log_output = FALSE # g/mol, like monomer_mw
+    extrapolation = "linear"
   ) |>
   step_sec_oligomer(monomer_mw = 150000, mw_column = "mw") |>
   prep() |>

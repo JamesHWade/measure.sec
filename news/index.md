@@ -2,6 +2,23 @@
 
 ## measure.sec 0.0.0.9000
 
+- [`step_sec_oligomer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_oligomer.md)
+  and
+  [`measure_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/measure_sec_conformation.md)
+  now read log10 molecular weights, which is what
+  [`step_sec_conventional_cal()`](https://jameshwade.github.io/measure.sec/reference/step_sec_conventional_cal.md)
+  returns by default. They used to take them for g/mol without a
+  warning. A sample with 94% monomer was reported as 0% monomer and 100%
+  fragments, and a random coil as a rigid rod. If you already used
+  `log_output = FALSE` or a light scattering column, results do not
+  change
+  ([\#200](https://github.com/JamesHWade/measure.sec/issues/200)).
+
+  [`step_sec_oligomer()`](https://jameshwade.github.io/measure.sec/reference/step_sec_oligomer.md)
+  has a new argument, `mw_scale`, for columns that do not record their
+  scale. It stops with an error when such a column cannot be in g/mol,
+  or when it comes from an uncalibrated detector.
+
 - [`plot_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/plot_sec_conformation.md)
   can be printed when you give it a `compare_linear` reference. It used
   to stop with an error about a missing `source` column
