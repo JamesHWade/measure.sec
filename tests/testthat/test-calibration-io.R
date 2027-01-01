@@ -266,6 +266,113 @@ test_that("a YAML file written from a GAM by an earlier version is explained", {
   expect_error(load_sec_calibration(file), "does not hold the fitted curve")
 })
 
+test_that("settings in the call apply to a saved calibration", {
+  standards <- scattered_standards()
+  # Standards that cover only part of the run, so some readings are extrapolated
+  standards <- standards[standards$volume > 12 & standards$volume < 18, ]
+  original <- suppressWarnings(
+    prep_calibration(standards = standards, fit_type = "linear")
+  )
+  saved <- save_and_load(original, ".rds")
+  volume <- seq(10, 20, by = 0.1)
+  outside <- volume < min(standards$volume) | volume > max(standards$volume)
+  expected <- stats::predict(
+    stats::lm(log_mw ~ volume, data = standards),
+    data.frame(volume = volume)
+  )
+
+  # No warning either: nothing is extrapolated
+  expect_no_warning(
+    reused <- prep_calibration(
+      calibration = saved,
+      extrapolation = "none",
+      output_col = "molar_mass",
+      log_output = FALSE
+    )
+  )
+  result <- recipes::bake(reused, new_data = NULL)
+  expect_false("mw" %in% names(result))
+  value <- unname(result$molar_mass[[1]]$value)
+  expect_equal(is.na(value), outside)
+  expect_equal(log10(value[!outside]), unname(expected[!outside]))
+
+  # Saving again keeps the settings that were used
+  resaved <- save_and_load(reused, ".rds")
+  expect_equal(resaved$extrapolation, "none")
+  expect_equal(resaved$output_col, "molar_mass")
+  expect_false(resaved$log_output)
+})
+
+test_that("saved settings apply to arguments that are left out", {
+  saved <- save_and_load(
+    prep_calibration(
+      standards = scattered_standards(),
+      fit_type = "linear",
+      extrapolation = "none",
+      output_col = "molar_mass",
+      log_output = FALSE
+    ),
+    ".rds"
+  )
+  settings <- c("fit_type", "extrapolation", "output_col", "log_output")
+
+  reused <- prep_calibration(calibration = saved)
+  expect_equal(reused$steps[[1]][settings], saved[settings])
+
+  # Each one is decided on its own, even when the call repeats the default
+  reused <- prep_calibration(calibration = saved, extrapolation = "warn")
+  expect_equal(reused$steps[[1]]$extrapolation, "warn")
+  expect_equal(reused$steps[[1]]$output_col, "molar_mass")
+  expect_false(reused$steps[[1]]$log_output)
+})
+
+test_that("a fit type that disagrees with the saved calibration is an error", {
+  saved <- save_and_load(
+    prep_calibration(standards = scattered_standards(), fit_type = "linear"),
+    ".rds"
+  )
+
+  expect_error(
+    prep_calibration(calibration = saved, fit_type = "cubic"),
+    "does not match the saved calibration"
+  )
+  reused <- prep_calibration(calibration = saved, fit_type = "linear")
+  expect_equal(reused$steps[[1]]$fit_type, "linear")
+})
+
+test_that("standards that disagree with the saved calibration are an error", {
+  skip_if_not_installed("yaml")
+
+  standards <- scattered_standards()
+  # A value with more digits than a YAML file keeps
+  standards$volume[5] <- 15.0123456789
+  original <- prep_calibration(standards = standards, fit_type = "linear")
+
+  for (extension in c(".rds", ".yaml")) {
+    saved <- save_and_load(original, extension)
+    reuse <- function(standards) {
+      prep_calibration(calibration = saved, standards = standards)
+    }
+
+    # The same points in another order, with other column names and units
+    same <- data.frame(
+      retention = rev(standards$volume),
+      mw = 10^rev(standards$log_mw)
+    )
+    expect_no_error(reuse(standards))
+    expect_no_error(reuse(same))
+
+    moved <- standards
+    moved$volume[3] <- moved$volume[3] + 0.01
+    heavier <- standards
+    heavier$log_mw[3] <- heavier$log_mw[3] + 0.001
+    for (other in list(moved, heavier, standards[-3, ])) {
+      expect_error(reuse(other), "do not match the saved calibration")
+    }
+    expect_error(reuse("polystyrene"), "must be a data frame")
+  }
+})
+
 test_that("step_sec_conventional_cal accepts pre-loaded calibration", {
   skip_if_not_installed("measure")
 

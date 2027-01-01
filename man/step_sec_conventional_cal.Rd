@@ -32,9 +32,9 @@ If \code{NULL}, uses all measure columns.}
 Required unless \code{calibration} is provided.
 }}
 
-\item{calibration}{A pre-loaded calibration object from
-\code{\link[=load_sec_calibration]{load_sec_calibration()}}. When provided, skips fitting and uses the saved
-calibration directly. Takes precedence over \code{standards}.}
+\item{calibration}{A calibration object from \code{\link[=load_sec_calibration]{load_sec_calibration()}}. The
+step then uses the saved curve and fits nothing. See \emph{Reusing a saved
+calibration}.}
 
 \item{fit_type}{Type of fit for the calibration curve:
 \itemize{
@@ -101,6 +101,20 @@ hydrodynamic volumes at the same MW)
 The \code{tidy()} method returns calibration coefficients and R-squared values
 for assessing fit quality. R² > 0.999 is typical for good calibrations.
 }
+\section{Reusing a saved calibration}{
+
+With \code{calibration}, the curve, its range and its standards come from the saved
+calibration.
+
+\code{extrapolation}, \code{output_col} and \code{log_output} describe what to do with the new
+samples. A value in the call is used. Without one, the step uses the value that
+was saved.
+
+\code{fit_type} and \code{standards} describe the curve, which is not fitted again. Leave
+them out. The step stops with an error if either one disagrees with the saved
+calibration.
+}
+
 \examples{
 \dontrun{
 library(recipes)

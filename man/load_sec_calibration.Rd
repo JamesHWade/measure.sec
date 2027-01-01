@@ -22,7 +22,9 @@ without refitting.
 The loaded calibration can be used in two ways:
 \enumerate{
 \item \strong{Direct use}: Pass to \code{step_sec_conventional_cal(calibration = cal)}
-to skip fitting and use the pre-established calibration.
+to skip fitting and use the pre-established calibration. To treat the new
+samples differently, pass \code{extrapolation}, \code{output_col} or \code{log_output} too.
+Otherwise the saved values apply.
 \item \strong{Inspection}: Use \code{print()} or \code{summary()} to view calibration details.
 }
 }

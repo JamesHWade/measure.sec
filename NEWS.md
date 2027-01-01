@@ -80,6 +80,13 @@
   to sharpen it without limit. Prep saved recipes again before baking them
   (#144).
 
+* `step_sec_conventional_cal()` now uses the `extrapolation`, `output_col` and
+  `log_output` you pass with a saved `calibration`. It used to drop them without a
+  message and use the saved values, so a call with `extrapolation = "none"` could
+  still return extrapolated molecular weights. The saved values still apply to any
+  argument you leave out. A `fit_type` or `standards` that disagrees with the saved
+  calibration is now an error, because the saved curve is not fitted again (#187).
+
 * Calibration messages print R² where they used to print `R\u00b2` (#174).
 
 * `measure_branching_index()` counts branch points with the Zimm-Stockmayer
