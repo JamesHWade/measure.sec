@@ -20,7 +20,8 @@
 #' @param method Method for peak boundary detection when `monomer_start` or
 #'   `monomer_end` is `NULL`:
 #'   \itemize{
-#'     \item `"tallest"` (default): Uses the tallest peak as monomer
+#'     \item `"tallest"` (default): Uses the tallest peak as monomer. See
+#'       Details for where it puts the limits
 #'     \item `"manual"`: Requires explicit boundaries
 #'   }
 #' @param hmws_threshold Minimum fraction of monomer height to consider as
@@ -64,6 +65,17 @@
 #' where A represents integrated peak areas. Baseline noise keeps its sign, so it
 #' cancels instead of adding area. Dips that stand out from the noise count as
 #' zero. A chromatogram without any area gives `NA` with a warning.
+#'
+#' **Automatic monomer limits:**
+#' Going out from the top of the tallest peak, each limit is where the signal
+#' reaches the baseline, or the valley before the signal rises again. The baseline
+#' is 0.1% of the peak height, or the noise if that is higher.
+#'
+#' A species that only shows as a shoulder has no valley, so it counts as monomer.
+#' The step warns when the base of the peak is wider than one peak would be, which
+#' a shoulder or a slow tail can cause. It gives no warning when two species are so
+#' close that they look like one wide peak, or when the shoulder is close to the
+#' noise. Set `monomer_start` and `monomer_end` if you know where to divide them.
 #'
 #' **Regulatory Importance:**
 #' \itemize{
@@ -205,41 +217,107 @@ prep.step_sec_aggregates <- function(x, training, info = NULL, ...) {
   )
 }
 
-#' Find the tallest peak boundaries
+#' Find the limits of the tallest peak
+#'
+#' Going out from the top, a limit is where the signal reaches the baseline, or
+#' the valley before it rises again. Stopping at a fraction of the peak height
+#' would count the peak's own tails as aggregate and fragment.
+#'
+#' @return A list with `start`, `end`, and `hidden`, which says for each side
+#'   whether the base of the peak spreads as an unresolved species would make it.
 #' @noRd
-.find_main_peak <- function(location, value, threshold_frac = 0.05) {
-  # Find the maximum and define peak region
-  max_idx <- which.max(value)
-  max_val <- value[max_idx]
-  threshold <- threshold_frac * max_val
+.find_main_peak <- function(location, value) {
+  # Average over about half the width of the peak at half height.
+  local <- .sec_running_mean(value, floor(sum(value > max(value) / 2) / 4))
+  smooth <- local$mean
+  error <- .sec_effective_noise(value) / sqrt(stats::median(local$count))
+  apex <- which.max(smooth)
+  height <- smooth[apex]
+  baseline <- max(0.001 * height, error)
+  rise <- max(3 * error, 1e-4 * height)
 
-  n <- length(value)
-
-  # Find start of peak (going backwards from max)
-  start_idx <- max_idx
-  for (i in seq(max_idx, 1, -1)) {
-    if (value[i] < threshold) {
-      start_idx <- i
-      break
+  find_side <- function(outward) {
+    level <- smooth[outward]
+    stop <- which(level < baseline | level > cummin(level) + rise)[1]
+    if (is.na(stop)) {
+      stop <- length(level)
     }
-    if (i == 1) start_idx <- 1
+    flank <- seq_len(which.min(level[seq_len(stop)]))
+    list(
+      limit = location[outward[length(flank)]],
+      hidden = .sec_flank_spreads(
+        abs(location[outward[flank]] - location[apex]),
+        level[flank] / height,
+        error / height
+      )
+    )
   }
-
-  # Find end of peak (going forward from max)
-  end_idx <- max_idx
-  for (i in seq(max_idx, n)) {
-    if (value[i] < threshold) {
-      end_idx <- i
-      break
-    }
-    if (i == n) end_idx <- n
-  }
+  early <- find_side(seq(apex, 1))
+  late <- find_side(seq(apex, length(value)))
 
   list(
-    start = location[start_idx],
-    end = location[end_idx],
-    start_idx = start_idx,
-    end_idx = end_idx
+    start = early$limit,
+    end = late$limit,
+    hidden = c(early = early$hidden, late = late$hidden)
+  )
+}
+
+#' Does a peak flank spread out toward its base?
+#'
+#' On a log scale, the flank of a Gaussian peak gets steeper toward the base, and
+#' that of an exponential tail keeps its slope. A flank that gets flatter holds a
+#' second species or a slower tail.
+#' @param distance,level Distance from the top and fraction of its height.
+#' @noRd
+.sec_flank_spreads <- function(distance, level, error) {
+  marks <- c(0.5, 0.2, 0.05, 0.02, 0.005)
+  # Close to the noise, or to a valley, the slope says nothing about the peak.
+  marks <- marks[marks > 10 * error & marks > 3 * min(level)]
+  if (length(marks) < 3) {
+    return(FALSE)
+  }
+  reached <- vapply(
+    marks,
+    function(mark) {
+      i <- which(level < mark)[1]
+      step <- log(level[i - 1] / mark) / log(level[i - 1] / max(level[i], 1e-9))
+      distance[i - 1] + step * (distance[i] - distance[i - 1])
+    },
+    numeric(1)
+  )
+  width <- diff(reached) / -diff(log(marks))
+  any(width[-1] > 1.25 * width[-length(width)])
+}
+
+#' Use the given monomer limits, and find the ones that are missing
+#' @noRd
+.sec_monomer_limits <- function(location, value, start, end) {
+  if (!is.null(start) && !is.null(end)) {
+    return(list(start = start, end = end, hidden = FALSE))
+  }
+  peak <- .find_main_peak(location, value)
+  automatic <- c(is.null(start), is.null(end))
+  list(
+    start = start %||% peak$start,
+    end = end %||% peak$end,
+    hidden = any(peak$hidden & automatic)
+  )
+}
+
+#' Warn about main peaks that may hold another species
+#' @noRd
+.sec_warn_hidden_species <- function(rows) {
+  if (length(rows) == 0) {
+    return(invisible())
+  }
+  cli::cli_warn(
+    c(
+      "The main peak may hold an unresolved species in row{?s} {rows}.",
+      "i" = "Its base is wider than one peak would be, and there is no valley to
+        divide it at. All of it is counted as monomer.",
+      "i" = "To divide it, set {.arg monomer_start} or {.arg monomer_end}."
+    ),
+    class = "measure_sec_hidden_species"
   )
 }
 
@@ -280,7 +358,6 @@ bake.step_sec_aggregates <- function(object, new_data, ...) {
   measures <- object$measures
   monomer_start <- object$monomer_start
   monomer_end <- object$monomer_end
-  method <- object$method
   hmws_threshold <- object$hmws_threshold
   include_main_peak <- object$include_main_peak
   output_prefix <- object$output_prefix
@@ -294,6 +371,7 @@ bake.step_sec_aggregates <- function(object, new_data, ...) {
   main_end <- numeric(n_rows)
 
   no_area <- integer()
+  hidden <- integer()
 
   # Use first measure column for analysis
   measure_col <- measures[1]
@@ -308,17 +386,9 @@ bake.step_sec_aggregates <- function(object, new_data, ...) {
     location <- location[ascending]
     value <- .sec_integrable_signal(value[ascending])
 
-    # Determine peak boundaries
-    if (
-      method == "tallest" && (is.null(monomer_start) || is.null(monomer_end))
-    ) {
-      peak_info <- .find_main_peak(location, value, threshold_frac = 0.05)
-      m_start <- peak_info$start
-      m_end <- peak_info$end
-    } else {
-      m_start <- monomer_start
-      m_end <- monomer_end
-    }
+    limits <- .sec_monomer_limits(location, value, monomer_start, monomer_end)
+    m_start <- limits$start
+    m_end <- limits$end
 
     value <- .sec_drop_weak_early_signal(
       location,
@@ -341,7 +411,11 @@ bake.step_sec_aggregates <- function(object, new_data, ...) {
 
     main_start[i] <- m_start
     main_end[i] <- m_end
+    if (limits$hidden) {
+      hidden <- c(hidden, i)
+    }
   }
+  .sec_warn_hidden_species(hidden)
 
   # Add output columns
   if (length(no_area) > 0) {

@@ -70,14 +70,12 @@ shapes. Its y-axis stops at 8% of the main peak, because the other species are
 too small to see at full height. The normalized signal is not an estimate of
 species percentage.
 
-```{r chromatogram-comparison, fig.width = 7, fig.height = 4.5, fig.cap = "Synthetic UV 280 nm traces for the reference and heat-stressed samples, each divided by its own maximum signal. The y-axis stops at 8% of the main peak near 16 minutes. Dashed lines mark the limits used for the main peak below.", fig.alt = "Line chart of UV 280 nm signal normalized to each synthetic sample's own maximum, with the y-axis cut at 8 percent. Both traces run off the top at the main peak near 16 minutes. The mAb-Stressed-2 trace has clear smaller peaks near 12.4, 14.2 and 18.9 minutes. In mAb-Reference the same peaks are much smaller. Dashed vertical lines at 15.1 and 17.4 minutes stand on the baseline on either side of the main peak."}
-main_peak <- c(15.1, 17.4)
+```{r chromatogram-comparison, fig.width = 7, fig.height = 4.5, fig.cap = "Synthetic UV 280 nm traces for the reference and heat-stressed samples, each divided by its own maximum signal. The y-axis stops at 8% of the main peak near 16 minutes.", fig.alt = "Line chart of UV 280 nm signal normalized to each synthetic sample's own maximum, with the y-axis cut at 8 percent. Both traces run off the top at the main peak near 16 minutes. The mAb-Stressed-2 trace has clear smaller peaks near 12.4, 14.2 and 18.9 minutes. In mAb-Reference the same peaks are much smaller."}
 
 ggplot(
   chromatograms,
   aes(x = elution_time, y = relative_uv, colour = sample_id)
 ) +
-  geom_vline(xintercept = main_peak, linetype = "dashed", colour = "grey45") +
   geom_line(linewidth = 0.65) +
   coord_cartesian(xlim = c(10, 22), ylim = c(0, 0.08)) +
   scale_colour_manual(
@@ -94,13 +92,14 @@ ggplot(
 ## Area-based aggregate summary
 
 `step_sec_aggregates()` divides the baseline-corrected signal into HMW,
-main-peak, and LMW regions. This example supplies the limits of the main peak,
-read from the baseline on either side of it in the chart above.
+main-peak, and LMW regions. It starts and ends the main peak where the signal
+reaches the baseline, or at the valley before the next peak. To choose the limits
+yourself, set `monomer_start` and `monomer_end`. The limits used for each sample
+are in `purity_main_start` and `purity_main_end`.
 
-Without limits, the step starts and ends the main peak where the signal falls to
-5% of the peak's height. The tails beyond those points then count as HMW and LMW
-area. For a symmetric peak that is about 0.7% of the main peak on each side, which
-matters when the aggregates are only 1% of the sample.
+An aggregate that only shows as a shoulder on the main peak has no valley, so it
+counts as monomer. The step warns when the base of the main peak is wide enough to
+hold one.
 
 ```{r aggregates-workflow}
 rec_aggregates <- recipe(
@@ -116,9 +115,7 @@ rec_aggregates <- recipe(
   step_sec_baseline(measures = "uv") |>
   step_sec_aggregates(
     measures = "uv",
-    monomer_start = main_peak[1],
-    monomer_end = main_peak[2],
-    method = "manual"
+    method = "tallest"
   )
 
 result_aggregates <- prep(rec_aggregates) |>
@@ -163,8 +160,6 @@ rec_protein <- recipe(
   step_sec_protein(
     measures = "uv",
     type = "native",
-    monomer_start = main_peak[1],
-    monomer_end = main_peak[2],
     baseline_method = "linear",
     include_oligomer = FALSE
   )

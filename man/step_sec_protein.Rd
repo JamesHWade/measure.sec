@@ -40,7 +40,7 @@ analyzes all measure columns.}
 oligomer analysis if \code{include_oligomer = TRUE}.}
 
 \item{monomer_start}{Start of the monomer peak region (in location units).
-If \code{NULL}, automatically determined.}
+If \code{NULL}, automatically determined, as described in \code{\link[=step_sec_aggregates]{step_sec_aggregates()}}.}
 
 \item{monomer_end}{End of the monomer peak region. If \code{NULL}, automatically
 determined.}

@@ -1,5 +1,18 @@
 # measure.sec 0.0.0.9000
 
+* `step_sec_aggregates()` and `step_sec_protein()` no longer count the monomer's own
+  tails as aggregates and fragments when they choose its limits. They used to end
+  the monomer at 5% of its height, which added about 0.7 percentage points to each
+  side. A sample with 1.3% aggregates was reported as 2.0%. The limits are now at the
+  baseline, or at the valley before the next peak. Percentages will change wherever
+  you did not set both `monomer_start` and `monomer_end` (#186).
+
+  An aggregate that only shows as a shoulder has no valley, so it counts as monomer.
+  Both steps now warn when the main peak is wide enough at its base to hold one.
+
+  If you set only one of the two limits, it is now used. It used to be replaced by an
+  automatic limit without a message.
+
 * `sec_protein` and `sec_system_suitability` now match the values listed beside
   them. In `sec_protein` all species used to merge into one peak nearly 4 minutes
   wide. The HMW, dimer, monomer and fragment peaks are now separate, and their

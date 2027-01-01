@@ -274,9 +274,7 @@ test_that("sec_protein has the peak areas it lists", {
     step_sec_baseline(measures = "uv") |>
     step_sec_aggregates(
       measures = "uv",
-      monomer_start = 15.1,
-      monomer_end = 17.4,
-      method = "manual"
+      method = "tallest"
     ) |>
     recipes::prep() |>
     recipes::bake(new_data = NULL)

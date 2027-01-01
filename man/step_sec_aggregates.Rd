@@ -34,7 +34,8 @@ determined.}
 \item{method}{Method for peak boundary detection when \code{monomer_start} or
 \code{monomer_end} is \code{NULL}:
 \itemize{
-\item \code{"tallest"} (default): Uses the tallest peak as monomer
+\item \code{"tallest"} (default): Uses the tallest peak as monomer. See
+Details for where it puts the limits
 \item \code{"manual"}: Requires explicit boundaries
 }}
 
@@ -91,6 +92,17 @@ Includes fragments, clips, and degradation products.
 where A represents integrated peak areas. Baseline noise keeps its sign, so it
 cancels instead of adding area. Dips that stand out from the noise count as
 zero. A chromatogram without any area gives \code{NA} with a warning.
+
+\strong{Automatic monomer limits:}
+Going out from the top of the tallest peak, each limit is where the signal
+reaches the baseline, or the valley before the signal rises again. The baseline
+is 0.1\% of the peak height, or the noise if that is higher.
+
+A species that only shows as a shoulder has no valley, so it counts as monomer.
+The step warns when the base of the peak is wider than one peak would be, which
+a shoulder or a slow tail can cause. It gives no warning when two species are so
+close that they look like one wide peak, or when the shoulder is close to the
+noise. Set \code{monomer_start} and \code{monomer_end} if you know where to divide them.
 
 \strong{Regulatory Importance:}
 \itemize{

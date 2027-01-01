@@ -79,6 +79,23 @@ test_that("aggregate percentages stay near the truth as noise rises", {
   }
 })
 
+test_that("automatic limits stay near the truth as noise rises", {
+  signal <- noise_peak(0.02, 10) + noise_peak(0.98, 12)
+  for (sd in c(0, 0.001, 0.003, 0.01)) {
+    for (step in list(step_sec_aggregates, step_sec_protein)) {
+      data <- noise_rows(signal, sd)
+      result <- recipes::recipe(~., data = data) |>
+        recipes::update_role(sample_id, new_role = "id") |>
+        step(measures = "uv") |>
+        recipes::prep() |>
+        recipes::bake(new_data = NULL) |>
+        expect_no_warning(class = "measure_sec_hidden_species")
+      hmws <- result[[grep("hmws", names(result))]]
+      expect_lt(abs(mean(hmws) - 2), 0.3)
+    }
+  }
+})
+
 test_that("noise alone ahead of the monomer is not reported as aggregate", {
   result <- noise_bake(
     noise_rows(noise_peak(1, 12), 0.01),

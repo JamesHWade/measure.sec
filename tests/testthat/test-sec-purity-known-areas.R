@@ -59,6 +59,92 @@ test_that("aggregate percentages match the areas on each side", {
   )
 })
 
+test_that("automatic limits do not count the monomer's tails", {
+  skip_if_not_installed("recipes")
+  cases <- list(
+    alone = list(areas = c(0, 100, 0), centers = c(7, 10, 13)),
+    separate = list(areas = c(1.3, 98.5, 0.2), centers = c(8, 10, 13)),
+    # A valley at 0.2% of the monomer height divides these.
+    touching = list(areas = c(1, 98, 1), centers = c(9, 10, 11))
+  )
+  for (case in cases) {
+    data <- purity_data(case$areas, case$centers)
+    recipe <- recipes::recipe(~., data = data)
+    aggregates <- recipe |>
+      step_sec_aggregates(measures = "uv", hmws_threshold = 0) |>
+      purity_bake()
+    protein <- recipe |>
+      step_sec_protein(include_oligomer = FALSE, aggregate_threshold = 0) |>
+      purity_bake()
+    for (result in list(
+      c(
+        aggregates$purity_hmws,
+        aggregates$purity_monomer,
+        aggregates$purity_lmws
+      ),
+      c(
+        protein$protein_hmws_pct,
+        protein$protein_monomer_pct,
+        protein$protein_lmws_pct
+      )
+    )) {
+      expect_lt(max(abs(result - case$areas)), 0.2)
+    }
+  }
+})
+
+test_that("a limit that is given is used when the other is automatic", {
+  data <- purity_data(c(2, 93, 5), c(7, 10, 13))
+  recipe <- recipes::recipe(~., data = data)
+  result <- recipe |>
+    step_sec_aggregates(measures = "uv", monomer_end = 14) |>
+    purity_bake()
+  expect_identical(result$purity_main_end, 14)
+  expect_lt(abs(result$purity_monomer - 98), 0.1)
+
+  result <- recipe |>
+    step_sec_protein(monomer_start = 6, include_oligomer = FALSE) |>
+    purity_bake()
+  expect_identical(result$protein_main_start, 6)
+  expect_lt(abs(result$protein_monomer_pct - 95), 0.1)
+})
+
+test_that("an aggregate without a valley gives a warning", {
+  shoulder <- recipes::recipe(~., data = purity_data(c(2, 98), c(9.35, 10)))
+  steps <- list(
+    function(recipe, ...) step_sec_aggregates(recipe, measures = "uv", ...),
+    function(recipe, ...) {
+      step_sec_protein(recipe, include_oligomer = FALSE, ...)
+    }
+  )
+  for (step in steps) {
+    expect_warning(
+      purity_bake(step(shoulder)),
+      "unresolved species in row 1",
+      class = "measure_sec_hidden_species"
+    )
+    # The shoulder is on the early side, so this limit settles it.
+    expect_no_warning(purity_bake(step(shoulder, monomer_start = 9.5)))
+  }
+
+  # Neither an ordinary tail nor a separate peak is a hidden species.
+  rate <- 1 / 0.4
+  tail <- rate /
+    2 *
+    exp(rate / 2 * (20 + rate * 0.15^2 - 2 * purity_time)) *
+    2 *
+    pnorm((purity_time - 10 - rate * 0.15^2) / 0.15)
+  data <- purity_data(c(1.3, 98.5, 0.2), c(8, 10, 13))
+  tailing <- data
+  tailing$uv <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = purity_time, value = tail)
+  ))
+  for (step in steps) {
+    expect_no_warning(purity_bake(step(recipes::recipe(~., data = data))))
+    expect_no_warning(purity_bake(step(recipes::recipe(~., data = tailing))))
+  }
+})
+
 test_that("hmws_threshold treats weak early signal as baseline", {
   # Equal peak widths, so heights are in the same ratio as areas
   data <- purity_data(c(2, 98), c(7, 10))

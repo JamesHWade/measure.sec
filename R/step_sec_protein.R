@@ -20,7 +20,7 @@
 #' @param monomer_mw Expected monomer molecular weight in Da. Required for
 #'   oligomer analysis if `include_oligomer = TRUE`.
 #' @param monomer_start Start of the monomer peak region (in location units).
-#'   If `NULL`, automatically determined.
+#'   If `NULL`, automatically determined, as described in [step_sec_aggregates()].
 #' @param monomer_end End of the monomer peak region. If `NULL`, automatically
 #'   determined.
 #' @param extinction_coef Extinction coefficient for UV-based concentration.
@@ -344,6 +344,7 @@ bake.step_sec_protein <- function(object, new_data, ...) {
   }
 
   unidentified_rows <- integer()
+  hidden_rows <- integer()
 
   for (i in seq_len(n_rows)) {
     m <- new_data[[measure_col]][[i]]
@@ -381,6 +382,9 @@ bake.step_sec_protein <- function(object, new_data, ...) {
     lmws_pct[i] <- agg_result$lmws_pct
     main_start[i] <- agg_result$main_start
     main_end[i] <- agg_result$main_end
+    if (agg_result$hidden) {
+      hidden_rows <- c(hidden_rows, i)
+    }
 
     # 4. Oligomer analysis (if requested)
     if (include_oligomer) {
@@ -411,6 +415,8 @@ bake.step_sec_protein <- function(object, new_data, ...) {
       species_count[i] <- oligo_result$species_count
     }
   }
+
+  .sec_warn_hidden_species(hidden_rows)
 
   if (anyNA(monomer_pct)) {
     cli::cli_warn(
@@ -519,15 +525,9 @@ bake.step_sec_protein <- function(object, new_data, ...) {
   monomer_end,
   threshold
 ) {
-  # Find main peak if boundaries not specified
-  if (is.null(monomer_start) || is.null(monomer_end)) {
-    peak_info <- .find_main_peak(location, value, threshold_frac = 0.05)
-    m_start <- peak_info$start
-    m_end <- peak_info$end
-  } else {
-    m_start <- monomer_start
-    m_end <- monomer_end
-  }
+  limits <- .sec_monomer_limits(location, value, monomer_start, monomer_end)
+  m_start <- limits$start
+  m_end <- limits$end
 
   areas <- .sec_region_areas(location, value, m_start, m_end)
   total_area <- sum(areas)
@@ -539,7 +539,8 @@ bake.step_sec_protein <- function(object, new_data, ...) {
         monomer_pct = NA_real_,
         lmws_pct = NA_real_,
         main_start = NA_real_,
-        main_end = NA_real_
+        main_end = NA_real_,
+        hidden = FALSE
       )
     )
   }
@@ -563,7 +564,8 @@ bake.step_sec_protein <- function(object, new_data, ...) {
     monomer_pct = 100 * mono_area / total_area,
     lmws_pct = 100 * lmws_area / total_area,
     main_start = m_start,
-    main_end = m_end
+    main_end = m_end,
+    hidden = limits$hidden
   )
 }
 
