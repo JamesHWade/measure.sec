@@ -63,30 +63,49 @@ making it easy to:
 }
 }
 \examples{
-\dontrun{
 library(recipes)
 library(measure)
 
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
 # Process SEC data
-prepped <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri, location = vars(time), col_name = "ri") |>
-  step_sec_baseline() |>
+processed <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline(measures = "ri") |>
+  step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
   prep() |>
   bake(new_data = NULL)
 
 # Extract slice table (long format)
-slices <- measure_sec_slice_table(prepped, measures = "ri")
+slices <- measure_sec_slice_table(
+  processed,
+  measures = "ri",
+  sample_id = "sample_id"
+)
+head(slices)
 
 # Extract slice table (wide format)
 slices_wide <- measure_sec_slice_table(
-  prepped,
+  processed,
   measures = c("ri", "mw"),
+  sample_id = "sample_id",
   pivot = TRUE
 )
+head(slices_wide)
 
 # Export to CSV
-write.csv(slices, "sec_slices.csv", row.names = FALSE)
-}
+file <- tempfile(fileext = ".csv")
+write.csv(slices, file, row.names = FALSE)
 }
 \seealso{
 Other sec-export:

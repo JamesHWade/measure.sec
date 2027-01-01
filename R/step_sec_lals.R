@@ -69,17 +69,48 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(recipes)
 #' library(measure)
 #'
-#' rec <- recipe(~., data = sec_triple_detect) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-#'   step_measure_input_long(lals_signal, location = vars(elution_time), col_name = "lals") |>
-#'   step_sec_concentration(detector = "ri", injection_mass = 0.2, flow_rate = 1.0) |>
-#'   step_sec_lals(measures = "lals", concentration_col = "ri", dn_dc = 0.185) |>
-#'   prep()
-#' }
+#' # A protein of 66,430 g/mol, whose signal is K * c * M at every point
+#' time <- seq(8, 12, by = 0.05)
+#' conc <- 2 * exp(-(time - 10)^2 / (2 * 0.3^2)) # mg/mL
+#' dn_dc <- 0.185 # mL/g
+#' K <- 4 * pi^2 * 1.333^2 * dn_dc^2 / (6.022e23 * 670e-7^4) # mol cm^2/g^2
+#' run <- data.frame(
+#'   sample_id = "BSA",
+#'   time = time,
+#'   conc_mg_ml = conc,
+#'   lals_signal = K * conc / 1000 * 66430
+#' )
+#'
+#' result <- recipe(
+#'   conc_mg_ml + lals_signal + time ~ sample_id,
+#'   data = run
+#' ) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     conc_mg_ml,
+#'     location = vars(time),
+#'     col_name = "conc"
+#'   ) |>
+#'   step_measure_input_long(
+#'     lals_signal,
+#'     location = vars(time),
+#'     col_name = "lals"
+#'   ) |>
+#'   step_sec_lals(
+#'     measures = "lals",
+#'     concentration_col = "conc",
+#'     concentration_unit = "mg/mL",
+#'     dn_dc = dn_dc,
+#'     calibration_constant = 1
+#'   ) |>
+#'   prep() |>
+#'   bake(new_data = NULL)
+#'
+#' # Readings below 1% of the top signal have no molecular weight
+#' range(result$mw_lals[[1]]$value, na.rm = TRUE)
 step_sec_lals <- function(
   recipe,
   measures = NULL,

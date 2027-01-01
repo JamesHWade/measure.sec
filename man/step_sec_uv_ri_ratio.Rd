@@ -113,19 +113,34 @@ Both UV and RI signals should be baseline-corrected and properly aligned
 (using \code{step_sec_detector_delay()}) before calculating the ratio.
 }
 \examples{
-\dontrun{
 library(recipes)
 library(measure)
 
-# Calculate UV/RI ratio for copolymer
-rec <- recipe(~., data = sec_copolymer) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-  step_measure_input_long(uv_signal, location = vars(elution_time), col_name = "uv") |>
-  step_sec_detector_delay(reference = "ri", delay_volumes = c(uv = 0.05)) |>
-  step_sec_baseline() |>
+# One styrene-acrylate copolymer. Only styrene absorbs strongly at 254 nm
+run <- subset(sec_copolymer, sample_id == "Copoly-40S")
+
+result <- recipe(
+  ri_signal + uv_254_signal + elution_time ~ sample_id,
+  data = run
+) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_measure_input_long(
+    uv_254_signal,
+    location = vars(elution_time),
+    col_name = "uv"
+  ) |>
+  step_sec_baseline(measures = c("ri", "uv")) |>
   step_sec_uv_ri_ratio(uv_col = "uv", ri_col = "ri") |>
-  prep()
-}
+  prep() |>
+  bake(new_data = NULL)
+
+# The ratio is missing where the RI signal is too weak
+summary(result$uv_ri_ratio[[1]]$value)
 }
 \seealso{
 Other sec-composition:

@@ -76,17 +76,35 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(recipes)
 #' library(measure)
 #'
-#' # Generate differential MW distribution
-#' rec <- recipe(~., data = sec_triple_detect) |>
-#'   step_measure_input_wide(starts_with("signal_")) |>
-#'   step_sec_baseline() |>
+#' # One polystyrene sample
+#' run <- subset(sec_triple_detect, sample_id == "PS-100K")
+#' standards <- data.frame(
+#'   retention = sec_ps_standards$retention_time,
+#'   log_mw = sec_ps_standards$log_mp
+#' )
+#'
+#' # Baseline, integration limits and a molecular weight for each reading
+#' calibrated <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_sec_baseline(measures = "ri") |>
+#'   step_sec_integration_window(measures = "ri") |>
+#'   step_sec_conventional_cal(standards = standards, extrapolation = "none")
+#'
+#' result <- calibrated |>
 #'   step_sec_mw_distribution(type = "differential") |>
-#'   prep()
-#' }
+#'   prep() |>
+#'   bake(new_data = NULL)
+#'
+#' # The location is now log10(MW)
+#' head(result$ri[[1]])
 step_sec_mw_distribution <- function(
   recipe,
   measures = NULL,
