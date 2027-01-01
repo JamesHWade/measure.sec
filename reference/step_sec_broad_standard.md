@@ -46,7 +46,7 @@ step_sec_broad_standard(
     `elution_volume`): Elution position
 
   - `value` (or `signal`, `response`, `intensity`, `ri`, `uv`): Detector
-    response
+    response, with the baseline already corrected
 
 - known_mn:
 
@@ -89,7 +89,8 @@ step_sec_broad_standard(
 - integration_range:
 
   Optional numeric vector `c(min, max)` specifying the elution range to
-  use for the broad standard. If `NULL`, auto-detects peak region.
+  use for the broad standard. If `NULL` (the default), uses the whole
+  peak, down to the baseline noise. See **Range of the broad standard**.
 
 - extrapolation:
 
@@ -143,7 +144,9 @@ linear calibration relationship:
 
 The algorithm simultaneously optimizes coefficients C1 and C2 using
 Nelder-Mead optimization to minimize the squared relative errors between
-calculated and known Mn and Mw values.
+calculated and known Mn and Mw values. Both methods assume that
+molecular weight falls as elution volume rises, so C2 is always
+negative.
 
 Two averages can fix two coefficients. A quadratic curve has three, so
 many different curves would match Mn and Mw equally well, and this
@@ -162,6 +165,28 @@ The integral method uses the supplied cumulative distribution, while the
 Hamielec method matches Mn and Mw. Choose integral matching when a
 reference distribution is available and appropriate for the standard. It
 is the only method here that can fit a quadratic curve.
+
+**Range of the broad standard:**
+
+The known averages describe the whole polymer, so the range must hold
+all of it. If the tails are cut off, the fitted line tilts to make up
+for them, and the calculated Mn and Mw still match. By default the range
+is found as in
+[`step_sec_integration_window()`](https://jameshwade.github.io/measure.sec/reference/step_sec_integration_window.md).
+
+Correct the baseline of `broad_standard` first. Small offsets matter,
+because they add area where molecular weight is highest and lowest. In
+simulated standards with a dispersity of 2, an offset of 0.3% of the
+peak height put molecular weights near the ends of the peak off by 25%
+to 90%. Longer traces did worse. There is a warning when:
+
+- the baseline beside the peak is more than 0.15% of the peak height
+  from zero
+
+- the signal reaches the end of the trace
+
+- there is more than one peak. Set `integration_range` to leave out a
+  solvent or marker peak
 
 **When to Use Broad Standard Calibration:**
 
@@ -213,8 +238,8 @@ data(sec_triple_detect)
 
 # Create broad standard chromatogram data
 broad_std <- data.frame(
-  time = seq(10, 20, by = 0.1),
-  signal = dnorm(seq(10, 20, by = 0.1), mean = 15, sd = 1.5)
+  time = seq(8, 22, by = 0.1),
+  signal = dnorm(seq(8, 22, by = 0.1), mean = 15, sd = 1.5)
 )
 
 # Apply broad standard calibration

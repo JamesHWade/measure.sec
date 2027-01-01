@@ -118,7 +118,7 @@ save_sec_calibration(
     notes = "<method notes>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/RtmpE4r3nd/file29ce23ff7085.rds
+#> ✔ Saved cubic calibration to /tmp/Rtmpm7WO7U/file291b76fc6ffe.rds
 ```
 
 ### File formats
@@ -171,7 +171,7 @@ print(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2026-12-31 23:34:29
+#> Created: 2027-01-01 02:30:54
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata
@@ -239,7 +239,7 @@ summary(cal)
 #> 
 #> ── Metadata ──
 #> 
-#> Created: 2026-12-31 23:34:29
+#> Created: 2027-01-01 02:30:54
 #> measure.sec version: 0.0.0.9000
 #> 
 #> ── User Metadata
@@ -485,7 +485,7 @@ sessionInfo()
 #> [1] stats     graphics  grDevices utils     datasets  methods   base     
 #> 
 #> other attached packages:
-#> [1] ggplot2_4.0.5          measure.sec_0.0.0.9000 measure_0.0.1.9004    
+#> [1] ggplot2_4.0.5          measure.sec_0.0.0.9000 measure_0.0.1.9005    
 #> [4] recipes_1.4.0          dplyr_1.2.1           
 #> 
 #> loaded via a namespace (and not attached):

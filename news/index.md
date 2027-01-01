@@ -142,6 +142,30 @@
   curve was shifted by half a data point
   ([\#142](https://github.com/JamesHWade/measure.sec/issues/142)).
 
+- [`step_sec_broad_standard()`](https://jameshwade.github.io/measure.sec/reference/step_sec_broad_standard.md)
+  fits the whole peak of the standard by default. It used to leave out
+  the part below 5% of the peak height, although the known Mn and Mw
+  describe the whole polymer. The fitted line tilted to compensate. In a
+  simulated standard with a dispersity of 2.7, molecular weights were
+  21% high at one end and 14% low at the other, while the reported
+  errors stayed near zero. Calibrations without an `integration_range`
+  change, and their calibration range is wider. The baseline of the
+  standard now matters more, so there is a warning when it is not at
+  zero beside the peak, when the peak reaches the end of the trace or
+  when there is more than one peak
+  ([\#173](https://github.com/JamesHWade/measure.sec/issues/173)).
+
+- [`step_sec_broad_standard()`](https://jameshwade.github.io/measure.sec/reference/step_sec_broad_standard.md)
+  can no longer fit a line that rises with elution volume. A symmetric
+  standard gives the same Mn and Mw either way, so nothing showed the
+  error. With `method = "integral"`, development versions since
+  [\#164](https://github.com/JamesHWade/measure.sec/issues/164) reversed
+  the line for most standards with a dispersity below about 1.5.
+  Quadratic fits could also reverse before that. The `"hamielec"` fit no
+  longer stops early at a wrong line, which happened in a few simulated
+  standards
+  ([\#176](https://github.com/JamesHWade/measure.sec/issues/176)).
+
 - The Mark-Houwink constants and intrinsic viscosities of the bundled
   standards are in dL/g. The documentation said mL/g.
   [`plot_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/plot_sec_conformation.md)

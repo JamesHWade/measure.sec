@@ -102,7 +102,8 @@ If <code>NULL</code>, uses all measure columns.</p></dd>
 <dt id="arg-broad-standard">broad_standard<a class="anchor" aria-label="anchor" href="#arg-broad-standard"></a></dt>
 <dd><p>A data frame containing the broad standard chromatogram:</p><ul><li><p><code>location</code> (or <code>time</code>, <code>volume</code>, <code>retention</code>, <code>elution_time</code>,
 <code>elution_volume</code>): Elution position</p></li>
-<li><p><code>value</code> (or <code>signal</code>, <code>response</code>, <code>intensity</code>, <code>ri</code>, <code>uv</code>): Detector response</p></li>
+<li><p><code>value</code> (or <code>signal</code>, <code>response</code>, <code>intensity</code>, <code>ri</code>, <code>uv</code>): Detector
+response, with the baseline already corrected</p></li>
 </ul></dd>
 
 
@@ -137,8 +138,9 @@ certificate of analysis or determined by light scattering/viscometry.</p></dd>
 
 <dt id="arg-integration-range">integration_range<a class="anchor" aria-label="anchor" href="#arg-integration-range"></a></dt>
 <dd><p>Optional numeric vector <code>c(min, max)</code> specifying
-the elution range to use for the broad standard. If <code>NULL</code>, auto-detects
-peak region.</p></dd>
+the elution range to use for the broad standard. If <code>NULL</code> (the default),
+uses the whole peak, down to the baseline noise. See <strong>Range of the broad
+standard</strong>.</p></dd>
 
 
 <dt id="arg-extrapolation">extrapolation<a class="anchor" aria-label="anchor" href="#arg-extrapolation"></a></dt>
@@ -188,7 +190,8 @@ calibration relationship:</p>
 <p>$$\log_{10}(M) = C_1 + C_2 \cdot V$$</p>
 <p>The algorithm simultaneously optimizes coefficients C1 and C2 using
 Nelder-Mead optimization to minimize the squared relative errors between
-calculated and known Mn and Mw values.</p>
+calculated and known Mn and Mw values. Both methods assume that molecular
+weight falls as elution volume rises, so C2 is always negative.</p>
 <p>Two averages can fix two coefficients. A quadratic curve has three, so many
 different curves would match Mn and Mw equally well, and this combination is
 an error.</p>
@@ -203,7 +206,20 @@ cumulative distributions.</p>
 Hamielec method matches Mn and Mw. Choose integral matching when a reference
 distribution is available and appropriate for the standard. It is the only
 method here that can fit a quadratic curve.</p>
-<p><strong>When to Use Broad Standard Calibration:</strong></p><ul><li><p>QC labs running the same polymer type repeatedly</p></li>
+<p><strong>Range of the broad standard:</strong></p>
+<p>The known averages describe the whole polymer, so the range must hold all of
+it. If the tails are cut off, the fitted line tilts to make up for them, and
+the calculated Mn and Mw still match. By default the range is found as in
+<code><a href="step_sec_integration_window.html">step_sec_integration_window()</a></code>.</p>
+<p>Correct the baseline of <code>broad_standard</code> first. Small offsets matter, because
+they add area where molecular weight is highest and lowest. In simulated
+standards with a dispersity of 2, an offset of 0.3% of the peak height put
+molecular weights near the ends of the peak off by 25% to 90%. Longer traces
+did worse. There is a warning when:</p><ul><li><p>the baseline beside the peak is more than 0.15% of the peak height from zero</p></li>
+<li><p>the signal reaches the end of the trace</p></li>
+<li><p>there is more than one peak. Set <code>integration_range</code> to leave out a solvent
+or marker peak</p></li>
+</ul><p><strong>When to Use Broad Standard Calibration:</strong></p><ul><li><p>QC labs running the same polymer type repeatedly</p></li>
 <li><p>When narrow standards aren't available for your polymer</p></li>
 <li><p>When you have a well-characterized in-house reference material</p></li>
 <li><p>Produces molecular weights relative to the supplied reference standard</p></li>
@@ -243,8 +259,8 @@ Gel permeation chromatography.
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Create broad standard chromatogram data</span></span></span>
 <span class="r-in"><span><span class="va">broad_std</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
-<span class="r-in"><span>  time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>  signal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">dnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">10</span>, <span class="fl">20</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>, mean <span class="op">=</span> <span class="fl">15</span>, sd <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">22</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  signal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">dnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">22</span>, by <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span>, mean <span class="op">=</span> <span class="fl">15</span>, sd <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Apply broad standard calibration</span></span></span>
