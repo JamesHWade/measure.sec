@@ -37,6 +37,8 @@
   to sharpen it without limit. Prep saved recipes again before baking them
   (#144).
 
+* Calibration messages print R² where they used to print `R\u00b2` (#174).
+
 * `measure_branching_index()` counts branch points with the Zimm-Stockmayer
   relation. It used a linear shortcut that gave less than half the branch points
   at g = 0.7, and disagreed with `measure_branching_frequency()`. That function

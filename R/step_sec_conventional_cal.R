@@ -341,7 +341,7 @@ prep.step_sec_conventional_cal <- function(x, training, info = NULL, ...) {
     calibration_diagnostics <- cal$diagnostics
 
     cli::cli_alert_info(
-      "Using pre-loaded {.field {cal$fit_type}} calibration (R\\u00b2 = {round(cal$diagnostics$r_squared, 4)})"
+      "Using pre-loaded {.field {cal$fit_type}} calibration (R\u00b2 = {round(cal$diagnostics$r_squared, 4)})"
     )
 
     return(
@@ -504,8 +504,8 @@ prep.step_sec_conventional_cal <- function(x, training, info = NULL, ...) {
   if (r_squared < 0.99) {
     cli::cli_warn(
       c(
-        "Calibration fit quality is low (R\\u00b2 = {round(r_squared, 4)}).",
-        "i" = "Typical calibrations have R\\u00b2 > 0.999."
+        "Calibration fit quality is low (R\u00b2 = {round(r_squared, 4)}).",
+        "i" = "Typical calibrations have R\u00b2 > 0.999."
       )
     )
   }
