@@ -55,14 +55,70 @@ Other sec-calibration:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+library(recipes)
+library(measure)
+
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
+rec <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline()
+
+# Fit the calibration and save it
+file <- tempfile(fileext = ".rds")
+rec |>
+  step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+  prep() |>
+  save_sec_calibration(file)
+#> Warning: Standard at 12.58 has 14.4% MW deviation.
+#> ℹ Consider removing outlier standards or using a different fit type.
+#> ✔ Saved cubic calibration to /tmp/RtmpIVsDKJ/file219f3caa04e9.rds
+
 # Load a saved calibration
-cal <- load_sec_calibration("ps_calibration.rds")
+cal <- load_sec_calibration(file)
+#> ℹ Loaded cubic calibration (R² = 0.9995)
 print(cal)
+#> 
+#> ── SEC Calibration ─────────────────────────────────────────────────────────────
+#> Fit type: cubic (degree 3)
+#> Calibration range: 11.15 to 20.79
+#> Standards: 16
+#> 
+#> ── Fit Quality ──
+#> 
+#> R²: 0.999466
+#> RMSE (log MW): 0.0294
+#> Max % deviation: 14.43%
+#> 
+#> ── Settings ──
+#> 
+#> Extrapolation: none
+#> Output column: mw
+#> Log output: TRUE
+#> 
+#> ── Metadata ──
+#> 
+#> Created: 2027-01-01 14:38:53
+#> measure.sec version: 0.0.0.9000
 
 # Use in a recipe (no fitting needed)
-rec <- recipe(~., data = new_samples) |>
+rec |>
   step_sec_conventional_cal(calibration = cal) |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL)
+#> ℹ Using pre-loaded cubic calibration (R² = 0.9995)
+#> # A tibble: 1 × 4
+#>   sample_id          ri elution_time           mw
+#>   <chr>          <meas> <list>             <meas>
+#> 1 PS-100K   [2,001 × 2] <dbl [2,001]> [2,001 × 2]
 ```

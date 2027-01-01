@@ -112,14 +112,44 @@ Other sec-visualization:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# After SEC processing with calibration
-plot_sec_mwd(processed_data)
+library(recipes)
+library(measure)
+
+# Two polystyrene samples
+runs <- subset(sec_triple_detect, sample_id %in% c("PS-50K", "PS-100K"))
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
+# Baseline, integration limits and a molecular weight for each reading
+processed <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline(measures = "ri") |>
+  step_sec_integration_window(measures = "ri") |>
+  step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+  step_sec_mw_averages(measures = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
+#> Warning: Standard at 12.58 has 14.4% MW deviation.
+#> ℹ Consider removing outlier standards or using a different fit type.
+#> Warning: Negative concentration values were clipped to zero for molecular-weight
+#> calculations.
+#> Warning: Negative concentration values were clipped to zero for molecular-weight
+#> calculations.
+
+plot_sec_mwd(processed, sample_id = "sample_id")
+
 
 # Cumulative distribution
-plot_sec_mwd(processed_data, type = "cumulative")
+plot_sec_mwd(processed, sample_id = "sample_id", type = "cumulative")
+
 
 # Without MW average lines
-plot_sec_mwd(processed_data, show_averages = FALSE)
-} # }
+plot_sec_mwd(processed, sample_id = "sample_id", show_averages = FALSE)
 ```

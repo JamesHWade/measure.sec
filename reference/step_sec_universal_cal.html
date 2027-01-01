@@ -214,32 +214,65 @@ unless its intrinsic viscosity is measured</p></li>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/tidymodels/recipes" class="external-link">recipes</a></span><span class="op">)</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/tidymodels/recipes" class="external-link">recipes</a></span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jameshwade.github.io/measure/" class="external-link">measure</a></span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Apply universal calibration to convert PS calibration to PMMA</span></span></span>
-<span class="r-in"><span><span class="va">rec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="op">~</span><span class="va">.</span>, data <span class="op">=</span> <span class="va">pmma_data</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span><span class="va">ri</span>, location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">time</span><span class="op">)</span>, col_name <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
-<span class="r-in"><span>  <span class="fu">step_sec_universal_cal</span><span class="op">(</span></span></span>
-<span class="r-in"><span>    calibration <span class="op">=</span> <span class="va">ps_calibration</span>,</span></span>
-<span class="r-in"><span>    K_sample <span class="op">=</span> <span class="fl">0.000128</span>,      <span class="co"># PMMA</span></span></span>
-<span class="r-in"><span>    a_sample <span class="op">=</span> <span class="fl">0.690</span>,</span></span>
-<span class="r-in"><span>    K_standard <span class="op">=</span> <span class="fl">0.000114</span>,    <span class="co"># PS (default)</span></span></span>
-<span class="r-in"><span>    a_standard <span class="op">=</span> <span class="fl">0.716</span></span></span>
-<span class="r-in"><span>  <span class="op">)</span> <span class="op">|&gt;</span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># Polystyrene standards</span></span></span>
+<span class="r-in"><span><span class="va">standards</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  retention <span class="op">=</span> <span class="fl">10</span><span class="op">:</span><span class="fl">16</span>,</span></span>
+<span class="r-in"><span>  log_mw <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">7</span>, <span class="fl">4</span>, by <span class="op">=</span> <span class="op">-</span><span class="fl">0.5</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Use the measured intrinsic viscosity instead of K_sample and a_sample</span></span></span>
-<span class="r-in"><span><span class="va">rec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="op">~</span><span class="va">.</span>, data <span class="op">=</span> <span class="va">triple_detector_data</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span><span class="co"># PMMA elutes together with polystyrene of the same hydrodynamic volume</span></span></span>
+<span class="r-in"><span><span class="va">volume</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">12</span>, <span class="fl">15</span>, by <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">mw_ps</span> <span class="op">&lt;-</span> <span class="fl">10</span><span class="op">^</span><span class="op">(</span><span class="fl">12</span> <span class="op">-</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="va">volume</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">mw_pmma</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="fl">0.000114</span> <span class="op">*</span> <span class="va">mw_ps</span><span class="op">^</span><span class="fl">1.716</span> <span class="op">/</span> <span class="fl">0.000128</span><span class="op">)</span><span class="op">^</span><span class="op">(</span><span class="fl">1</span> <span class="op">/</span> <span class="fl">1.690</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">run</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  sample_id <span class="op">=</span> <span class="st">"PMMA"</span>,</span></span>
+<span class="r-in"><span>  volume <span class="op">=</span> <span class="va">volume</span>,</span></span>
+<span class="r-in"><span>  ri_signal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="op">(</span><span class="va">volume</span> <span class="op">-</span> <span class="fl">13.5</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fl">0.3</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  visc_dl_g <span class="op">=</span> <span class="fl">0.000128</span> <span class="op">*</span> <span class="va">mw_pmma</span><span class="op">^</span><span class="fl">0.690</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">rec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">ri_signal</span> <span class="op">+</span> <span class="va">visc_dl_g</span> <span class="op">+</span> <span class="va">volume</span> <span class="op">~</span> <span class="va">sample_id</span>, data <span class="op">=</span> <span class="va">run</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">sample_id</span>, new_role <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="va">ri_signal</span>,</span></span>
+<span class="r-in"><span>    location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">volume</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    col_name <span class="op">=</span> <span class="st">"ri"</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="va">visc_dl_g</span>,</span></span>
+<span class="r-in"><span>    location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">volume</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    col_name <span class="op">=</span> <span class="st">"intrinsic_visc"</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Convert the polystyrene calibration to PMMA</span></span></span>
+<span class="r-in"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="va">rec</span> <span class="op">|&gt;</span></span></span>
 <span class="r-in"><span>  <span class="fu">step_sec_universal_cal</span><span class="op">(</span></span></span>
 <span class="r-in"><span>    measures <span class="op">=</span> <span class="st">"ri"</span>,</span></span>
-<span class="r-in"><span>    calibration <span class="op">=</span> <span class="va">ps_calibration</span>,</span></span>
+<span class="r-in"><span>    calibration <span class="op">=</span> <span class="va">standards</span>,</span></span>
+<span class="r-in"><span>    K_sample <span class="op">=</span> <span class="fl">0.000128</span>, <span class="co"># PMMA</span></span></span>
+<span class="r-in"><span>    a_sample <span class="op">=</span> <span class="fl">0.690</span>,</span></span>
+<span class="r-in"><span>    K_standard <span class="op">=</span> <span class="fl">0.000114</span>, <span class="co"># PS (default)</span></span></span>
+<span class="r-in"><span>    a_standard <span class="op">=</span> <span class="fl">0.716</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">mw_universal</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">value</span>, <span class="va">mw_pmma</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Use the measured intrinsic viscosity instead of K_sample and a_sample</span></span></span>
+<span class="r-in"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="va">rec</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu">step_sec_universal_cal</span><span class="op">(</span></span></span>
+<span class="r-in"><span>    measures <span class="op">=</span> <span class="st">"ri"</span>,</span></span>
+<span class="r-in"><span>    calibration <span class="op">=</span> <span class="va">standards</span>,</span></span>
 <span class="r-in"><span>    intrinsic_visc_col <span class="op">=</span> <span class="st">"intrinsic_visc"</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span> <span class="op">|&gt;</span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/all.equal.html" class="external-link">all.equal</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">mw_universal</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">value</span>, <span class="va">mw_pmma</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

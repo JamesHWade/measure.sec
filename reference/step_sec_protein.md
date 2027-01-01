@@ -229,31 +229,66 @@ Other sec-protein:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
+# An antibody after heat stress: 94% monomer, 5% larger and 1% smaller species
+run <- subset(sec_protein, sample_id == "mAb-Stressed-1")
+
+rec <- recipe(uv_280_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    uv_280_signal,
+    location = vars(elution_time),
+    col_name = "uv"
+  )
+
 # Basic protein SEC workflow
-rec <- recipe(~., data = mab_data) |>
-  step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
-  step_sec_protein(monomer_mw = 150000) |>
-  prep()
+rec |>
+  step_sec_protein(monomer_mw = 150000, include_oligomer = FALSE) |>
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(dplyr::starts_with("protein_"))
+#> # A tibble: 1 × 5
+#>   protein_hmws_pct protein_monomer_pct protein_lmws_pct protein_main_start
+#>              <dbl>               <dbl>            <dbl>              <dbl>
+#> 1             4.93                94.1             1.00               15.2
+#> # ℹ 1 more variable: protein_main_end <dbl>
 
 # Native mAb analysis with oligomer detection
-rec <- recipe(~., data = mab_data) |>
-  step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
+result <- rec |>
   step_sec_protein(
     type = "native",
     monomer_mw = 150000,
     extinction_coef = 1.4,
     include_oligomer = TRUE
   ) |>
-  prep()
+  prep() |>
+  bake(new_data = NULL)
+#> Warning: Cannot tell dimer from trimer or larger species without molecular weight data.
+#> ℹ Peaks elute before the monomer in 1 row; dimer and trimer are NA there.
+#> ℹ Use `step_sec_oligomer()` with `mw_column` to identify them.
+result$protein_species_count
+#> [1] 4
 
 # Denaturing conditions (SDS-SEC)
-rec <- recipe(~., data = sds_sec_data) |>
-  step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
+rec |>
   step_sec_protein(type = "denaturing", monomer_mw = 150000) |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(dplyr::starts_with("protein_"))
+#> ℹ Running denaturing SEC analysis.
+#> • HMW species represent covalent aggregates (non-reducible).
+#> • Native oligomers are disrupted under these conditions.
+#> Warning: Cannot tell dimer from trimer or larger species without molecular weight data.
+#> ℹ Peaks elute before the monomer in 1 row; dimer and trimer are NA there.
+#> ℹ Use `step_sec_oligomer()` with `mw_column` to identify them.
+#> # A tibble: 1 × 11
+#>   protein_hmws_pct protein_monomer_pct protein_lmws_pct protein_main_start
+#>              <dbl>               <dbl>            <dbl>              <dbl>
+#> 1             4.93                94.1             1.00               15.2
+#> # ℹ 7 more variables: protein_main_end <dbl>, protein_monomer_oligo_pct <dbl>,
+#> #   protein_dimer_pct <dbl>, protein_trimer_pct <dbl>,
+#> #   protein_hmw_oligo_pct <dbl>, protein_lmw_oligo_pct <dbl>,
+#> #   protein_species_count <int>
 ```

@@ -152,32 +152,58 @@ Other sec-chromatography:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# Refine peaks with default 0.5% height fraction
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
+# A test run with two polystyrene peaks
+run <- subset(sec_system_suitability, run_id == "SST-Day0")
+
+rec <- recipe(ri_signal + elution_time ~ run_id, data = run) |>
+  update_role(run_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
   step_sec_baseline() |>
-  step_sec_peaks_detect() |>
-  step_sec_peaks_refine() |>
-  prep()
+  step_sec_peaks_detect(min_height = 0.01, loess_span = 0.05)
+
+# Refine peaks with default 0.5% height fraction
+result <- rec |>
+  step_sec_peaks_refine(measures_col = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
+#> ℹ No data points below x=0.05 for baseline estimation.
+#> ℹ Using percentile-based threshold for peak detection.
+result$.peaks[[1]]
+#> # A tibble: 2 × 8
+#>   peak_id location height left_base right_base  area original_left_base
+#>     <int>    <dbl>  <dbl>     <dbl>      <dbl> <dbl>              <dbl>
+#> 1       1     14.6 0.0886      14.4       14.8    NA               14.3
+#> 2       2     15.4 0.0898      15.2       15.6    NA               15.1
+#> # ℹ 1 more variable: original_right_base <dbl>
 
 # More aggressive trimming at 1%
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
-  step_sec_baseline() |>
-  step_sec_peaks_detect() |>
-  step_sec_peaks_refine(cutoff = 0.01) |>
-  prep()
+rec |>
+  step_sec_peaks_refine(cutoff = 0.01, measures_col = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
+#> ℹ No data points below x=0.05 for baseline estimation.
+#> ℹ Using percentile-based threshold for peak detection.
+#> # A tibble: 1 × 4
+#>   run_id            ri elution_time      .peaks
+#>   <chr>         <meas> <list>        <peks_lst>
+#> 1 SST-Day0 [2,001 × 2] <dbl [2,001]>    [2 × 8]
 
 # Looser boundaries at 0.1%
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
-  step_sec_baseline() |>
-  step_sec_peaks_detect() |>
-  step_sec_peaks_refine(cutoff = 0.001) |>
-  prep()
-} # }
+rec |>
+  step_sec_peaks_refine(cutoff = 0.001, measures_col = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
+#> ℹ No data points below x=0.05 for baseline estimation.
+#> ℹ Using percentile-based threshold for peak detection.
+#> # A tibble: 1 × 4
+#>   run_id            ri elution_time      .peaks
+#>   <chr>         <meas> <list>        <peks_lst>
+#> 1 SST-Day0 [2,001 × 2] <dbl [2,001]>    [2 × 8]
 ```

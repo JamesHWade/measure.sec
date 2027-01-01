@@ -193,23 +193,49 @@ Other sec-chromatography:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
+# A chromatogram whose peak has a standard deviation of 0.30 mL
+volume <- seq(8, 12, by = 0.02)
+run <- data.frame(
+  sample_id = "A",
+  volume = volume,
+  ri_signal = exp(-(volume - 10)^2 / (2 * 0.3^2))
+)
+
+rec <- recipe(ri_signal + volume ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(volume),
+    col_name = "ri"
+  )
+
 # Using a known sigma value
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(signal, location = vars(time), col_name = "ri") |>
-  step_sec_baseline() |>
-  step_sec_band_broadening(sigma = 0.05) |>
-  prep()
+result <- rec |>
+  step_sec_band_broadening(sigma = 0.1) |>
+  prep() |>
+  bake(new_data = NULL)
+
+# The peak is narrower: sqrt(0.30^2 - 0.10^2) is 0.28
+estimate_sigma(result$ri[[1]], method = "moments")$sigma
+#> [1] 0.2828427
 
 # Estimating sigma from a narrow standard
-narrow_std <- estimate_sigma(narrow_standard_peak)
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(signal, location = vars(time), col_name = "ri") |>
-  step_sec_baseline() |>
-  step_sec_band_broadening(sigma = narrow_std$sigma) |>
-  prep()
-} # }
+standard <- new_measure_tbl(
+  location = volume,
+  value = exp(-(volume - 10)^2 / (2 * 0.1^2))
+)
+rec |>
+  step_sec_band_broadening(calibration_peak = standard) |>
+  prep() |>
+  bake(new_data = NULL)
+#> ℹ Estimated spreading parameters from calibration peak:
+#> • sigma = 0.1
+#> • tau = NA
+#> # A tibble: 1 × 3
+#>   sample_id        ri volume     
+#>   <chr>        <meas> <list>     
+#> 1 A         [201 × 2] <dbl [201]>
 ```

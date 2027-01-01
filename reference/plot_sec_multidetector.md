@@ -94,19 +94,50 @@ Other sec-visualization:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
+library(recipes)
+library(measure)
+
+# Two polystyrene samples
+runs <- subset(sec_triple_detect, sample_id %in% c("PS-50K", "PS-100K"))
+
+processed <- recipe(
+  ri_signal + uv_signal + mals_signal + elution_time ~ sample_id,
+  data = runs
+) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_measure_input_long(
+    uv_signal,
+    location = vars(elution_time),
+    col_name = "uv"
+  ) |>
+  step_measure_input_long(
+    mals_signal,
+    location = vars(elution_time),
+    col_name = "mals"
+  ) |>
+  step_sec_baseline() |>
+  prep() |>
+  bake(new_data = NULL)
+
 # Multi-detector overlay for single sample
 plot_sec_multidetector(
-  processed_data,
+  processed,
   detectors = c("ri", "uv", "mals"),
-  samples = "PMMA-1"
+  sample_id = "sample_id",
+  samples = "PS-100K"
 )
+
 
 # Faceted by sample
 plot_sec_multidetector(
-  processed_data,
+  processed,
   detectors = c("ri", "uv"),
+  sample_id = "sample_id",
   facet = TRUE
 )
-} # }
 ```

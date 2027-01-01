@@ -192,29 +192,56 @@ Other sec-chromatography:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+
+rec <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline()
+
 # Auto-detect integration window
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
+result <- rec |>
   step_sec_integration_window() |>
-  prep()
+  prep() |>
+  bake(new_data = NULL)
+result$.integration_window[[1]]
+#> # A tibble: 1 × 2
+#>   start   end
+#>   <dbl> <dbl>
+#> 1  13.8  15.2
 
 # Explicit window bounds
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
-  step_sec_integration_window(start = 8.0, end = 18.0) |>
-  prep()
+result <- rec |>
+  step_sec_integration_window(start = 14, end = 17) |>
+  prep() |>
+  bake(new_data = NULL)
+#> ℹ Both `start` and `end` provided.
+#> ℹ `auto_detect` will be ignored.
+result$.integration_window[[1]]
+#> # A tibble: 1 × 2
+#>   start   end
+#>   <dbl> <dbl>
+#> 1    14    17
 
 # With calibration constraints
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
+result <- rec |>
   step_sec_integration_window(
-    calibration_range = c(9.0, 16.0),
+    calibration_range = c(14.5, 20),
     extend_beyond_cal = 0.5
   ) |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL)
+result$.integration_window[[1]]
+#> # A tibble: 1 × 2
+#>   start   end
+#>   <dbl> <dbl>
+#> 1  14.4  15.4
 ```

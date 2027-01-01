@@ -2,6 +2,11 @@
 
 ## measure.sec 0.0.0.9000
 
+- [`plot_sec_conformation()`](https://jameshwade.github.io/measure.sec/reference/plot_sec_conformation.md)
+  can be printed when you give it a `compare_linear` reference. It used
+  to stop with an error about a missing `source` column
+  ([\#201](https://github.com/JamesHWade/measure.sec/issues/201)).
+
 - Steps no longer replace a column of yours without a message. When the
   data already have a column with the name of a step’s output, the step
   now stops with an error. For example,

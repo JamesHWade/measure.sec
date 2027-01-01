@@ -120,46 +120,72 @@ Other sec-visualization:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
-library(ggplot2)
 
-# Process copolymer data with composition calculation
-processed <- recipe(~., data = sec_copolymer) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-  step_measure_input_long(uv_254_signal, location = vars(elution_time), col_name = "uv") |>
-  step_sec_baseline() |>
+# Two styrene-acrylate copolymers
+runs <- subset(sec_copolymer, sample_id %in% c("Copoly-40S", "Copoly-80S"))
+
+# The response of each component is the top signal of its homopolymer. This
+# works because every run here has the same top concentration
+ps <- subset(sec_copolymer, sample_id == "PS-Homo")
+pa <- subset(sec_copolymer, sample_id == "PA-Homo")
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
+processed <- recipe(
+  ri_signal + uv_254_signal + elution_time ~ sample_id,
+  data = runs
+) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_measure_input_long(
+    uv_254_signal,
+    location = vars(elution_time),
+    col_name = "uv"
+  ) |>
+  step_sec_baseline(measures = c("ri", "uv")) |>
   step_sec_composition(
     uv_col = "uv",
     ri_col = "ri",
-    component_a_uv = 1.0,
-    component_a_ri = 0.185,
-    component_b_uv = 0.01,
-    component_b_ri = 0.084,
-    output_col = "styrene_frac"
+    component_a_uv = max(ps$uv_254_signal),
+    component_a_ri = max(ps$ri_signal),
+    component_b_uv = max(pa$uv_254_signal),
+    component_b_ri = max(pa$ri_signal),
+    min_signal = 0.1,
+    output_col = "styrene"
   ) |>
-  step_sec_conventional_cal(standards = ps_standards) |>
+  step_sec_conventional_cal(
+    measures = "ri",
+    standards = standards,
+    extrapolation = "none"
+  ) |>
   prep() |>
   bake(new_data = NULL)
+#> Warning: Standard at 12.58 has 14.4% MW deviation.
+#> ℹ Consider removing outlier standards or using a different fit type.
 
 # Basic composition plot vs MW
-plot_sec_composition(
-  processed,
-  composition_col = "styrene_frac"
-)
+plot_sec_composition(processed, composition_col = "styrene")
+
 
 # Composition vs retention time with custom component names
 plot_sec_composition(
   processed,
-  composition_col = "styrene_frac",
+  composition_col = "styrene",
   x_axis = "retention",
   component_names = c(a = "Styrene", b = "Acrylate")
 )
 
+
 # Customize appearance
-plot_sec_composition(processed, composition_col = "styrene_frac") +
-  theme_bw() +
-  labs(title = "Styrene-Acrylate Copolymer Composition")
-} # }
+plot_sec_composition(processed, composition_col = "styrene") +
+  ggplot2::theme_bw() +
+  ggplot2::labs(title = "Styrene-Acrylate Copolymer Composition")
 ```

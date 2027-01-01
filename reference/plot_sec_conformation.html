@@ -154,19 +154,26 @@ The relationship <code>[eta] = K * M^a</code> where:</p><ul><li><p>K and a are M
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="co"># Rg-MW plot from MALS data</span></span></span>
-<span class="r-in"><span><span class="fu">plot_sec_conformation</span><span class="op">(</span><span class="va">processed_data</span>, type <span class="op">=</span> <span class="st">"rg_mw"</span><span class="op">)</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># One row per sample: linear, branched and star polymers</span></span></span>
+<span class="r-in"><span><span class="va">samples</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">sec_branched</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sample_id"</span>, <span class="st">"topology"</span>, <span class="st">"mw"</span>, <span class="st">"rg"</span>, <span class="st">"intrinsic_visc"</span><span class="op">)</span><span class="op">]</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Rg-MW plot, with a line for each topology</span></span></span>
+<span class="r-in"><span><span class="fu">plot_sec_conformation</span><span class="op">(</span><span class="va">samples</span>, type <span class="op">=</span> <span class="st">"rg_mw"</span>, sample_id <span class="op">=</span> <span class="st">"topology"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plot_sec_conformation-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Mark-Houwink plot</span></span></span>
-<span class="r-in"><span><span class="fu">plot_sec_conformation</span><span class="op">(</span><span class="va">processed_data</span>, type <span class="op">=</span> <span class="st">"eta_mw"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">plot_sec_conformation</span><span class="op">(</span><span class="va">samples</span>, type <span class="op">=</span> <span class="st">"eta_mw"</span>, sample_id <span class="op">=</span> <span class="st">"topology"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="plot_sec_conformation-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Compare branched to linear reference</span></span></span>
 <span class="r-in"><span><span class="fu">plot_sec_conformation</span><span class="op">(</span></span></span>
-<span class="r-in"><span>  <span class="va">branched_data</span>,</span></span>
-<span class="r-in"><span>  compare_linear <span class="op">=</span> <span class="va">linear_reference</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">samples</span>, <span class="va">topology</span> <span class="op">==</span> <span class="st">"branched"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>  sample_id <span class="op">=</span> <span class="st">"topology"</span>,</span></span>
+<span class="r-in"><span>  compare_linear <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">samples</span>, <span class="va">topology</span> <span class="op">==</span> <span class="st">"linear"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-plt img"><img src="plot_sec_conformation-3.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

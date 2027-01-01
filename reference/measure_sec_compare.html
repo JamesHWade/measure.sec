@@ -160,31 +160,104 @@ triple-detection data.</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/tidymodels/recipes" class="external-link">recipes</a></span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jameshwade.github.io/measure/" class="external-link">measure</a></span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">standards</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  retention <span class="op">=</span> <span class="va">sec_ps_standards</span><span class="op">$</span><span class="va">retention_time</span>,</span></span>
+<span class="r-in"><span>  log_mw <span class="op">=</span> <span class="va">sec_ps_standards</span><span class="op">$</span><span class="va">log_mp</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Process each batch the same way</span></span></span>
+<span class="r-in"><span><span class="va">process</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">id</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="va">run</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">sec_triple_detect</span>, <span class="va">sample_id</span> <span class="op">==</span> <span class="va">id</span><span class="op">)</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">ri_signal</span> <span class="op">+</span> <span class="va">elution_time</span> <span class="op">~</span> <span class="va">sample_id</span>, data <span class="op">=</span> <span class="va">run</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">sample_id</span>, new_role <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>      <span class="va">ri_signal</span>,</span></span>
+<span class="r-in"><span>      location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">elution_time</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>      col_name <span class="op">=</span> <span class="st">"ri"</span></span></span>
+<span class="r-in"><span>    <span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="step_sec_baseline.html">step_sec_baseline</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="step_sec_integration_window.html">step_sec_integration_window</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="step_sec_conventional_cal.html">step_sec_conventional_cal</a></span><span class="op">(</span>standards <span class="op">=</span> <span class="va">standards</span>, extrapolation <span class="op">=</span> <span class="st">"none"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="step_sec_mw_averages.html">step_sec_mw_averages</a></span><span class="op">(</span>measures <span class="op">=</span> <span class="st">"ri"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>    <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
+<span class="r-in"><span><span class="va">batch_1</span> <span class="op">&lt;-</span> <span class="fu">process</span><span class="op">(</span><span class="st">"PS-50K"</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Standard at 12.58 has 14.4% MW deviation.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Consider removing outlier standards or using a different fit type.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Negative concentration values were clipped to zero for molecular-weight</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> calculations.</span>
+<span class="r-in"><span><span class="va">batch_2</span> <span class="op">&lt;-</span> <span class="fu">process</span><span class="op">(</span><span class="st">"PS-100K"</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Standard at 12.58 has 14.4% MW deviation.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Consider removing outlier standards or using a different fit type.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Negative concentration values were clipped to zero for molecular-weight</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> calculations.</span>
+<span class="r-in"><span><span class="va">batch_3</span> <span class="op">&lt;-</span> <span class="fu">process</span><span class="op">(</span><span class="st">"PS-500K"</span><span class="op">)</span></span></span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Standard at 12.58 has 14.4% MW deviation.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span style="color: #00BBBB;">ℹ</span> Consider removing outlier standards or using a different fit type.</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> <span class="warning">Warning: </span>Negative concentration values were clipped to zero for molecular-weight</span>
+<span class="r-wrn co"><span class="r-pr">#&gt;</span> calculations.</span>
+<span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Compare three batches</span></span></span>
 <span class="r-in"><span><span class="va">comparison</span> <span class="op">&lt;-</span> <span class="fu">measure_sec_compare</span><span class="op">(</span></span></span>
-<span class="r-in"><span>  <span class="va">batch1_data</span>,</span></span>
-<span class="r-in"><span>  <span class="va">batch2_data</span>,</span></span>
-<span class="r-in"><span>  <span class="va">batch3_data</span>,</span></span>
+<span class="r-in"><span>  <span class="va">batch_1</span>,</span></span>
+<span class="r-in"><span>  <span class="va">batch_2</span>,</span></span>
+<span class="r-in"><span>  <span class="va">batch_3</span>,</span></span>
 <span class="r-in"><span>  samples <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Batch 1"</span>, <span class="st">"Batch 2"</span>, <span class="st">"Batch 3"</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># View summary table</span></span></span>
 <span class="r-in"><span><span class="va">comparison</span><span class="op">$</span><span class="va">summary</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 3 × 5</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   sample    mw_mn   mw_mw   mw_mz mw_dispersity</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> Batch 1  <span style="text-decoration: underline;">48</span>771.  <span style="text-decoration: underline;">50</span>260.  <span style="text-decoration: underline;">51</span>792.          1.03</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> Batch 2  <span style="text-decoration: underline;">98</span>508. <span style="text-decoration: underline;">100</span>539. <span style="text-decoration: underline;">102</span>610.          1.02</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span> Batch 3 <span style="text-decoration: underline;">492</span>492. <span style="text-decoration: underline;">502</span>537. <span style="text-decoration: underline;">512</span>794.          1.02</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># View differences from reference</span></span></span>
 <span class="r-in"><span><span class="va">comparison</span><span class="op">$</span><span class="va">differences</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 3 × 9</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   sample  mw_mn_diff mw_mn_pct mw_mw_diff mw_mw_pct mw_mz_diff mw_mz_pct</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> Batch 1         0         0          0         0          0        0  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> Batch 2     <span style="text-decoration: underline;">49</span>737.      102      <span style="text-decoration: underline;">50</span>279       100      <span style="text-decoration: underline;">50</span>818.      98.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">3</span> Batch 3    <span style="text-decoration: underline;">443</span>721.      910.    <span style="text-decoration: underline;">452</span>277.      900.    <span style="text-decoration: underline;">461</span>003.     890. </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 2 more variables: mw_dispersity_diff &lt;dbl&gt;, mw_dispersity_pct &lt;dbl&gt;</span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Display overlay plot</span></span></span>
 <span class="r-in"><span><span class="va">comparison</span><span class="op">$</span><span class="va">plot</span></span></span>
+<span class="r-plt img"><img src="measure_sec_compare-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Compare only MW averages without plot</span></span></span>
-<span class="r-in"><span><span class="va">comparison</span> <span class="op">&lt;-</span> <span class="fu">measure_sec_compare</span><span class="op">(</span></span></span>
-<span class="r-in"><span>  <span class="va">sample_a</span>, <span class="va">sample_b</span>,</span></span>
+<span class="r-in"><span><span class="fu">measure_sec_compare</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">batch_1</span>,</span></span>
+<span class="r-in"><span>  <span class="va">batch_2</span>,</span></span>
 <span class="r-in"><span>  metrics <span class="op">=</span> <span class="st">"mw_averages"</span>,</span></span>
 <span class="r-in"><span>  plot <span class="op">=</span> <span class="cn">FALSE</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> SEC Multi-Sample Comparison</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> ============================================================ </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Samples: 2 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Reference: batch_1 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Summary:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 2 × 5</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   sample   mw_mn   mw_mw   mw_mz mw_dispersity</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>    <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>         <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> batch_1 <span style="text-decoration: underline;">48</span>771.  <span style="text-decoration: underline;">50</span>260.  <span style="text-decoration: underline;">51</span>792.          1.03</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> batch_2 <span style="text-decoration: underline;">98</span>508. <span style="text-decoration: underline;">100</span>539. <span style="text-decoration: underline;">102</span>610.          1.02</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> Differences from reference:</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># A tibble: 2 × 9</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   sample  mw_mn_diff mw_mn_pct mw_mw_diff mw_mw_pct mw_mz_diff mw_mz_pct</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   <span style="color: #949494; font-style: italic;">&lt;chr&gt;</span>        <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>      <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span>     <span style="color: #949494; font-style: italic;">&lt;dbl&gt;</span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">1</span> batch_1         0          0          0         0         0        0  </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #BCBCBC;">2</span> batch_2     <span style="text-decoration: underline;">49</span>737.       102      <span style="text-decoration: underline;">50</span>279       100     <span style="text-decoration: underline;">50</span>818.      98.1</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> <span style="color: #949494;"># ℹ 2 more variables: mw_dispersity_diff &lt;dbl&gt;, mw_dispersity_pct &lt;dbl&gt;</span></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

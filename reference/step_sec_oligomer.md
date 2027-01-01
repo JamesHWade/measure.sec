@@ -208,22 +208,57 @@ Other sec-protein:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# Analyze IgG oligomers (monomer MW ~150 kDa)
-rec <- recipe(~., data = igg_data) |>
-  step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
-  step_sec_baseline() |>
-  step_sec_oligomer(monomer_mw = 150000) |>
-  prep()
+# An antibody after heat stress: 94% monomer, 5% larger and 1% smaller species
+run <- subset(sec_protein, sample_id == "mAb-Stressed-1")
 
-# With MALS-derived MW for accurate assignment
-rec <- recipe(~., data = igg_mals_data) |>
-  step_measure_input_long(uv280, location = vars(time), col_name = "uv") |>
-  step_sec_mals() |>
-  step_sec_oligomer(monomer_mw = 150000, mw_column = "mw_mals") |>
-  prep()
-} # }
+rec <- recipe(uv_280_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    uv_280_signal,
+    location = vars(elution_time),
+    col_name = "uv"
+  ) |>
+  step_sec_baseline()
+
+# Without molecular weights, the species that elute before the monomer cannot
+# be told apart
+rec |>
+  step_sec_oligomer(monomer_mw = 150000) |>
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(dplyr::starts_with("oligo_"))
+#> Warning: No MW column available; using retention time patterns for species assignment.
+#> ℹ Largest peak assumed to be monomer.
+#> ℹ Earlier-eluting peaks assigned as HMW, later as LMW.
+#> ℹ For accurate assignment, provide `mw_column` from MALS/LALS.
+#> # A tibble: 1 × 6
+#>   oligo_monomer_pct oligo_dimer_pct oligo_trimer_pct oligo_hmw_pct oligo_lmw_pct
+#>               <dbl>           <dbl>            <dbl>         <dbl>         <dbl>
+#> 1              94.1              NA               NA          4.95         0.968
+#> # ℹ 1 more variable: oligo_species_count <int>
+
+# With molecular weights. They come from a calibration here, and can also come
+# from light scattering
+standards <- data.frame(
+  retention = c(12.4, 14.2, 16.0, 18.9),
+  log_mw = log10(c(600000, 300000, 150000, 50000))
+)
+rec |>
+  step_sec_conventional_cal(
+    standards = standards,
+    fit_type = "linear",
+    extrapolation = "linear",
+    log_output = FALSE # g/mol, like monomer_mw
+  ) |>
+  step_sec_oligomer(monomer_mw = 150000, mw_column = "mw") |>
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(dplyr::starts_with("oligo_") & dplyr::ends_with("_pct"))
+#> # A tibble: 1 × 5
+#>   oligo_monomer_pct oligo_dimer_pct oligo_trimer_pct oligo_hmw_pct oligo_lmw_pct
+#>               <dbl>           <dbl>            <dbl>         <dbl>         <dbl>
+#> 1              94.1            3.48                0          1.46         0.968
 ```

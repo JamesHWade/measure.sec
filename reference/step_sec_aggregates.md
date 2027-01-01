@@ -171,25 +171,40 @@ Other sec-protein:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# Analyze mAb aggregate content
-rec <- recipe(~., data = mab_data) |>
-  step_measure_input_long(uv280, location = vars(elution_time), col_name = "uv") |>
-  step_sec_baseline() |>
-  step_sec_aggregates(
-    monomer_start = 8.5,
-    monomer_end = 10.5
+# An antibody after heat stress: 94% monomer, 5% larger and 1% smaller species
+run <- subset(sec_protein, sample_id == "mAb-Stressed-1")
+
+rec <- recipe(uv_280_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    uv_280_signal,
+    location = vars(elution_time),
+    col_name = "uv"
   ) |>
-  prep()
+  step_sec_baseline()
+
+# Known limits of the monomer peak
+rec |>
+  step_sec_aggregates(monomer_start = 15.1, monomer_end = 17.4) |>
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(dplyr::starts_with("purity_"))
+#> # A tibble: 1 × 5
+#>   purity_hmws purity_monomer purity_lmws purity_main_start purity_main_end
+#>         <dbl>          <dbl>       <dbl>             <dbl>           <dbl>
+#> 1        4.99           94.1       0.958              15.1            17.4
 
 # Automatic peak detection
-rec <- recipe(~., data = mab_data) |>
-  step_measure_input_long(uv280, location = vars(elution_time), col_name = "uv") |>
-  step_sec_baseline() |>
+rec |>
   step_sec_aggregates(method = "tallest") |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL) |>
+  dplyr::select(dplyr::starts_with("purity_"))
+#> # A tibble: 1 × 5
+#>   purity_hmws purity_monomer purity_lmws purity_main_start purity_main_end
+#>         <dbl>          <dbl>       <dbl>             <dbl>           <dbl>
+#> 1        4.99           94.0       0.962              15.2            16.8
 ```

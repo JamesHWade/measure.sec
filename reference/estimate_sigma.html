@@ -121,15 +121,42 @@ Accounts for asymmetry but sensitive to baseline.</p></li>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="co"># From a measure_tbl</span></span></span>
-<span class="r-in"><span><span class="va">sigma_result</span> <span class="op">&lt;-</span> <span class="fu">estimate_sigma</span><span class="op">(</span><span class="va">narrow_standard_peak</span><span class="op">)</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/tidymodels/recipes" class="external-link">recipes</a></span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jameshwade.github.io/measure/" class="external-link">measure</a></span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># A narrow standard whose peak has a standard deviation of 0.10 mL</span></span></span>
+<span class="r-in"><span><span class="va">volume</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">8</span>, <span class="fl">12</span>, by <span class="op">=</span> <span class="fl">0.02</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">standard</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://jameshwade.github.io/measure/reference/new_measure_tbl.html" class="external-link">new_measure_tbl</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  location <span class="op">=</span> <span class="va">volume</span>,</span></span>
+<span class="r-in"><span>  value <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="op">(</span><span class="va">volume</span> <span class="op">-</span> <span class="fl">10</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fl">0.1</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">sigma_result</span> <span class="op">&lt;-</span> <span class="fu">estimate_sigma</span><span class="op">(</span><span class="va">standard</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">sigma_result</span><span class="op">$</span><span class="va">sigma</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.1</span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Use in band broadening correction</span></span></span>
-<span class="r-in"><span><span class="va">rec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="op">~</span><span class="va">.</span>, data <span class="op">=</span> <span class="va">sec_data</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
-<span class="r-in"><span>  <span class="fu"><a href="step_sec_band_broadening.html">step_sec_band_broadening</a></span><span class="op">(</span>sigma <span class="op">=</span> <span class="va">sigma_result</span><span class="op">$</span><span class="va">sigma</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+<span class="r-in"><span><span class="co"># A chromatogram whose peak has a standard deviation of 0.30 mL</span></span></span>
+<span class="r-in"><span><span class="va">run</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>  sample_id <span class="op">=</span> <span class="st">"A"</span>,</span></span>
+<span class="r-in"><span>  volume <span class="op">=</span> <span class="va">volume</span>,</span></span>
+<span class="r-in"><span>  ri_signal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="op">(</span><span class="va">volume</span> <span class="op">-</span> <span class="fl">10</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="op">(</span><span class="fl">2</span> <span class="op">*</span> <span class="fl">0.3</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://recipes.tidymodels.org/reference/recipe.html" class="external-link">recipe</a></span><span class="op">(</span><span class="va">ri_signal</span> <span class="op">+</span> <span class="va">volume</span> <span class="op">~</span> <span class="va">sample_id</span>, data <span class="op">=</span> <span class="va">run</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/roles.html" class="external-link">update_role</a></span><span class="op">(</span><span class="va">sample_id</span>, new_role <span class="op">=</span> <span class="st">"id"</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://jameshwade.github.io/measure/reference/step_measure_input_long.html" class="external-link">step_measure_input_long</a></span><span class="op">(</span></span></span>
+<span class="r-in"><span>    <span class="va">ri_signal</span>,</span></span>
+<span class="r-in"><span>    location <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/vars.html" class="external-link">vars</a></span><span class="op">(</span><span class="va">volume</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>    col_name <span class="op">=</span> <span class="st">"ri"</span></span></span>
+<span class="r-in"><span>  <span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="step_sec_band_broadening.html">step_sec_band_broadening</a></span><span class="op">(</span>sigma <span class="op">=</span> <span class="va">sigma_result</span><span class="op">$</span><span class="va">sigma</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/prep.html" class="external-link">prep</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span></span></span>
+<span class="r-in"><span>  <span class="fu"><a href="https://recipes.tidymodels.org/reference/bake.html" class="external-link">bake</a></span><span class="op">(</span>new_data <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># The peak is narrower: sqrt(0.30^2 - 0.10^2) is 0.28</span></span></span>
+<span class="r-in"><span><span class="fu">estimate_sigma</span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">ri</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span>, method <span class="op">=</span> <span class="st">"moments"</span><span class="op">)</span><span class="op">$</span><span class="va">sigma</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.2828427</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

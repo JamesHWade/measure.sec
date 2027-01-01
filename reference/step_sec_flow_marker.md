@@ -123,25 +123,43 @@ mistaken for the marker.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
-# Apply flow marker correction with known range
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri, location = vars(elution_volume)) |>
-  step_sec_baseline() |>
+# The same sample in two runs. The marker elutes at 18.5 mL, and everything is
+# 0.1 mL late in the second run
+volume <- seq(8, 20, by = 0.02)
+signal <- function(shift) {
+  exp(-(volume - 13 - shift)^2 / (2 * 0.5^2)) +
+    0.3 * exp(-(volume - 18.5 - shift)^2 / (2 * 0.08^2))
+}
+runs <- data.frame(
+  sample_id = rep(c("run 1", "run 2"), each = length(volume)),
+  volume = rep(volume, 2),
+  ri_signal = c(signal(0), signal(0.1))
+)
+
+result <- recipe(ri_signal + volume ~ sample_id, data = runs) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(volume),
+    col_name = "ri"
+  ) |>
   step_sec_flow_marker(
-    marker_range = c(18, 20),
+    marker_range = c(18, 19),
     target_volume = 18.5
   ) |>
-  step_sec_conventional_cal(standards = ps_standards) |>
-  prep()
+  prep() |>
+  bake(new_data = NULL)
 
-# Auto-detect flow marker with default target (first value of range)
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri, location = vars(elution_volume)) |>
-  step_sec_flow_marker(marker_range = c(18, 20)) |>
-  prep()
-} # }
+# The correction in mL, and the position of the polymer peak after it
+result$flow_marker_correction
+#> [1] 0.0 0.1
+vapply(
+  result$ri,
+  function(x) x$location[which.max(x$value)],
+  numeric(1)
+)
+#> [1] 13 13
 ```

@@ -174,29 +174,60 @@ Other sec-chromatography:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
+# A test run with two polystyrene peaks
+run <- subset(sec_system_suitability, run_id == "SST-Day0")
+
+rec <- recipe(ri_signal + elution_time ~ run_id, data = run) |>
+  update_role(run_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline() |>
+  step_sec_peaks_detect(min_height = 0.01, loess_span = 0.05)
+
 # SEC peak deconvolution with EMG model (default)
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
-  step_sec_peaks_detect() |>
-  step_sec_peaks_deconvolve() |>
-  prep()
+result <- rec |>
+  step_sec_peaks_deconvolve(measures_col = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
+#> ℹ No data points below x=0.05 for baseline estimation.
+#> ℹ Using percentile-based threshold for peak detection.
+result$.peaks[[1]]
+#> # A tibble: 2 × 15
+#>   peak_id location height left_base right_base   area detected_left_base
+#>     <int>    <dbl>  <dbl>     <dbl>      <dbl>  <dbl>              <dbl>
+#> 1       1     14.6  0.185      14.3       14.9 0.0319               14.3
+#> 2       2     15.4  0.185      15.1       15.7 0.0337               15.1
+#> # ℹ 8 more variables: detected_right_base <dbl>, fit_model <list>,
+#> #   fit_params <list>, area_basis <chr>, fit_r_squared <dbl>,
+#> #   fit_quality <chr>, purity <dbl>, overlap_degree <dbl>
 
 # Use Gaussian model for symmetric peaks
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
-  step_sec_peaks_detect() |>
-  step_sec_peaks_deconvolve(model = "gaussian") |>
-  prep()
+rec |>
+  step_sec_peaks_deconvolve(model = "gaussian", measures_col = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
+#> ℹ No data points below x=0.05 for baseline estimation.
+#> ℹ Using percentile-based threshold for peak detection.
+#> # A tibble: 1 × 4
+#>   run_id            ri elution_time      .peaks
+#>   <chr>         <meas> <list>        <peks_lst>
+#> 1 SST-Day0 [2,001 × 2] <dbl [2,001]>   [2 × 15]
 
 # Use multistart optimizer for complex multi-peak scenarios
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
-  step_sec_peaks_detect() |>
-  step_sec_peaks_deconvolve(optimizer = "multistart") |>
-  prep()
-} # }
+rec |>
+  step_sec_peaks_deconvolve(optimizer = "multistart", measures_col = "ri") |>
+  prep() |>
+  bake(new_data = NULL)
+#> ℹ No data points below x=0.05 for baseline estimation.
+#> ℹ Using percentile-based threshold for peak detection.
+#> # A tibble: 1 × 4
+#>   run_id            ri elution_time      .peaks
+#>   <chr>         <meas> <list>        <peks_lst>
+#> 1 SST-Day0 [2,001 × 2] <dbl [2,001]>   [2 × 15]
 ```

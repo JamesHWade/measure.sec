@@ -137,45 +137,66 @@ Other sec-chromatography:
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
 library(recipes)
 library(measure)
 
+# Two polystyrene samples
+runs <- subset(sec_triple_detect, sample_id %in% c("PS-50K", "PS-100K"))
+
+rec <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  )
+
 # Exclude a single region (solvent peak at end)
-exclusions <- tibble::tibble(
-  start = 18.5,
-  end = 20.0,
+exclusions <- data.frame(
+  start = 22,
+  end = 24,
   reason = "Solvent peak"
 )
 
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
+result <- rec |>
   step_sec_exclude_regions(regions = exclusions) |>
-  prep()
+  prep() |>
+  bake(new_data = NULL)
+result$.excluded_regions[[1]]
+#> # A tibble: 1 × 4
+#>   start   end purpose reason      
+#>   <dbl> <dbl> <chr>   <chr>       
+#> 1    22    24 both    Solvent peak
 
 # Exclude multiple regions
-exclusions <- tibble::tibble(
-  start = c(8.0, 18.5),
-  end = c(9.0, 20.0),
+exclusions <- data.frame(
+  start = c(5, 22),
+  end = c(8, 24),
   reason = c("Void volume", "Solvent peak")
 )
 
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
+rec |>
   step_sec_exclude_regions(regions = exclusions, purpose = "integration") |>
-  prep()
+  prep() |>
+  bake(new_data = NULL)
+#> # A tibble: 2 × 4
+#>   sample_id          ri elution_time  .excluded_regions
+#>   <chr>          <meas> <list>        <list>           
+#> 1 PS-50K    [2,001 × 2] <dbl [2,001]> <tibble [2 × 4]> 
+#> 2 PS-100K   [2,001 × 2] <dbl [2,001]> <tibble [2 × 4]> 
 
 # Sample-specific exclusions
-exclusions <- tibble::tibble(
-  start = c(18.5, 15.0),
-  end = c(20.0, 16.0),
-  sample_id = c(NA, "sample_2"),  # NA = global, specific sample_id = per-sample
-  reason = c("Solvent peak", "Artifact in sample_2")
+exclusions <- data.frame(
+  start = c(22, 18),
+  end = c(24, 19),
+  sample_id = c(NA, "PS-50K"), # NA = all samples
+  reason = c("Solvent peak", "Artifact in PS-50K")
 )
 
-rec <- recipe(~., data = sec_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
+result <- rec |>
   step_sec_exclude_regions(regions = exclusions) |>
-  prep()
-} # }
+  prep() |>
+  bake(new_data = NULL)
+vapply(result$.excluded_regions, nrow, integer(1))
+#> [1] 2 1
 ```
