@@ -92,6 +92,16 @@
   curve types: its optimizer could stop early, and its cumulative curve was
   shifted by half a data point (#142).
 
+* `step_sec_broad_standard()` fits the whole peak of the standard by default. It
+  used to leave out the part below 5% of the peak height, although the known Mn
+  and Mw describe the whole polymer. The fitted line tilted to compensate. In a
+  simulated standard with a dispersity of 2.7, molecular weights were 21% high
+  at one end and 14% low at the other, while the reported errors stayed near
+  zero. Calibrations without an `integration_range` change, and their calibration
+  range is wider. The baseline of the standard now matters more, so there is a
+  warning when it is not at zero beside the peak, when the peak reaches the end
+  of the trace or when there is more than one peak (#173).
+
 * `step_sec_broad_standard()` can no longer fit a line that rises with elution
   volume. A symmetric standard gives the same Mn and Mw either way, so nothing
   showed the error. With `method = "integral"`, development versions since #164

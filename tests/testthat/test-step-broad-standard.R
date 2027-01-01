@@ -21,8 +21,8 @@ create_broad_standard <- function(mn = 50000, mw = 150000) {
   # Use a log-normal distribution centered appropriately
   dispersity <- mw / mn
 
-  # Simulate chromatogram spanning typical SEC range
-  time <- seq(10, 20, by = 0.05)
+  # Wide enough to hold both tails of the peak
+  time <- seq(6, 24, by = 0.05)
 
   # Peak position should be related to Mw
   # For typical SEC: higher MW elutes earlier
@@ -678,7 +678,7 @@ create_known_standard <- function(log_mw_at, spacing) {
   )
 }
 
-fit_known_standard <- function(standard, ...) {
+fit_known_standard <- function(standard, integration_range = c(8, 20), ...) {
   data <- tibble::tibble(sample_id = "test")
   data$ri <- measure::new_measure_list(list(
     measure::new_measure_tbl(
@@ -691,7 +691,8 @@ fit_known_standard <- function(standard, ...) {
       broad_standard = standard$trace,
       known_mn = standard$mn,
       known_mw = standard$mw,
-      integration_range = c(8, 20),
+      integration_range = integration_range,
+      extrapolation = "none",
       ...
     ) |>
     recipes::prep()
@@ -789,6 +790,92 @@ test_that("the fitted line falls for narrow and broad standards", {
       expect_lt(max(abs(10^(fitted - log_mw_at(volume)) - 1)), 0.01)
     }
   }
+})
+
+test_that("the default range covers the whole standard", {
+  log_mw_at <- function(volume) 10 - 0.35 * volume
+  volume <- seq(11, 17, by = 0.5)
+  worst_error <- function(coefs) {
+    fitted <- coefs["intercept"] + coefs["slope"] * volume
+    max(abs(10^(fitted - log_mw_at(volume)) - 1))
+  }
+
+  # Cutting this standard at 5% of its height gives an error of 17%
+  clean <- create_known_standard(log_mw_at, spacing = 0.02)
+  noisy <- clean
+  set.seed(173)
+  noise <- rnorm(nrow(noisy$trace), sd = 0.003 * max(noisy$trace$signal))
+  noisy$trace$signal <- noisy$trace$signal + noise
+
+  for (standard in list(clean, noisy)) {
+    expect_no_warning(
+      hamielec <- fit_known_standard(standard, integration_range = NULL)
+    )
+    expect_no_warning(
+      integral <- fit_known_standard(
+        standard,
+        integration_range = NULL,
+        method = "integral",
+        reference_mwd = standard$reference
+      )
+    )
+    expect_lt(worst_error(hamielec), 0.02)
+    expect_lt(worst_error(integral), 0.02)
+  }
+})
+
+test_that("the default range warns when it may hold more than the polymer", {
+  standard <- create_known_standard(
+    function(volume) 10 - 0.35 * volume,
+    spacing = 0.02
+  )
+  height <- max(standard$trace$signal)
+  volume <- standard$trace$volume
+  fit_with <- function(added, ...) {
+    standard$trace$signal <- standard$trace$signal + added * height
+    fit_known_standard(standard, ...)
+  }
+
+  expect_range_warning <- function(added, message) {
+    expect_warning(
+      fit_with(added, integration_range = NULL),
+      message,
+      class = "measure_sec_broad_standard_range"
+    )
+  }
+
+  solvent <- 0.4 * exp(-((volume - 19) / 0.15)^2 / 2)
+  expect_range_warning(0.004, "reaches the end of its trace")
+  expect_range_warning(solvent, "2 separate peaks")
+  # Both sides, and a slope that starts at zero
+  expect_range_warning(-0.01, "is at -1% of the highest signal")
+  expect_range_warning(-0.01 * (volume - 8) / 12, "is at -0.[0-9]+% of")
+
+  # The user's own range is taken as given
+  expect_no_warning(fit_with(solvent, integration_range = c(8, 18)))
+})
+
+test_that("a broad standard without a peak gives a warning", {
+  set.seed(173)
+  volume <- seq(8, 20, by = 0.02)
+  noise <- data.frame(volume = volume, signal = rnorm(length(volume)))
+
+  expect_warning(
+    points <- .broad_standard_points(noise$volume, noise$signal, NULL),
+    "No peak rises above the noise"
+  )
+  expect_equal(points, seq_along(volume))
+})
+
+test_that("missing readings in a broad standard are left out", {
+  standard <- create_known_standard(function(volume) 10 - 0.35 * volume, 0.05)
+  complete <- fit_known_standard(standard, integration_range = NULL)
+  standard$trace <- rbind(
+    standard$trace,
+    data.frame(volume = c(14.01, NA), signal = c(NA, 0.1))
+  )
+
+  expect_equal(fit_known_standard(standard, integration_range = NULL), complete)
 })
 
 # -- Additional coverage tests -------------------------------------------------
