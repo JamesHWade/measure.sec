@@ -74,8 +74,9 @@
 #' A species that only shows as a shoulder has no valley, so it counts as monomer.
 #' The step warns when the base of the peak is wider than one peak would be, which
 #' a shoulder or a slow tail can cause. It gives no warning when two species are so
-#' close that they look like one wide peak, or when the shoulder is close to the
-#' noise. Set `monomer_start` and `monomer_end` if you know where to divide them.
+#' close that they look like one wide peak. A small species that touches the main
+#' peak can also count as monomer without a warning when it is close to the noise.
+#' Set `monomer_start` and `monomer_end` if you know where to divide them.
 #'
 #' **Regulatory Importance:**
 #' \itemize{
@@ -227,18 +228,33 @@ prep.step_sec_aggregates <- function(x, training, info = NULL, ...) {
 #'   whether the base of the peak spreads as an unresolved species would make it.
 #' @noRd
 .find_main_peak <- function(location, value) {
+  noise <- .sec_effective_noise(value)
+  top <- which.max(value)
+  # Readings above half height on the side that drops first. A neighbor can raise
+  # the other side, and must not set how much is averaged.
+  low <- which(value < max(value) / 2 - 3 * noise)
+  half_width <- min(abs(low - top) - 1, floor(length(value) / 2))
   # Average over about half the width of the peak at half height.
-  local <- .sec_running_mean(value, floor(sum(value > max(value) / 2) / 4))
+  local <- .sec_running_mean(value, floor(half_width / 2))
   smooth <- local$mean
-  error <- .sec_effective_noise(value) / sqrt(stats::median(local$count))
-  apex <- which.max(smooth)
+  error <- noise / sqrt(stats::median(local$count))
+  # Averaging lowers a narrow peak more than a broad one, so look for the top of
+  # the averaged signal only within the tallest peak.
+  near <- which(abs(seq_along(value) - top) <= half_width)
+  apex <- near[which.max(smooth[near])]
   height <- smooth[apex]
   baseline <- max(0.001 * height, error)
-  rise <- max(3 * error, 1e-4 * height)
+  # Noise can grow with the signal, so a rise has to stand out from the readings
+  # around it. Second differences leave out the slope of the peak.
+  ripple <- c(0, diff(value, differences = 2)^2 / 6, 0)
+  ripple <- .sec_running_mean(ripple, half_width)$mean / local$count
+  rise <- pmax(3 * sqrt(pmax(ripple, error^2)), 1e-4 * height)
 
   find_side <- function(outward) {
     level <- smooth[outward]
-    stop <- which(level < baseline | level > cummin(level) + rise)[1]
+    lowest <- cummin(level)
+    needed <- pmax(rise[outward], rise[outward][match(lowest, level)])
+    stop <- which(level < baseline | level > lowest + needed)[1]
     if (is.na(stop)) {
       stop <- length(level)
     }

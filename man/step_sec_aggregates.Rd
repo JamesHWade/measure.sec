@@ -101,8 +101,9 @@ is 0.1\% of the peak height, or the noise if that is higher.
 A species that only shows as a shoulder has no valley, so it counts as monomer.
 The step warns when the base of the peak is wider than one peak would be, which
 a shoulder or a slow tail can cause. It gives no warning when two species are so
-close that they look like one wide peak, or when the shoulder is close to the
-noise. Set \code{monomer_start} and \code{monomer_end} if you know where to divide them.
+close that they look like one wide peak. A small species that touches the main
+peak can also count as monomer without a warning when it is close to the noise.
+Set \code{monomer_start} and \code{monomer_end} if you know where to divide them.
 
 \strong{Regulatory Importance:}
 \itemize{

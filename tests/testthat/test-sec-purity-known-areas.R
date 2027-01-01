@@ -93,6 +93,32 @@ test_that("automatic limits do not count the monomer's tails", {
   }
 })
 
+test_that("a broader peak does not replace the tallest one", {
+  # The broad peak has most of the area, and is 80% as tall or less.
+  for (center in c(7, 13)) {
+    for (height in c(0.8, 0.6, 0.4)) {
+      signal <- dnorm(purity_time, 10, 0.1) /
+        dnorm(0, 0, 0.1) +
+        height * dnorm(purity_time, center, 0.6) / dnorm(0, 0, 0.6)
+      data <- tibble::tibble(sample_id = "a")
+      data$uv <- measure::new_measure_list(list(
+        measure::new_measure_tbl(location = purity_time, value = signal)
+      ))
+      recipe <- recipes::recipe(~., data = data)
+      monomer <- 100 * 0.1 / (0.1 + 0.6 * height)
+
+      aggregates <- recipe |>
+        step_sec_aggregates(measures = "uv") |>
+        purity_bake()
+      protein <- recipe |>
+        step_sec_protein(include_oligomer = FALSE) |>
+        purity_bake()
+      expect_lt(abs(aggregates$purity_monomer - monomer), 0.3)
+      expect_lt(abs(protein$protein_monomer_pct - monomer), 0.3)
+    }
+  }
+})
+
 test_that("a limit that is given is used when the other is automatic", {
   data <- purity_data(c(2, 93, 5), c(7, 10, 13))
   recipe <- recipes::recipe(~., data = data)
