@@ -12,7 +12,7 @@ step_sec_band_broadening(
   calibration_peak = NULL,
   tau = NULL,
   iterations = 1,
-  damping = NULL,
+  damping = 1,
   role = NA,
   trained = FALSE,
   skip = FALSE,
@@ -45,8 +45,7 @@ method, estimated from \code{calibration_peak}.}
 error left by the first one, and add noise. See Details.}
 
 \item{damping}{Fraction of the correction to apply in each pass, above 0 and
-up to 1. If \code{NULL} (default), uses 1 (the full correction) for Tung's method
-and 0.5 for the EMG method.}
+up to 1. Default is 1, the full correction.}
 
 \item{role}{Role for generated columns.}
 
@@ -110,18 +109,17 @@ been removed.
 \strong{EMG Method}:
 
 G is an Exponentially Modified Gaussian, which also describes tailing. One pass
-with \code{damping = 1} moves the peak back by tau and removes
-\eqn{\sigma^2 + \tau^2} from its variance. It adds all of
-\eqn{D - G * D} instead of half, because a tail shifts the peak as well as
-widening it. Further passes work as they do for Tung's method. The default
-\code{damping} of 0.5 and a single pass remove half of the shift.
+moves the peak back by tau and removes \eqn{\sigma^2 + \tau^2} from its
+variance. It adds all of \eqn{D - G * D} instead of half, because a tail shifts
+the peak as well as widening it. Further passes work as they do for Tung's
+method.
 
 \strong{Noise}:
 
 Every pass adds noise, so use the fewest that change the result. Noise grows at
 most \code{1 + damping * (iterations + 0.5)} times with Tung's method and
 \code{1 + damping * (iterations + 1)} times with the EMG method. With default
-settings that is 2.5 and 2 times.
+settings that is 2.5 and 3 times.
 
 \strong{Sigma Determination}:
 

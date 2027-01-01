@@ -27,8 +27,7 @@
 #' @param iterations Number of passes. Default is 1. Further passes remove the
 #'   error left by the first one, and add noise. See Details.
 #' @param damping Fraction of the correction to apply in each pass, above 0 and
-#'   up to 1. If `NULL` (default), uses 1 (the full correction) for Tung's method
-#'   and 0.5 for the EMG method.
+#'   up to 1. Default is 1, the full correction.
 #' @param role Role for generated columns.
 #' @param trained Logical indicating if the step has been trained.
 #' @param skip Logical. Should the step be skipped when baking?
@@ -82,18 +81,17 @@
 #' **EMG Method**:
 #'
 #' G is an Exponentially Modified Gaussian, which also describes tailing. One pass
-#' with `damping = 1` moves the peak back by tau and removes
-#' \eqn{\sigma^2 + \tau^2} from its variance. It adds all of
-#' \eqn{D - G * D} instead of half, because a tail shifts the peak as well as
-#' widening it. Further passes work as they do for Tung's method. The default
-#' `damping` of 0.5 and a single pass remove half of the shift.
+#' moves the peak back by tau and removes \eqn{\sigma^2 + \tau^2} from its
+#' variance. It adds all of \eqn{D - G * D} instead of half, because a tail shifts
+#' the peak as well as widening it. Further passes work as they do for Tung's
+#' method.
 #'
 #' **Noise**:
 #'
 #' Every pass adds noise, so use the fewest that change the result. Noise grows at
 #' most `1 + damping * (iterations + 0.5)` times with Tung's method and
 #' `1 + damping * (iterations + 1)` times with the EMG method. With default
-#' settings that is 2.5 and 2 times.
+#' settings that is 2.5 and 3 times.
 #'
 #' **Sigma Determination**:
 #'
@@ -146,7 +144,7 @@ step_sec_band_broadening <- function(
   calibration_peak = NULL,
   tau = NULL,
   iterations = 1,
-  damping = NULL,
+  damping = 1,
   role = NA,
   trained = FALSE,
 
@@ -177,8 +175,7 @@ step_sec_band_broadening <- function(
   }
 
   if (
-    !is.null(damping) &&
-      (!is.numeric(damping) || damping <= 0 || damping > 1)
+    !is.numeric(damping) || length(damping) != 1 || damping <= 0 || damping > 1
   ) {
     cli::cli_abort("{.arg damping} must be between 0 and 1.")
   }
@@ -298,8 +295,7 @@ prep.step_sec_band_broadening <- function(x, training, info = NULL, ...) {
     calibration_peak = x$calibration_peak,
     tau = x$tau,
     iterations = x$iterations,
-    damping = x$damping %||%
-      .default_damping(x$method, estimated_sigma, estimated_tau),
+    damping = x$damping,
     estimated_sigma = estimated_sigma,
     estimated_tau = estimated_tau,
     role = x$role,
@@ -384,7 +380,7 @@ tidy.step_sec_band_broadening <- function(x, ...) {
     sigma = x$estimated_sigma %||% x$sigma %||% NA_real_,
     tau = x$estimated_tau %||% x$tau %||% NA_real_,
     iterations = x$iterations,
-    damping = x$damping %||% NA_real_,
+    damping = x$damping,
     id = x$id
   )
 }
@@ -727,12 +723,6 @@ estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
 #' @noRd
 .has_usable_tau <- function(sigma, tau) {
   !is.null(tau) && !is.na(tau) && tau >= sigma * 0.1
-}
-
-#' Damping for the correction that will run
-#' @noRd
-.default_damping <- function(method, sigma, tau) {
-  if (method == "emg" && .has_usable_tau(sigma, tau)) 0.5 else 1
 }
 
 #' Remove broadening by adding back what it takes away
