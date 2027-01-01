@@ -551,7 +551,7 @@ save_sec_calibration(
     temperature = "<temperature>"
   )
 )
-#> ✔ Saved cubic calibration to /tmp/RtmpcjaGWF/file2bd3231b998f.rds
+#> ✔ Saved cubic calibration to /tmp/RtmpADZma3/file2c2b325f258b.rds
 ```
 
 > Include the date and method details in the filename or metadata.

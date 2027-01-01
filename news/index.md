@@ -117,14 +117,18 @@
   centered on zero made the peak vanish next to spikes, without a
   warning. With `method = "tung"`, noise of 0.1% could grow to 7% at
   `sigma = 0.1` and 63% at `sigma = 0.3`. With default settings, noise
-  now grows at most 2.5 times. Without noise, results of Tung’s method
-  change by less than 0.1% of the peak height while sigma is below a
-  third of the peak’s standard deviation. Results of the EMG method
-  change more, by 3% to 4% when `tau` is a third of it. With
-  `damping = 1`, the EMG method now recovers the position and variance
-  of the true peak, and more `iterations` approach its shape. A missing
-  reading no longer removes its neighbors
+  now grows at most 2.5 times with `"tung"` and 3 times with `"emg"`.
+  Without noise, results of Tung’s method change by less than 0.1% of
+  the peak height while sigma is below a third of the peak’s standard
+  deviation. A missing reading no longer removes its neighbors
   ([\#175](https://github.com/JamesHWade/measure.sec/issues/175)).
+
+- `step_sec_band_broadening(method = "emg")` removes all of the
+  broadening by default. It used to remove half, because `damping` was
+  0.5 for this method. Mn was 2% low in a simulated peak with mild
+  tailing and 8% low with strong tailing. One pass now recovers the
+  position and variance of the true peak, and more `iterations` approach
+  its shape. Set `damping = 0.5` for half the correction.
 
 - [`estimate_sigma()`](https://jameshwade.github.io/measure.sec/reference/estimate_sigma.md)
   says when it did not use the Gaussian fit. If the fit does not

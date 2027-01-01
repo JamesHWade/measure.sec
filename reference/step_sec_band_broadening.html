@@ -74,7 +74,7 @@ improves the accuracy of molecular weight distribution measurements.</p>
 <span>  calibration_peak <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  tau <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  iterations <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  damping <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  damping <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  role <span class="op">=</span> <span class="cn">NA</span>,</span>
 <span>  trained <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  skip <span class="op">=</span> <span class="cn">FALSE</span>,</span>
@@ -124,8 +124,7 @@ error left by the first one, and add noise. See Details.</p></dd>
 
 <dt id="arg-damping">damping<a class="anchor" aria-label="anchor" href="#arg-damping"></a></dt>
 <dd><p>Fraction of the correction to apply in each pass, above 0 and
-up to 1. If <code>NULL</code> (default), uses 1 (the full correction) for Tung's method
-and 0.5 for the EMG method.</p></dd>
+up to 1. Default is 1, the full correction.</p></dd>
 
 
 <dt id="arg-role">role<a class="anchor" aria-label="anchor" href="#arg-role"></a></dt>
@@ -179,16 +178,15 @@ of the correction: after <code>n</code> passes, <code>1 - (1 - damping)^n</code>
 been removed.</p>
 <p><strong>EMG Method</strong>:</p>
 <p>G is an Exponentially Modified Gaussian, which also describes tailing. One pass
-with <code>damping = 1</code> moves the peak back by tau and removes
-\(\sigma^2 + \tau^2\) from its variance. It adds all of
-\(D - G * D\) instead of half, because a tail shifts the peak as well as
-widening it. Further passes work as they do for Tung's method. The default
-<code>damping</code> of 0.5 and a single pass remove half of the shift.</p>
+moves the peak back by tau and removes \(\sigma^2 + \tau^2\) from its
+variance. It adds all of \(D - G * D\) instead of half, because a tail shifts
+the peak as well as widening it. Further passes work as they do for Tung's
+method.</p>
 <p><strong>Noise</strong>:</p>
 <p>Every pass adds noise, so use the fewest that change the result. Noise grows at
 most <code>1 + damping * (iterations + 0.5)</code> times with Tung's method and
 <code>1 + damping * (iterations + 1)</code> times with the EMG method. With default
-settings that is 2.5 and 2 times.</p>
+settings that is 2.5 and 3 times.</p>
 <p><strong>Sigma Determination</strong>:</p>
 <p>The spreading parameter sigma should be determined from a narrow molecular
 weight standard (e.g., polystyrene with PDI &lt; 1.05). Use <code><a href="estimate_sigma.html">estimate_sigma()</a></code>

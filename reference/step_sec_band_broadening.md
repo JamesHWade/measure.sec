@@ -16,7 +16,7 @@ step_sec_band_broadening(
   calibration_peak = NULL,
   tau = NULL,
   iterations = 1,
-  damping = NULL,
+  damping = 1,
   role = NA,
   trained = FALSE,
   skip = FALSE,
@@ -67,8 +67,7 @@ step_sec_band_broadening(
 - damping:
 
   Fraction of the correction to apply in each pass, above 0 and up to 1.
-  If `NULL` (default), uses 1 (the full correction) for Tung's method
-  and 0.5 for the EMG method.
+  Default is 1, the full correction.
 
 - role:
 
@@ -139,18 +138,17 @@ below 1 applies only part of the correction: after `n` passes,
 **EMG Method**:
 
 G is an Exponentially Modified Gaussian, which also describes tailing.
-One pass with `damping = 1` moves the peak back by tau and removes
-\\\sigma^2 + \tau^2\\ from its variance. It adds all of \\D - G \* D\\
-instead of half, because a tail shifts the peak as well as widening it.
-Further passes work as they do for Tung's method. The default `damping`
-of 0.5 and a single pass remove half of the shift.
+One pass moves the peak back by tau and removes \\\sigma^2 + \tau^2\\
+from its variance. It adds all of \\D - G \* D\\ instead of half,
+because a tail shifts the peak as well as widening it. Further passes
+work as they do for Tung's method.
 
 **Noise**:
 
 Every pass adds noise, so use the fewest that change the result. Noise
 grows at most `1 + damping * (iterations + 0.5)` times with Tung's
 method and `1 + damping * (iterations + 1)` times with the EMG method.
-With default settings that is 2.5 and 2 times.
+With default settings that is 2.5 and 3 times.
 
 **Sigma Determination**:
 
