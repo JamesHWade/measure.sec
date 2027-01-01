@@ -392,7 +392,10 @@ plot_data <- sec_raw_multidetector |>
   purrr::map(process_for_plot) |>
   bind_rows()
 
-ggplot(plot_data, aes(location, value, color = label)) +
+# Each trace has 12,001 readings. Every tenth is enough for a plot.
+plot_data |>
+  slice(seq(1, n(), by = 10), .by = sample_id) |>
+  ggplot(aes(location, value, color = label)) +
   geom_line(linewidth = 0.8) +
   scale_color_viridis_d(option = "turbo") +
   labs(

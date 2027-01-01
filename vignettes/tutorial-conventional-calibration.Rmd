@@ -66,6 +66,8 @@ sec_raw_standards |>
 sec_raw_standards |>
   filter(standard_name %in% c("PS-580", "PS-67500", "PS-930000")) |>
   arrange(standard_name, time_min) |>
+  # Each trace has 10,801 readings. Every tenth is enough for a plot.
+  slice(seq(1, n(), by = 10), .by = standard_name) |>
   ggplot(aes(time_min, ri_mv)) +
   geom_line(color = "#2E86AB", linewidth = 0.4) +
   facet_wrap(vars(standard_name), ncol = 1, scales = "free_y") +
@@ -346,6 +348,7 @@ sec_raw_unknowns |>
 ```{r plot-unknowns, fig.width=7, fig.height=4.5, fig.cap="Synthetic raw RI chromatograms of the six unknowns. Each panel has its own vertical scale.", fig.alt="Line chart with six panels, one for each unknown. Elution time from 4 to 22 minutes is on the horizontal axis and raw RI signal in millivolts on the vertical axis. Each panel shows one peak on a drifting baseline, except Unknown-Bimodal, which has two overlapping peaks. Unknown-HMW elutes first, near 11.5 minutes, and Unknown-LMW last, near 18 minutes."}
 sec_raw_unknowns |>
   arrange(sample_id, time_min) |>
+  slice(seq(1, n(), by = 10), .by = sample_id) |>
   ggplot(aes(time_min, ri_mv)) +
   geom_line(color = "#2E86AB", linewidth = 0.35) +
   facet_wrap(vars(sample_id), scales = "free_y") +
@@ -383,6 +386,7 @@ correct_baseline <- function(method) {
 }
 
 bind_rows(correct_baseline("linear"), correct_baseline("rf")) |>
+  slice(seq(1, n(), by = 10), .by = method) |>
   ggplot(aes(time_min, ri_mv)) +
   geom_hline(yintercept = 0, color = "gray50") +
   geom_line(color = "#2E86AB", linewidth = 0.35) +
