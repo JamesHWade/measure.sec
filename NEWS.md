@@ -1,5 +1,12 @@
 # measure.sec 0.0.0.9000
 
+* Steps no longer replace a column of yours without a message. When the data already
+  have a column with the name of a step's output, the step now stops with an error.
+  For example, `step_sec_conventional_cal()` used to overwrite an existing `mw`
+  column, and `step_sec_triple_detection()` overwrote `rg` and `intrinsic_visc`.
+  Choose another output name, or rename your column. This applies to every step with
+  an argument such as `output_col` or `output_mw` (#194).
+
 * `step_sec_aggregates()` and `step_sec_protein()` no longer count the monomer's own
   tails as aggregates and fragments when they choose its limits. They used to end
   the monomer at 5% of its height, which added about 0.7 percentage points to each

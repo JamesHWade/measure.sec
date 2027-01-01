@@ -92,7 +92,8 @@ Default is \code{TRUE}.}
 
 \item{output_mw, output_mw_a, output_mw_b, output_fraction_a, output_conc}{Output measure column names for total MW (g/mol), component A MW,
 component B MW, component A weight fraction, and total mass concentration
-(g/mL).}
+(g/mL). The step stops with an error if the data already have one of its
+output columns.}
 
 \item{output_rg}{Optional output column name for radius of gyration (nm)
 when \code{length(angles) >= 2L}.}

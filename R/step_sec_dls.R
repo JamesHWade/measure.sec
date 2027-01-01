@@ -20,7 +20,8 @@
 #' @param angle Scattering angle in degrees. Default is 90.
 #' @param solvent_ri Solvent refractive index. Default is 1.333 (water).
 #' @param rg_col Optional Rg measure column from MALS for Rg/Rh ratio.
-#' @param output_cols Output column names for Rh and diffusion coefficient.
+#' @param output_cols Output column names for Rh and diffusion coefficient. The
+#'   step stops with an error if the data already have one of these columns.
 #' @param role Role for generated columns.
 #' @param trained Logical indicating if the step has been trained.
 #' @param skip Logical. Should the step be skipped when baking?
@@ -136,6 +137,10 @@ step_sec_dls_new <- function(
 #' @export
 prep.step_sec_dls <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(
+    stats::setNames(x$output_cols, rep("output_cols", length(x$output_cols))),
+    training
+  )
 
   measure_cols <- find_measure_cols(training)
 

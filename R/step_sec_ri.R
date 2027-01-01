@@ -169,23 +169,6 @@ step_sec_ri <- function(
   invisible(measures)
 }
 
-.sec_check_ri_output_collision <- function(
-  output_col,
-  source_col,
-  data,
-  stage
-) {
-  if (
-    !is.null(output_col) &&
-      !identical(unname(output_col), unname(source_col)) &&
-      output_col %in% names(data)
-  ) {
-    cli::cli_abort(
-      "Output column {.val {output_col}} already exists in {stage} data."
-    )
-  }
-}
-
 step_sec_ri_new <- function(
   measures,
   dn_dc,
@@ -252,11 +235,10 @@ prep.step_sec_ri <- function(x, training, info = NULL, ...) {
     )
   }
   if (!is.null(x$output_col)) {
-    .sec_check_ri_output_collision(
-      x$output_col,
-      measures[[1]],
+    .sec_check_output_collision(
+      c(output_col = x$output_col),
       training,
-      "training"
+      source_col = measures[[1]]
     )
   }
 
@@ -299,11 +281,11 @@ bake.step_sec_ri <- function(object, new_data, ...) {
     )
   }
   if (!is.null(object$output_col)) {
-    .sec_check_ri_output_collision(
-      object$output_col,
-      measures[[1]],
+    .sec_check_output_collision(
+      c(output_col = object$output_col),
       new_data,
-      "baked"
+      "baked",
+      source_col = measures[[1]]
     )
   }
 

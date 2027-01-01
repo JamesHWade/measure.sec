@@ -29,7 +29,8 @@
 #' @param calibration_constant LALS instrument calibration constant. If
 #'   `NULL`, results are in relative units. Otherwise it converts the detector
 #'   signal to excess Rayleigh ratio in cm^-1.
-#' @param output_mw Name for the molecular weight output column.
+#' @param output_mw Name for the molecular weight output column. The step stops
+#'   with an error if the data already have a column with this name.
 #' @param min_signal Minimum signal threshold (as fraction of max) below which
 #'   MW is set to NA.
 #' @param tails What to do with slices too noisy to give a molecular weight.
@@ -216,6 +217,7 @@ step_sec_lals_new <- function(
 #' @export
 prep.step_sec_lals <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(c(output_mw = x$output_mw), training)
 
   measure_cols <- find_measure_cols(training)
 

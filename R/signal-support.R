@@ -164,3 +164,30 @@
     populations = sum(keep)
   )
 }
+
+#' Stop before a step replaces a column that is already in the data
+#'
+#' @param output Names of the new columns. The name of each element is the argument
+#'   that sets it, for the error message.
+#' @param source_col Input column that the step may replace, or `NULL` if there is
+#'   none.
+#' @noRd
+.sec_check_output_collision <- function(
+  output,
+  data,
+  stage = "training",
+  source_col = NULL
+) {
+  taken <- output[output %in% setdiff(names(data), source_col)]
+  if (length(taken) > 0) {
+    cli::cli_abort(
+      c(
+        "{cli::qty(taken)}Output column{?s} {.val {unname(taken)}} already
+          exist{?s/} in {stage} data.",
+        "i" = "{cli::qty(taken)}Choose another name with
+          {.arg {unique(names(taken))}}, or rename the existing column{?s}."
+      )
+    )
+  }
+  invisible()
+}

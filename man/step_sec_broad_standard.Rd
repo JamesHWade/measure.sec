@@ -76,7 +76,8 @@ standard}.}
 }}
 
 \item{output_col}{Name for the output molecular weight column.
-Default is \code{"mw"}.}
+Default is \code{"mw"}. The step stops with an error if the data already
+have a column with this name.}
 
 \item{log_output}{Logical. If \code{TRUE} (default), output column contains
 log10(MW). If \code{FALSE}, output contains MW in Daltons.}

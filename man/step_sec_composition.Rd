@@ -38,7 +38,8 @@ A and B, calibrated in the selected input-channel basis per g/mL.}
 A and B, calibrated in the selected input-channel basis per g/mL.}
 
 \item{output_col}{Name for the output composition column. Default is
-\code{"composition_a"}. Contains weight fraction of component A (0-1).}
+\code{"composition_a"}. Contains weight fraction of component A (0-1). The step
+stops with an error if the data already have a column with this name.}
 
 \item{min_signal}{Minimum signal threshold (as fraction of max) below which
 composition is set to \code{NA}. Default is 0.01. The threshold is a fraction of

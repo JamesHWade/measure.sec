@@ -36,7 +36,8 @@
 #' @param a_standard Mark-Houwink a for the calibration standard.
 #'   Default is 0.716 (polystyrene in THF). Not used with `log_eta_m`.
 #' @param output_col Name for the output molecular weight column.
-#'   Default is `"mw_universal"`.
+#'   Default is `"mw_universal"`. The step stops with an error if the data
+#'   already have a column with this name.
 #' @param viscosity_units Unit shared by `K_standard`, `K_sample`, `log_eta_m` and
 #'   the intrinsic viscosity curve: `"dL/g"` (default) or `"mL/g"`. The step
 #'   stops with an error if the curve was recorded in the other unit.
@@ -225,6 +226,7 @@ step_sec_universal_cal_new <- function(
 #' @export
 prep.step_sec_universal_cal <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(c(output_col = x$output_col), training)
 
   # Find measure columns if not specified
   if (is.null(x$measures)) {

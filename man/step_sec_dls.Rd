@@ -39,7 +39,8 @@ approximation based on temperature.}
 
 \item{rg_col}{Optional Rg measure column from MALS for Rg/Rh ratio.}
 
-\item{output_cols}{Output column names for Rh and diffusion coefficient.}
+\item{output_cols}{Output column names for Rh and diffusion coefficient. The
+step stops with an error if the data already have one of these columns.}
 
 \item{role}{Role for generated columns.}
 

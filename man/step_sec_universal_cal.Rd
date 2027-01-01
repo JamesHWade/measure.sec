@@ -57,7 +57,8 @@ Default is 0.000114 (polystyrene in THF, dL/g). Not used with \code{log_eta_m}.}
 Default is 0.716 (polystyrene in THF). Not used with \code{log_eta_m}.}
 
 \item{output_col}{Name for the output molecular weight column.
-Default is \code{"mw_universal"}.}
+Default is \code{"mw_universal"}. The step stops with an error if the data
+already have a column with this name.}
 
 \item{role}{Role for generated columns.}
 

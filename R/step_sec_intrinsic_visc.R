@@ -15,7 +15,8 @@
 #'   (from `step_sec_viscometer()`).
 #' @param concentration_col Name of the concentration measure column.
 #' @param output_col Name for the intrinsic viscosity output column.
-#'   Default is `"intrinsic_visc"`.
+#'   Default is `"intrinsic_visc"`. The step stops with an error if the data
+#'   already have a column with this name.
 #' @param min_concentration Minimum concentration threshold in mg/mL below
 #'   which intrinsic viscosity is set to `NA`. Default is `1e-6` mg/mL.
 #' @param units Output units for intrinsic viscosity. Default is `"dL/g"`.
@@ -174,6 +175,7 @@ step_sec_intrinsic_visc_new <- function(
 #' @export
 prep.step_sec_intrinsic_visc <- function(x, training, info = NULL, ...) {
   check_for_measure(training)
+  .sec_check_output_collision(c(output_col = x$output_col), training)
 
   measure_cols <- find_measure_cols(training)
 

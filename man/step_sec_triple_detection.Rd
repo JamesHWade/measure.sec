@@ -87,7 +87,8 @@ missing, which \code{\link[=step_sec_mw_averages]{step_sec_mw_averages()}} does 
 
 \item{output_mw, output_iv, output_rg, output_rh}{Names of the new columns for
 molecular weight (g/mol), intrinsic viscosity (\code{viscosity_units}), radius
-of gyration (nm) and hydrodynamic radius (nm).}
+of gyration (nm) and hydrodynamic radius (nm). The step stops with an error
+if the data already have one of its output columns.}
 
 \item{output_summary}{Name of a list column with one tibble per injection,
 described below.}

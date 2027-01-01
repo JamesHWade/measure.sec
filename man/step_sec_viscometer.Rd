@@ -30,7 +30,8 @@ quarter of IP, which a dilute polymer cannot cause: some software exports DP
 in Pa or mV and IP in kPa.}
 
 \item{output_col}{Name for the specific viscosity output column.
-Default is \code{"specific_visc"}.}
+Default is \code{"specific_visc"}. The step stops with an error if the data
+already have a column with this name.}
 
 \item{viscometer_constant}{Instrument calibration constant. Default is 1.0.
 Obtain from viscosity standard calibration.}

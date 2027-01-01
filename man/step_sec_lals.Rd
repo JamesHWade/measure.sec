@@ -50,7 +50,8 @@ includes (dn/dc)^2 and uses units mol*cm^2/g^2.}
 \code{NULL}, results are in relative units. Otherwise it converts the detector
 signal to excess Rayleigh ratio in cm^-1.}
 
-\item{output_mw}{Name for the molecular weight output column.}
+\item{output_mw}{Name for the molecular weight output column. The step stops
+with an error if the data already have a column with this name.}
 
 \item{min_signal}{Minimum signal threshold (as fraction of max) below which
 MW is set to NA.}
