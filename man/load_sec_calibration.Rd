@@ -29,16 +29,41 @@ Otherwise the saved values apply.
 }
 }
 \examples{
-\dontrun{
+library(recipes)
+library(measure)
+
+# One polystyrene sample
+run <- subset(sec_triple_detect, sample_id == "PS-100K")
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
+rec <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline()
+
+# Fit the calibration and save it
+file <- tempfile(fileext = ".rds")
+rec |>
+  step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+  prep() |>
+  save_sec_calibration(file)
+
 # Load a saved calibration
-cal <- load_sec_calibration("ps_calibration.rds")
+cal <- load_sec_calibration(file)
 print(cal)
 
 # Use in a recipe (no fitting needed)
-rec <- recipe(~., data = new_samples) |>
+rec |>
   step_sec_conventional_cal(calibration = cal) |>
-  prep()
-}
+  prep() |>
+  bake(new_data = NULL)
 }
 \seealso{
 \code{\link[=save_sec_calibration]{save_sec_calibration()}}, \code{\link[=step_sec_conventional_cal]{step_sec_conventional_cal()}}

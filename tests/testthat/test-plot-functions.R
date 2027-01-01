@@ -358,6 +358,20 @@ test_that("plot_sec_conformation returns ggplot2 object", {
   expect_s3_class(p, "ggplot")
 })
 
+test_that("plot_sec_conformation can be drawn with a linear reference", {
+  skip_if_not_installed("ggplot2")
+
+  samples <- unique(sec_branched[c("sample_id", "topology", "mw", "rg")])
+  p <- plot_sec_conformation(
+    subset(samples, topology == "branched"),
+    sample_id = "topology",
+    compare_linear = subset(samples, topology == "linear")
+  )
+
+  labels <- ggplot2::layer_data(p, 3)
+  expect_setequal(labels$label, c("slope = 0.42", "slope = 0.50"))
+})
+
 test_that("plot_sec_conformation errors on missing columns", {
   skip_if_not_installed("ggplot2")
   skip_if_not_installed("measure")

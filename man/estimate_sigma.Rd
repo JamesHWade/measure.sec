@@ -51,13 +51,38 @@ Accounts for asymmetry but sensitive to baseline.
 }
 }
 \examples{
-\dontrun{
-# From a measure_tbl
-sigma_result <- estimate_sigma(narrow_standard_peak)
+library(recipes)
+library(measure)
+
+# A narrow standard whose peak has a standard deviation of 0.10 mL
+volume <- seq(8, 12, by = 0.02)
+standard <- new_measure_tbl(
+  location = volume,
+  value = exp(-(volume - 10)^2 / (2 * 0.1^2))
+)
+
+sigma_result <- estimate_sigma(standard)
 sigma_result$sigma
 
 # Use in band broadening correction
-rec <- recipe(~., data = sec_data) |>
-  step_sec_band_broadening(sigma = sigma_result$sigma)
-}
+# A chromatogram whose peak has a standard deviation of 0.30 mL
+run <- data.frame(
+  sample_id = "A",
+  volume = volume,
+  ri_signal = exp(-(volume - 10)^2 / (2 * 0.3^2))
+)
+
+result <- recipe(ri_signal + volume ~ sample_id, data = run) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(volume),
+    col_name = "ri"
+  ) |>
+  step_sec_band_broadening(sigma = sigma_result$sigma) |>
+  prep() |>
+  bake(new_data = NULL)
+
+# The peak is narrower: sqrt(0.30^2 - 0.10^2) is 0.28
+estimate_sigma(result$ri[[1]], method = "moments")$sigma
 }

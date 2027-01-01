@@ -117,25 +117,43 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(recipes)
 #' library(measure)
 #'
+#' # A chromatogram whose peak has a standard deviation of 0.30 mL
+#' volume <- seq(8, 12, by = 0.02)
+#' run <- data.frame(
+#'   sample_id = "A",
+#'   volume = volume,
+#'   ri_signal = exp(-(volume - 10)^2 / (2 * 0.3^2))
+#' )
+#'
+#' rec <- recipe(ri_signal + volume ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(volume),
+#'     col_name = "ri"
+#'   )
+#'
 #' # Using a known sigma value
-#' rec <- recipe(~., data = sec_data) |>
-#'   step_measure_input_long(signal, location = vars(time), col_name = "ri") |>
-#'   step_sec_baseline() |>
-#'   step_sec_band_broadening(sigma = 0.05) |>
-#'   prep()
+#' result <- rec |>
+#'   step_sec_band_broadening(sigma = 0.1) |>
+#'   prep() |>
+#'   bake(new_data = NULL)
+#'
+#' # The peak is narrower: sqrt(0.30^2 - 0.10^2) is 0.28
+#' estimate_sigma(result$ri[[1]], method = "moments")$sigma
 #'
 #' # Estimating sigma from a narrow standard
-#' narrow_std <- estimate_sigma(narrow_standard_peak)
-#' rec <- recipe(~., data = sec_data) |>
-#'   step_measure_input_long(signal, location = vars(time), col_name = "ri") |>
-#'   step_sec_baseline() |>
-#'   step_sec_band_broadening(sigma = narrow_std$sigma) |>
-#'   prep()
-#' }
+#' standard <- new_measure_tbl(
+#'   location = volume,
+#'   value = exp(-(volume - 10)^2 / (2 * 0.1^2))
+#' )
+#' rec |>
+#'   step_sec_band_broadening(calibration_peak = standard) |>
+#'   prep() |>
+#'   bake(new_data = NULL)
 step_sec_band_broadening <- function(
   recipe,
   measures = NULL,
@@ -439,15 +457,40 @@ required_pkgs.step_sec_band_broadening <- function(x, ...) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # From a measure_tbl
-#' sigma_result <- estimate_sigma(narrow_standard_peak)
+#' library(recipes)
+#' library(measure)
+#'
+#' # A narrow standard whose peak has a standard deviation of 0.10 mL
+#' volume <- seq(8, 12, by = 0.02)
+#' standard <- new_measure_tbl(
+#'   location = volume,
+#'   value = exp(-(volume - 10)^2 / (2 * 0.1^2))
+#' )
+#'
+#' sigma_result <- estimate_sigma(standard)
 #' sigma_result$sigma
 #'
 #' # Use in band broadening correction
-#' rec <- recipe(~., data = sec_data) |>
-#'   step_sec_band_broadening(sigma = sigma_result$sigma)
-#' }
+#' # A chromatogram whose peak has a standard deviation of 0.30 mL
+#' run <- data.frame(
+#'   sample_id = "A",
+#'   volume = volume,
+#'   ri_signal = exp(-(volume - 10)^2 / (2 * 0.3^2))
+#' )
+#'
+#' result <- recipe(ri_signal + volume ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(volume),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_sec_band_broadening(sigma = sigma_result$sigma) |>
+#'   prep() |>
+#'   bake(new_data = NULL)
+#'
+#' # The peak is narrower: sqrt(0.30^2 - 0.10^2) is 0.28
+#' estimate_sigma(result$ri[[1]], method = "moments")$sigma
 estimate_sigma <- function(peak, method = c("gaussian", "fwhm", "moments")) {
   method <- match.arg(method)
 

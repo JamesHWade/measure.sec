@@ -71,19 +71,23 @@ The relationship \verb{[eta] = K * M^a} where:
 }
 }
 \examples{
-\dontrun{
-# Rg-MW plot from MALS data
-plot_sec_conformation(processed_data, type = "rg_mw")
+# One row per sample: linear, branched and star polymers
+samples <- unique(
+  sec_branched[c("sample_id", "topology", "mw", "rg", "intrinsic_visc")]
+)
+
+# Rg-MW plot, with a line for each topology
+plot_sec_conformation(samples, type = "rg_mw", sample_id = "topology")
 
 # Mark-Houwink plot
-plot_sec_conformation(processed_data, type = "eta_mw")
+plot_sec_conformation(samples, type = "eta_mw", sample_id = "topology")
 
 # Compare branched to linear reference
 plot_sec_conformation(
-  branched_data,
-  compare_linear = linear_reference
+  subset(samples, topology == "branched"),
+  sample_id = "topology",
+  compare_linear = subset(samples, topology == "linear")
 )
-}
 }
 \seealso{
 Other sec-visualization:

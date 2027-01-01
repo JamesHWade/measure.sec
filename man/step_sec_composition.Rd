@@ -132,26 +132,48 @@ components, the response matrix is singular and composition is not
 identifiable from those channels.
 }
 \examples{
-\dontrun{
 library(recipes)
 library(measure)
 
-# Calibrate the response coefficients with pure-component standards.
-rec <- recipe(~., data = copolymer_data) |>
-  step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-  step_measure_input_long(uv_signal, location = vars(elution_time), col_name = "uv") |>
-  step_sec_baseline() |>
+# Two styrene-acrylate copolymers
+runs <- subset(sec_copolymer, sample_id \%in\% c("Copoly-40S", "Copoly-80S"))
+
+# The response of each component is the top signal of its homopolymer. This
+# works because every run here has the same top concentration
+ps <- subset(sec_copolymer, sample_id == "PS-Homo")
+pa <- subset(sec_copolymer, sample_id == "PA-Homo")
+
+result <- recipe(
+  ri_signal + uv_254_signal + elution_time ~ sample_id,
+  data = runs
+) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_measure_input_long(
+    uv_254_signal,
+    location = vars(elution_time),
+    col_name = "uv"
+  ) |>
+  step_sec_baseline(measures = c("ri", "uv")) |>
   step_sec_composition(
     uv_col = "uv",
     ri_col = "ri",
-    component_a_uv = 2.0,    # measured UV response per g/mL
-    component_a_ri = 1.0,    # measured RI response per g/mL
-    component_b_uv = 0.5,
-    component_b_ri = 3.0,
-    output_col = "styrene_fraction"
+    component_a_uv = max(ps$uv_254_signal),
+    component_a_ri = max(ps$ri_signal),
+    component_b_uv = max(pa$uv_254_signal),
+    component_b_ri = max(pa$ri_signal),
+    min_signal = 0.1,
+    output_col = "styrene"
   ) |>
-  prep()
-}
+  prep() |>
+  bake(new_data = NULL)
+
+# Weight fraction of styrene, which is 0.4 and 0.8 in these copolymers
+vapply(result$styrene, function(x) mean(x$value, na.rm = TRUE), numeric(1))
 }
 \seealso{
 Other sec-composition:

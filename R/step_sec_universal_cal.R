@@ -94,32 +94,63 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(recipes)
 #' library(measure)
 #'
-#' # Apply universal calibration to convert PS calibration to PMMA
-#' rec <- recipe(~., data = pmma_data) |>
-#'   step_measure_input_long(ri, location = vars(time), col_name = "ri") |>
-#'   step_sec_baseline() |>
-#'   step_sec_universal_cal(
-#'     calibration = ps_calibration,
-#'     K_sample = 0.000128,      # PMMA
-#'     a_sample = 0.690,
-#'     K_standard = 0.000114,    # PS (default)
-#'     a_standard = 0.716
-#'   ) |>
-#'   prep()
+#' # Polystyrene standards
+#' standards <- data.frame(
+#'   retention = 10:16,
+#'   log_mw = seq(7, 4, by = -0.5)
+#' )
 #'
-#' # Use the measured intrinsic viscosity instead of K_sample and a_sample
-#' rec <- recipe(~., data = triple_detector_data) |>
+#' # PMMA elutes together with polystyrene of the same hydrodynamic volume
+#' volume <- seq(12, 15, by = 0.05)
+#' mw_ps <- 10^(12 - 0.5 * volume)
+#' mw_pmma <- (0.000114 * mw_ps^1.716 / 0.000128)^(1 / 1.690)
+#' run <- data.frame(
+#'   sample_id = "PMMA",
+#'   volume = volume,
+#'   ri_signal = exp(-(volume - 13.5)^2 / (2 * 0.3^2)),
+#'   visc_dl_g = 0.000128 * mw_pmma^0.690
+#' )
+#'
+#' rec <- recipe(ri_signal + visc_dl_g + volume ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(volume),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_measure_input_long(
+#'     visc_dl_g,
+#'     location = vars(volume),
+#'     col_name = "intrinsic_visc"
+#'   )
+#'
+#' # Convert the polystyrene calibration to PMMA
+#' result <- rec |>
 #'   step_sec_universal_cal(
 #'     measures = "ri",
-#'     calibration = ps_calibration,
+#'     calibration = standards,
+#'     K_sample = 0.000128, # PMMA
+#'     a_sample = 0.690,
+#'     K_standard = 0.000114, # PS (default)
+#'     a_standard = 0.716
+#'   ) |>
+#'   prep() |>
+#'   bake(new_data = NULL)
+#' all.equal(result$mw_universal[[1]]$value, mw_pmma)
+#'
+#' # Use the measured intrinsic viscosity instead of K_sample and a_sample
+#' result <- rec |>
+#'   step_sec_universal_cal(
+#'     measures = "ri",
+#'     calibration = standards,
 #'     intrinsic_visc_col = "intrinsic_visc"
 #'   ) |>
-#'   prep()
-#' }
+#'   prep() |>
+#'   bake(new_data = NULL)
+#' all.equal(result$mw_universal[[1]]$value, mw_pmma)
 step_sec_universal_cal <- function(
   recipe,
   measures = NULL,

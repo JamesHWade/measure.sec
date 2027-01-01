@@ -47,27 +47,39 @@ NULL
 #' @export
 #'
 #' @examples
-#' \dontrun{
+#' library(ggplot2)
 #' library(recipes)
 #' library(measure)
-#' library(ggplot2)
 #'
-#' # Process SEC data
-#' processed <- recipe(~., data = sec_triple_detect) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
+#' # Two polystyrene samples
+#' runs <- subset(sec_triple_detect, sample_id %in% c("PS-50K", "PS-100K"))
+#' standards <- data.frame(
+#'   retention = sec_ps_standards$retention_time,
+#'   log_mw = sec_ps_standards$log_mp
+#' )
+#'
+#' # Baseline, integration limits and a molecular weight for each reading
+#' processed <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
 #'   step_sec_baseline(measures = "ri") |>
-#'   step_sec_conventional_cal(standards = ps_standards) |>
+#'   step_sec_integration_window(measures = "ri") |>
+#'   step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+#'   step_sec_mw_averages(measures = "ri") |>
 #'   prep() |>
 #'   bake(new_data = NULL)
 #'
 #' # Wrap as sec_results
 #' results <- sec_results(processed, sample_id = "sample_id")
+#' results
 #'
 #' # Use autoplot for automatic visualization
 #' autoplot(results)
 #' autoplot(results, type = "mwd")
-#' autoplot(results, type = "chromatogram", normalize = TRUE)
-#' }
 sec_results <- function(data, sample_id = NULL) {
   if (!is.data.frame(data)) {
     cli::cli_abort("{.arg data} must be a data frame.")
@@ -192,25 +204,46 @@ print.sec_results <- function(x, ...) {
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(ggplot2)
+#' library(recipes)
+#' library(measure)
+#'
+#' # Two polystyrene samples
+#' runs <- subset(sec_triple_detect, sample_id %in% c("PS-50K", "PS-100K"))
+#' standards <- data.frame(
+#'   retention = sec_ps_standards$retention_time,
+#'   log_mw = sec_ps_standards$log_mp
+#' )
+#'
+#' # Baseline, integration limits and a molecular weight for each reading
+#' processed <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_sec_baseline(measures = "ri") |>
+#'   step_sec_integration_window(measures = "ri") |>
+#'   step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+#'   step_sec_mw_averages(measures = "ri") |>
+#'   prep() |>
+#'   bake(new_data = NULL)
 #'
 #' # Create sec_results object
-#' results <- sec_results(processed_sec_data)
+#' results <- sec_results(processed)
 #'
 #' # Auto-detect best plot type
 #' autoplot(results)
 #'
 #' # Specific plot types
-#' autoplot(results, type = "chromatogram")
+#' autoplot(results, type = "chromatogram", normalize = TRUE)
 #' autoplot(results, type = "mwd", show_averages = TRUE)
-#' autoplot(results, type = "conformation")
 #'
 #' # Customize with ggplot2
 #' autoplot(results, type = "mwd") +
 #'   theme_classic() +
 #'   labs(title = "Molecular Weight Distribution")
-#' }
 autoplot.sec_results <- function(
   object,
   type = c("auto", "chromatogram", "mwd", "conformation", "composition"),
@@ -594,16 +627,38 @@ plot_sec_chromatogram <- function(
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # After SEC processing with calibration
-#' plot_sec_mwd(processed_data)
+#' library(recipes)
+#' library(measure)
+#'
+#' # Two polystyrene samples
+#' runs <- subset(sec_triple_detect, sample_id %in% c("PS-50K", "PS-100K"))
+#' standards <- data.frame(
+#'   retention = sec_ps_standards$retention_time,
+#'   log_mw = sec_ps_standards$log_mp
+#' )
+#'
+#' # Baseline, integration limits and a molecular weight for each reading
+#' processed <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_sec_baseline(measures = "ri") |>
+#'   step_sec_integration_window(measures = "ri") |>
+#'   step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+#'   step_sec_mw_averages(measures = "ri") |>
+#'   prep() |>
+#'   bake(new_data = NULL)
+#'
+#' plot_sec_mwd(processed, sample_id = "sample_id")
 #'
 #' # Cumulative distribution
-#' plot_sec_mwd(processed_data, type = "cumulative")
+#' plot_sec_mwd(processed, sample_id = "sample_id", type = "cumulative")
 #'
 #' # Without MW average lines
-#' plot_sec_mwd(processed_data, show_averages = FALSE)
-#' }
+#' plot_sec_mwd(processed, sample_id = "sample_id", show_averages = FALSE)
 plot_sec_mwd <- function(
   data,
   mw_col = "mw",
@@ -742,21 +797,51 @@ plot_sec_mwd <- function(
 #' @export
 #'
 #' @examples
-#' \dontrun{
+#' library(recipes)
+#' library(measure)
+#'
+#' # Two polystyrene samples
+#' runs <- subset(sec_triple_detect, sample_id %in% c("PS-50K", "PS-100K"))
+#'
+#' processed <- recipe(
+#'   ri_signal + uv_signal + mals_signal + elution_time ~ sample_id,
+#'   data = runs
+#' ) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_measure_input_long(
+#'     uv_signal,
+#'     location = vars(elution_time),
+#'     col_name = "uv"
+#'   ) |>
+#'   step_measure_input_long(
+#'     mals_signal,
+#'     location = vars(elution_time),
+#'     col_name = "mals"
+#'   ) |>
+#'   step_sec_baseline() |>
+#'   prep() |>
+#'   bake(new_data = NULL)
+#'
 #' # Multi-detector overlay for single sample
 #' plot_sec_multidetector(
-#'   processed_data,
+#'   processed,
 #'   detectors = c("ri", "uv", "mals"),
-#'   samples = "PMMA-1"
+#'   sample_id = "sample_id",
+#'   samples = "PS-100K"
 #' )
 #'
 #' # Faceted by sample
 #' plot_sec_multidetector(
-#'   processed_data,
+#'   processed,
 #'   detectors = c("ri", "uv"),
+#'   sample_id = "sample_id",
 #'   facet = TRUE
 #' )
-#' }
 plot_sec_multidetector <- function(
   data,
   detectors,
@@ -907,19 +992,23 @@ plot_sec_multidetector <- function(
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' # Rg-MW plot from MALS data
-#' plot_sec_conformation(processed_data, type = "rg_mw")
+#' # One row per sample: linear, branched and star polymers
+#' samples <- unique(
+#'   sec_branched[c("sample_id", "topology", "mw", "rg", "intrinsic_visc")]
+#' )
+#'
+#' # Rg-MW plot, with a line for each topology
+#' plot_sec_conformation(samples, type = "rg_mw", sample_id = "topology")
 #'
 #' # Mark-Houwink plot
-#' plot_sec_conformation(processed_data, type = "eta_mw")
+#' plot_sec_conformation(samples, type = "eta_mw", sample_id = "topology")
 #'
 #' # Compare branched to linear reference
 #' plot_sec_conformation(
-#'   branched_data,
-#'   compare_linear = linear_reference
+#'   subset(samples, topology == "branched"),
+#'   sample_id = "topology",
+#'   compare_linear = subset(samples, topology == "linear")
 #' )
-#' }
 plot_sec_conformation <- function(
   data,
   type = c("rg_mw", "eta_mw", "rh_mw"),
@@ -1118,8 +1207,10 @@ plot_sec_conformation <- function(
           ggplot2::aes(
             x = .data$max_x,
             y = .data$max_y,
-            label = sprintf("slope = %.2f", .data$slope)
+            label = sprintf("slope = %.2f", .data$slope),
+            color = .data$sample_id
           ),
+          inherit.aes = FALSE,
           hjust = 1,
           vjust = 0,
           size = 3
@@ -1316,15 +1407,36 @@ plot_sec_calibration <- function(
 #' @export
 #'
 #' @examples
-#' \dontrun{
-#' library(ggplot2)
+#' library(recipes)
+#' library(measure)
+#'
+#' # Two polystyrene samples
+#' runs <- subset(sec_triple_detect, sample_id %in% c("PS-50K", "PS-100K"))
+#' standards <- data.frame(
+#'   retention = sec_ps_standards$retention_time,
+#'   log_mw = sec_ps_standards$log_mp
+#' )
+#'
+#' # Baseline, integration limits and a molecular weight for each reading
+#' processed <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_sec_baseline(measures = "ri") |>
+#'   step_sec_integration_window(measures = "ri") |>
+#'   step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+#'   step_sec_mw_averages(measures = "ri") |>
+#'   prep() |>
+#'   bake(new_data = NULL)
 #'
 #' # Auto-detect plot type
-#' plot_sec(processed_sec_data)
+#' plot_sec(processed, sample_id = "sample_id")
 #'
 #' # Specific plot type
-#' plot_sec(processed_sec_data, type = "mwd")
-#' }
+#' plot_sec(processed, type = "mwd", sample_id = "sample_id")
 plot_sec <- function(
   data,
   type = c("auto", "chromatogram", "mwd", "multidetector", "conformation"),
@@ -1414,48 +1526,70 @@ plot_sec <- function(
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(recipes)
 #' library(measure)
-#' library(ggplot2)
 #'
-#' # Process copolymer data with composition calculation
-#' processed <- recipe(~., data = sec_copolymer) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-#'   step_measure_input_long(uv_254_signal, location = vars(elution_time), col_name = "uv") |>
-#'   step_sec_baseline() |>
+#' # Two styrene-acrylate copolymers
+#' runs <- subset(sec_copolymer, sample_id %in% c("Copoly-40S", "Copoly-80S"))
+#'
+#' # The response of each component is the top signal of its homopolymer. This
+#' # works because every run here has the same top concentration
+#' ps <- subset(sec_copolymer, sample_id == "PS-Homo")
+#' pa <- subset(sec_copolymer, sample_id == "PA-Homo")
+#' standards <- data.frame(
+#'   retention = sec_ps_standards$retention_time,
+#'   log_mw = sec_ps_standards$log_mp
+#' )
+#'
+#' processed <- recipe(
+#'   ri_signal + uv_254_signal + elution_time ~ sample_id,
+#'   data = runs
+#' ) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_measure_input_long(
+#'     uv_254_signal,
+#'     location = vars(elution_time),
+#'     col_name = "uv"
+#'   ) |>
+#'   step_sec_baseline(measures = c("ri", "uv")) |>
 #'   step_sec_composition(
 #'     uv_col = "uv",
 #'     ri_col = "ri",
-#'     component_a_uv = 1.0,
-#'     component_a_ri = 0.185,
-#'     component_b_uv = 0.01,
-#'     component_b_ri = 0.084,
-#'     output_col = "styrene_frac"
+#'     component_a_uv = max(ps$uv_254_signal),
+#'     component_a_ri = max(ps$ri_signal),
+#'     component_b_uv = max(pa$uv_254_signal),
+#'     component_b_ri = max(pa$ri_signal),
+#'     min_signal = 0.1,
+#'     output_col = "styrene"
 #'   ) |>
-#'   step_sec_conventional_cal(standards = ps_standards) |>
+#'   step_sec_conventional_cal(
+#'     measures = "ri",
+#'     standards = standards,
+#'     extrapolation = "none"
+#'   ) |>
 #'   prep() |>
 #'   bake(new_data = NULL)
 #'
 #' # Basic composition plot vs MW
-#' plot_sec_composition(
-#'   processed,
-#'   composition_col = "styrene_frac"
-#' )
+#' plot_sec_composition(processed, composition_col = "styrene")
 #'
 #' # Composition vs retention time with custom component names
 #' plot_sec_composition(
 #'   processed,
-#'   composition_col = "styrene_frac",
+#'   composition_col = "styrene",
 #'   x_axis = "retention",
 #'   component_names = c(a = "Styrene", b = "Acrylate")
 #' )
 #'
 #' # Customize appearance
-#' plot_sec_composition(processed, composition_col = "styrene_frac") +
-#'   theme_bw() +
-#'   labs(title = "Styrene-Acrylate Copolymer Composition")
-#' }
+#' plot_sec_composition(processed, composition_col = "styrene") +
+#'   ggplot2::theme_bw() +
+#'   ggplot2::labs(title = "Styrene-Acrylate Copolymer Composition")
 plot_sec_composition <- function(
   data,
   composition_col = "composition_a",

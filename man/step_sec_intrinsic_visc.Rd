@@ -95,24 +95,53 @@ chain conformation (coil, rod, sphere)
 }
 }
 \examples{
-\dontrun{
 library(recipes)
 library(measure)
 
-# Calculate intrinsic viscosity
-rec <- recipe(~., data = sec_visc_data) |>
-  step_measure_input_long(dp_signal, location = vars(elution_time), col_name = "dp") |>
-  step_measure_input_long(ri_signal, location = vars(elution_time), col_name = "ri") |>
-  step_sec_baseline() |>
-  step_sec_viscometer(dp_col = "dp") |>
-  step_sec_ri(dn_dc = 0.185) |>
-  step_sec_concentration(detector = "ri", injection_mass = 0.2, flow_rate = 1.0) |>
+# Polystyrene with an intrinsic viscosity of 0.5 dL/g, measured on a
+# viscometer whose inlet pressure drifts up from 30 kPa
+time <- seq(12, 18, by = 0.05)
+conc <- exp(-(time - 15)^2 / (2 * 0.4^2)) # mg/mL
+specific_visc <- 0.5 * conc / 10 # 1 mg/mL is 0.1 g/dL
+inlet <- 30 + 0.01 * (time - 12)
+run <- data.frame(
+  sample_id = "PS",
+  time = time,
+  conc_mg_ml = conc,
+  ip_signal = inlet,
+  dp_signal = specific_visc * inlet / (4 + 2 * specific_visc)
+)
+
+result <- recipe(
+  dp_signal + ip_signal + conc_mg_ml + time ~ sample_id,
+  data = run
+) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    dp_signal,
+    location = vars(time),
+    col_name = "dp"
+  ) |>
+  step_measure_input_long(
+    ip_signal,
+    location = vars(time),
+    col_name = "ip"
+  ) |>
+  step_measure_input_long(
+    conc_mg_ml,
+    location = vars(time),
+    col_name = "conc"
+  ) |>
+  step_sec_viscometer(dp_col = "dp", ip_col = "ip") |>
   step_sec_intrinsic_visc(
     specific_visc_col = "specific_visc",
-    concentration_col = "ri"
+    concentration_col = "conc",
+    concentration_unit = "mg/mL"
   ) |>
-  prep()
-}
+  prep() |>
+  bake(new_data = NULL)
+
+range(result$intrinsic_visc[[1]]$value, na.rm = TRUE)
 }
 \seealso{
 \code{\link[=step_sec_viscometer]{step_sec_viscometer()}} for specific viscosity calculation

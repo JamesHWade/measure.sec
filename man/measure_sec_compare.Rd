@@ -83,12 +83,40 @@ Useful for detecting bimodality, tailing, or distribution shifts.
 triple-detection data.
 }
 \examples{
-\dontrun{
+library(recipes)
+library(measure)
+
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
+# Process each batch the same way
+process <- function(id) {
+  run <- subset(sec_triple_detect, sample_id == id)
+  recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+    update_role(sample_id, new_role = "id") |>
+    step_measure_input_long(
+      ri_signal,
+      location = vars(elution_time),
+      col_name = "ri"
+    ) |>
+    step_sec_baseline() |>
+    step_sec_integration_window() |>
+    step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+    step_sec_mw_averages(measures = "ri") |>
+    prep() |>
+    bake(new_data = NULL)
+}
+batch_1 <- process("PS-50K")
+batch_2 <- process("PS-100K")
+batch_3 <- process("PS-500K")
+
 # Compare three batches
 comparison <- measure_sec_compare(
-  batch1_data,
-  batch2_data,
-  batch3_data,
+  batch_1,
+  batch_2,
+  batch_3,
   samples = c("Batch 1", "Batch 2", "Batch 3")
 )
 
@@ -102,12 +130,12 @@ comparison$differences
 comparison$plot
 
 # Compare only MW averages without plot
-comparison <- measure_sec_compare(
-  sample_a, sample_b,
+measure_sec_compare(
+  batch_1,
+  batch_2,
   metrics = "mw_averages",
   plot = FALSE
 )
-}
 }
 \seealso{
 Other sec-export:

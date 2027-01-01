@@ -112,37 +112,51 @@ For the \code{"qc"} template, you can provide custom specifications:
 }
 }
 \examples{
-\dontrun{
 library(recipes)
 library(measure)
 
-# Process SEC data
-processed <- recipe(~., data = sec_triple_detect) |>
-  step_measure_input_long(ri, location = vars(time), col_name = "ri") |>
-  step_sec_baseline() |>
-  step_sec_conventional_cal(standards = ps_standards) |>
-  step_sec_mw_averages() |>
+# Two polystyrene samples
+runs <- subset(sec_triple_detect, sample_id \%in\% c("PS-50K", "PS-100K"))
+standards <- data.frame(
+  retention = sec_ps_standards$retention_time,
+  log_mw = sec_ps_standards$log_mp
+)
+
+# Baseline, integration limits and a molecular weight for each reading
+processed <- recipe(ri_signal + elution_time ~ sample_id, data = runs) |>
+  update_role(sample_id, new_role = "id") |>
+  step_measure_input_long(
+    ri_signal,
+    location = vars(elution_time),
+    col_name = "ri"
+  ) |>
+  step_sec_baseline(measures = "ri") |>
+  step_sec_integration_window(measures = "ri") |>
+  step_sec_conventional_cal(standards = standards, extrapolation = "none") |>
+  step_sec_mw_averages(measures = "ri") |>
   prep() |>
   bake(new_data = NULL)
 
-# Generate standard HTML report
-measure_sec_report(processed)
+\donttest{
+# Each report takes a few seconds and needs Quarto
+if (requireNamespace("quarto", quietly = TRUE) && nzchar(Sys.which("quarto"))) {
+  # Standard HTML report
+  measure_sec_report(
+    processed,
+    output_file = tempfile(fileext = ".html"),
+    title = "Polymer Characterization Results",
+    author = "Lab Analyst",
+    sample_id = "sample_id"
+  )
 
-# Generate detailed PDF report
-measure_sec_report(
-  processed,
-  template = "detailed",
-  output_format = "pdf",
-  title = "Polymer Characterization Results",
-  author = "Lab Analyst"
-)
-
-# Generate QC report with custom specifications
-measure_sec_report(
-  sec_system_suitability,
-  template = "qc",
-  specs = list(plate_count_min = 15000)
-)
+  # QC report with custom specifications
+  measure_sec_report(
+    sec_system_suitability,
+    template = "qc",
+    output_file = tempfile(fileext = ".html"),
+    specs = list(plate_count_min = 15000)
+  )
+}
 }
 }
 \seealso{

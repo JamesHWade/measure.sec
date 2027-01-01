@@ -63,18 +63,38 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(recipes)
 #' library(measure)
 #'
-#' # Process differential viscometer data
-#' rec <- recipe(~., data = sec_visc_data) |>
-#'   step_measure_input_long(dp_signal, location = vars(elution_time), col_name = "dp") |>
-#'   step_measure_input_long(ip_signal, location = vars(elution_time), col_name = "ip") |>
-#'   step_sec_baseline() |>
+#' # A peak with a top specific viscosity of 0.05, and an inlet pressure that
+#' # drifts up from 30 kPa
+#' time <- seq(12, 18, by = 0.05)
+#' specific_visc <- 0.05 * exp(-(time - 15)^2 / (2 * 0.4^2))
+#' inlet <- 30 + 0.01 * (time - 12)
+#' run <- data.frame(
+#'   sample_id = "PS",
+#'   time = time,
+#'   ip_signal = inlet,
+#'   dp_signal = specific_visc * inlet / (4 + 2 * specific_visc)
+#' )
+#'
+#' result <- recipe(dp_signal + ip_signal + time ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     dp_signal,
+#'     location = vars(time),
+#'     col_name = "dp"
+#'   ) |>
+#'   step_measure_input_long(
+#'     ip_signal,
+#'     location = vars(time),
+#'     col_name = "ip"
+#'   ) |>
 #'   step_sec_viscometer(dp_col = "dp", ip_col = "ip") |>
-#'   prep()
-#' }
+#'   prep() |>
+#'   bake(new_data = NULL)
+#'
+#' max(result$specific_visc[[1]]$value, na.rm = TRUE)
 step_sec_viscometer <- function(
   recipe,
   dp_col = NULL,

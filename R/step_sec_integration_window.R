@@ -98,31 +98,44 @@
 #' @export
 #'
 #' @examples
-#' \dontrun{
 #' library(recipes)
 #' library(measure)
 #'
+#' # One polystyrene sample
+#' run <- subset(sec_triple_detect, sample_id == "PS-100K")
+#'
+#' rec <- recipe(ri_signal + elution_time ~ sample_id, data = run) |>
+#'   update_role(sample_id, new_role = "id") |>
+#'   step_measure_input_long(
+#'     ri_signal,
+#'     location = vars(elution_time),
+#'     col_name = "ri"
+#'   ) |>
+#'   step_sec_baseline()
+#'
 #' # Auto-detect integration window
-#' rec <- recipe(~., data = sec_data) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
+#' result <- rec |>
 #'   step_sec_integration_window() |>
-#'   prep()
+#'   prep() |>
+#'   bake(new_data = NULL)
+#' result$.integration_window[[1]]
 #'
 #' # Explicit window bounds
-#' rec <- recipe(~., data = sec_data) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
-#'   step_sec_integration_window(start = 8.0, end = 18.0) |>
-#'   prep()
+#' result <- rec |>
+#'   step_sec_integration_window(start = 14, end = 17) |>
+#'   prep() |>
+#'   bake(new_data = NULL)
+#' result$.integration_window[[1]]
 #'
 #' # With calibration constraints
-#' rec <- recipe(~., data = sec_data) |>
-#'   step_measure_input_long(ri_signal, location = vars(elution_volume)) |>
+#' result <- rec |>
 #'   step_sec_integration_window(
-#'     calibration_range = c(9.0, 16.0),
+#'     calibration_range = c(14.5, 20),
 #'     extend_beyond_cal = 0.5
 #'   ) |>
-#'   prep()
-#' }
+#'   prep() |>
+#'   bake(new_data = NULL)
+#' result$.integration_window[[1]]
 step_sec_integration_window <- function(
   recipe,
   measures = NULL,
