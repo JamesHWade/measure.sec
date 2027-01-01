@@ -283,6 +283,88 @@ test_that("step_sec_oligomer identifies a dimer only with molecular weights", {
   expect_equal(without_mw$oligo_hmw_pct, 10, tolerance = 0.01)
 })
 
+test_that("step_sec_oligomer reads log10 molecular weights", {
+  # The bundled sample holds 94% monomer, 3.5% dimer, 1.5% larger species and
+  # 1% fragments
+  run <- sec_protein[sec_protein$sample_id == "mAb-Stressed-1", ]
+  standards <- data.frame(
+    retention = c(12.4, 14.2, 16.0, 18.9),
+    log_mw = log10(c(600000, 300000, 150000, 50000))
+  )
+  calibrated <- function(log_output) {
+    recipes::recipe(uv_280_signal + elution_time ~ sample_id, data = run) |>
+      recipes::update_role(sample_id, new_role = "id") |>
+      measure::step_measure_input_long(
+        uv_280_signal,
+        location = dplyr::vars(elution_time),
+        col_name = "uv"
+      ) |>
+      step_sec_baseline() |>
+      step_sec_conventional_cal(
+        standards = standards,
+        fit_type = "linear",
+        extrapolation = "linear",
+        log_output = log_output
+      )
+  }
+  species <- function(recipe, ...) {
+    result <- recipe |>
+      step_sec_oligomer(monomer_mw = 150000, mw_column = "mw", ...) |>
+      purity_bake()
+    result[startsWith(names(result), "oligo_")]
+  }
+
+  log10_scale <- species(calibrated(TRUE))
+  expect_equal(
+    unlist(log10_scale[paste0(
+      "oligo_",
+      c("monomer", "dimer", "hmw", "lmw"),
+      "_pct"
+    )]),
+    c(94, 3.5, 1.5, 1),
+    tolerance = 0.002,
+    ignore_attr = TRUE
+  )
+  expect_equal(log10_scale$oligo_monomer_mw, 150000, tolerance = 0.01)
+  expect_equal(log10_scale, species(calibrated(FALSE)))
+
+  # The scale given by the user cannot contradict the recorded one
+  expect_error(
+    species(calibrated(TRUE), mw_scale = "absolute"),
+    "conflicts with the recorded scale"
+  )
+})
+
+test_that("step_sec_oligomer asks for the scale of values that are not g/mol", {
+  data <- purity_data(c(10, 90), c(8, 10))
+  log_mw <- stats::approx(
+    c(4, 8, 10, 16),
+    log10(c(3e6, 3e5, 1.5e5, 1e4)),
+    xout = purity_time
+  )$y
+  data$mw <- measure::new_measure_list(list(
+    measure::new_measure_tbl(location = purity_time, value = log_mw)
+  ))
+  analyze <- function(...) {
+    recipes::recipe(~., data = data) |>
+      step_sec_oligomer(
+        measures = "uv",
+        monomer_mw = 150000,
+        mw_column = "mw",
+        ...
+      ) |>
+      purity_bake()
+  }
+
+  expect_error(analyze(), "too small to be in g/mol")
+  result <- analyze(mw_scale = "log10")
+  expect_equal(result$oligo_dimer_pct, 10, tolerance = 0.01)
+  expect_equal(result$oligo_monomer_pct, 90, tolerance = 0.01)
+
+  attr(data$mw, "sec_scattering_basis") <- "relative_uncalibrated"
+  expect_error(analyze(mw_scale = "log10"), "uncalibrated scattering curve")
+})
+
 test_that("aggregate_threshold compares both sides with the original total", {
   # Dropping the 2% aggregate first would lift the fragment to 3.05%
   data <- purity_data(c(2, 95.01, 2.99), c(7, 10, 13))

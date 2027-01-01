@@ -17,7 +17,8 @@ measure_sec_conformation(
 gyration measure columns (and optional concentration column for slice
 weighting).}
 
-\item{mw_col}{Name of the absolute molecular-weight measure column (g/mol).}
+\item{mw_col}{Name of the molecular-weight measure column, in g/mol. A log10
+column from a calibration step is converted.}
 
 \item{rg_col}{Name of the radius-of-gyration measure column (nm).}
 

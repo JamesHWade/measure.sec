@@ -18,7 +18,8 @@ step_sec_oligomer(
   role = NA,
   trained = FALSE,
   skip = FALSE,
-  id = recipes::rand_id("sec_oligomer")
+  id = recipes::rand_id("sec_oligomer"),
+  mw_scale = NULL
 )
 }
 \arguments{
@@ -47,8 +48,8 @@ Default is 0.15 (15\%). A peak is assigned to "dimer" if its MW is within
 15\% of 2x the monomer MW.}
 
 \item{mw_column}{Optional name of a molecular weight measure column (from
-MALS or LALS). If provided, uses MW for species assignment; otherwise
-uses retention time patterns.}
+light scattering or a calibration). If provided, uses MW for species
+assignment; otherwise uses retention time patterns.}
 
 \item{min_area_pct}{Minimum peak area percentage to report. Peaks below this
 threshold are grouped into "other". Default is 0.1 (0.1\%).}
@@ -62,6 +63,10 @@ threshold are grouped into "other". Default is 0.1 (0.1\%).}
 \item{skip}{Logical. Should the step be skipped when baking?}
 
 \item{id}{Unique step identifier.}
+
+\item{mw_scale}{Scale of \code{mw_column}: \code{"log10"} or \code{"absolute"} (g/mol). The
+default \code{NULL} uses the scale recorded by the step that made the column. A
+column without a record is read as g/mol.}
 }
 \value{
 An updated recipe with new columns:
@@ -166,8 +171,7 @@ rec |>
   step_sec_conventional_cal(
     standards = standards,
     fit_type = "linear",
-    extrapolation = "linear",
-    log_output = FALSE # g/mol, like monomer_mw
+    extrapolation = "linear"
   ) |>
   step_sec_oligomer(monomer_mw = 150000, mw_column = "mw") |>
   prep() |>

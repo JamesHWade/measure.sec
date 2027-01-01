@@ -26,8 +26,8 @@
 #'   Default is 0.15 (15%). A peak is assigned to "dimer" if its MW is within
 #'   15% of 2x the monomer MW.
 #' @param mw_column Optional name of a molecular weight measure column (from
-#'   MALS or LALS). If provided, uses MW for species assignment; otherwise
-#'   uses retention time patterns.
+#'   light scattering or a calibration). If provided, uses MW for species
+#'   assignment; otherwise uses retention time patterns.
 #' @param min_area_pct Minimum peak area percentage to report. Peaks below this
 #'   threshold are grouped into "other". Default is 0.1 (0.1%).
 #' @param output_prefix Prefix for output columns. Default is `"oligo_"`.
@@ -35,6 +35,9 @@
 #' @param trained Logical indicating if the step has been trained.
 #' @param skip Logical. Should the step be skipped when baking?
 #' @param id Unique step identifier.
+#' @param mw_scale Scale of `mw_column`: `"log10"` or `"absolute"` (g/mol). The
+#'   default `NULL` uses the scale recorded by the step that made the column. A
+#'   column without a record is read as g/mol.
 #'
 #' @return An updated recipe with new columns:
 #' \describe{
@@ -135,8 +138,7 @@
 #'   step_sec_conventional_cal(
 #'     standards = standards,
 #'     fit_type = "linear",
-#'     extrapolation = "linear",
-#'     log_output = FALSE # g/mol, like monomer_mw
+#'     extrapolation = "linear"
 #'   ) |>
 #'   step_sec_oligomer(monomer_mw = 150000, mw_column = "mw") |>
 #'   prep() |>
@@ -157,7 +159,8 @@ step_sec_oligomer <- function(
   role = NA,
   trained = FALSE,
   skip = FALSE,
-  id = recipes::rand_id("sec_oligomer")
+  id = recipes::rand_id("sec_oligomer"),
+  mw_scale = NULL
 ) {
   peak_detection <- match.arg(peak_detection)
 
@@ -214,7 +217,8 @@ step_sec_oligomer <- function(
       role = role,
       trained = trained,
       skip = skip,
-      id = id
+      id = id,
+      mw_scale = mw_scale
     )
   )
 }
@@ -232,7 +236,8 @@ step_sec_oligomer_new <- function(
   role,
   trained,
   skip,
-  id
+  id,
+  mw_scale = NULL
 ) {
   recipes::step(
     subclass = "sec_oligomer",
@@ -248,7 +253,8 @@ step_sec_oligomer_new <- function(
     role = role,
     trained = trained,
     skip = skip,
-    id = id
+    id = id,
+    mw_scale = mw_scale
   )
 }
 
@@ -264,12 +270,15 @@ prep.step_sec_oligomer <- function(x, training, info = NULL, ...) {
   }
 
   # Validate mw_column exists if provided
+  mw_scale <- x$mw_scale
   if (!is.null(x$mw_column)) {
-    measure_cols <- find_measure_cols(training)
-    if (
-      !x$mw_column %in% names(training) &&
-        !x$mw_column %in% measure_cols
-    ) {
+    if (x$mw_column %in% names(training)) {
+      mw_scale <- .oligomer_mw_scale(
+        training[[x$mw_column]],
+        x$mw_column,
+        mw_scale
+      )
+    } else {
       cli::cli_warn(
         c(
           "MW column {.val {x$mw_column}} not found in data.",
@@ -292,8 +301,32 @@ prep.step_sec_oligomer <- function(x, training, info = NULL, ...) {
     role = x$role,
     trained = TRUE,
     skip = x$skip,
-    id = x$id
+    id = x$id,
+    mw_scale = mw_scale
   )
+}
+
+#' Scale of the molecular weights that are compared with `monomer_mw`
+#'
+#' The step has always read a column without a recorded scale as g/mol. Values
+#' that cannot be g/mol stop it, because every species would look like a fragment.
+#' @noRd
+.oligomer_mw_scale <- function(curve, column, mw_scale) {
+  tagged <- is.list(attr(curve, "sec_mw_curve", exact = TRUE))
+  if (is.null(mw_scale) && !tagged) {
+    values <- unlist(lapply(curve, function(m) m$value), use.names = FALSE)
+    values <- values[is.finite(values)]
+    if (length(values) > 0 && max(values) < 20) {
+      cli::cli_abort(
+        c(
+          "The values in {.val {column}} are too small to be in g/mol.",
+          "i" = "Set {.code mw_scale = \"log10\"} if they are log10 values."
+        )
+      )
+    }
+    mw_scale <- "absolute"
+  }
+  .sec_resolve_mw_scale(curve, column, mw_scale, "mw_column")
 }
 
 #' Assign species based on MW ratio
@@ -436,6 +469,9 @@ bake.step_sec_oligomer <- function(object, new_data, ...) {
       if (has_mw) {
         mw_m <- new_data[[mw_column]][[i]]
         mw_at_apex <- mw_m$value[p$apex_idx]
+        if (identical(object$mw_scale, "log10")) {
+          mw_at_apex <- 10^mw_at_apex
+        }
         if (is.na(mw_at_apex)) {
           # Try to interpolate
           mw_at_apex <- NA_real_
@@ -566,6 +602,7 @@ tidy.step_sec_oligomer <- function(x, ...) {
     species = list(x$species),
     mw_tolerance = x$mw_tolerance,
     mw_column = x$mw_column %||% NA_character_,
+    mw_scale = x$mw_scale %||% NA_character_,
     id = x$id
   )
 }
