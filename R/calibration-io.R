@@ -218,7 +218,7 @@ load_sec_calibration <- function(file) {
   .validate_calibration_object(cal_object)
 
   cli::cli_alert_info(
-    "Loaded {.field {cal_object$fit_type}} calibration (R\\u00b2 = {round(cal_object$diagnostics$r_squared, 4)})"
+    "Loaded {.field {cal_object$fit_type}} calibration (R\u00b2 = {round(cal_object$diagnostics$r_squared, 4)})"
   )
 
   cal_object
@@ -471,7 +471,7 @@ print.sec_calibration <- function(x, ...) {
 
   if (!is.null(x$diagnostics)) {
     cli::cli_h2("Fit Quality")
-    cli::cli_text("{.field R\\u00b2}: {round(x$diagnostics$r_squared, 6)}")
+    cli::cli_text("{.field R\u00b2}: {round(x$diagnostics$r_squared, 6)}")
     cli::cli_text(
       "{.field RMSE (log MW)}: {round(x$diagnostics$rmse_log_mw, 4)}"
     )

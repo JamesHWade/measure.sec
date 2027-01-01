@@ -118,7 +118,7 @@ test_that("load_sec_calibration works with RDS format", {
   # Load calibration
   expect_message(
     cal <- load_sec_calibration(tmpfile),
-    "Loaded"
+    "Loaded cubic calibration \\(R\u00b2 = "
   )
 
   # Check loaded object
@@ -302,7 +302,7 @@ test_that("step_sec_conventional_cal accepts pre-loaded calibration", {
   # Prep should use pre-loaded calibration
   expect_message(
     prepped <- recipes::prep(rec_new),
-    "Using pre-loaded"
+    "Using pre-loaded cubic calibration \\(R\u00b2 = "
   )
 
   # Bake should produce mw column
@@ -353,8 +353,7 @@ test_that("print.sec_calibration displays correct information", {
   expect_invisible(print(cal))
   expect_s3_class(cal, "sec_calibration")
 
-  # Check that print contains expected elements via cli (output goes to message)
-  # Since cli output is complex to capture, just verify the object structure
+  expect_match(cli::cli_fmt(print(cal)), "R\u00b2: ", fixed = TRUE, all = FALSE)
   expect_equal(cal$fit_type, "cubic")
   expect_equal(cal$user_metadata$column, "Test Column")
 })

@@ -167,7 +167,7 @@ test_that("step_sec_conventional_cal warns on poor fit quality", {
   expect_warning(
     expect_warning(
       recipes::prep(rec),
-      "fit quality is low"
+      "fit quality is low \\(R\u00b2 = .*Typical calibrations have R\u00b2 > 0.999"
     ),
     "Standard at 13 has 1020% MW deviation"
   )
