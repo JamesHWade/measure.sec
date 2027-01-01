@@ -1,5 +1,9 @@
 # measure.sec 0.0.0.9000
 
+* `step_sec_peaks_detect()` no longer passes on a warning about a "k-d tree" from
+  R's smoothing function. Shorter chromatograms gave it often, and it did not matter
+  for the result (#204).
+
 * `step_sec_oligomer()` and `measure_sec_conformation()` now read log10 molecular
   weights, which is what `step_sec_conventional_cal()` returns by default. They used
   to take them for g/mol without a warning. A sample with 94% monomer was reported
